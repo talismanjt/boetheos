@@ -1,0 +1,11 @@
+{
+    "name": "IdentityAccess",
+    "alias": "identityaccess",
+    "description": "Desktop registration, sign-in, and session tokens",
+    "keywords": [],
+    "priority": 0,
+    "providers": [
+        "Modules\\IdentityAccess\\Providers\\IdentityAccessServiceProvider"
+    ],
+    "files": []
+}

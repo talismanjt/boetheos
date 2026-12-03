@@ -1,0 +1,16 @@
+{
+    "name": "boetho/identityaccess",
+    "description": "Desktop registration, sign-in, and session tokens",
+    "autoload": {
+        "psr-4": {
+            "Modules\\IdentityAccess\\": "app/",
+            "Modules\\IdentityAccess\\Database\\Factories\\": "database/factories/",
+            "Modules\\IdentityAccess\\Database\\Seeders\\": "database/seeders/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Modules\\IdentityAccess\\Tests\\": "tests/"
+        }
+    }
+}

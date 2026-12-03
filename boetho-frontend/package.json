@@ -1,0 +1,90 @@
+{
+  "name": "boetho",
+  "private": true,
+  "version": "0.2.1",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "lint": "eslint .",
+    "preview": "vite preview",
+    "desktop": "npm run build && electron .",
+    "desktop:dev": "node electron/dev.mjs",
+    "dist:mac": "npm run build && electron-builder --mac --arm64 --publish never",
+    "test:desktop": "node --test electron/tests/*.test.cjs",
+    "dist:win": "npm run build && electron-builder --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@fontsource/jetbrains-mono": "^5.3.0",
+    "@fontsource/raleway": "^5.3.0",
+    "@fontsource/roboto": "^5.3.0",
+    "@radix-ui/react-dialog": "^1.3.1",
+    "@radix-ui/react-slot": "^1.5.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/devtools": "^0.8.3",
+    "@vitejs/devtools-rolldown": "^0.8.3",
+    "@vitejs/devtools-vite": "^0.8.3",
+    "@vitejs/plugin-react": "^6.3.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "electron": "^45.6.0",
+    "electron-builder": "^26.18.0",
+    "eslint": "^10.15.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.8",
+    "globals": "^17.14.0",
+    "lucide-react": "^1.87.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwind-merge": "^3.7.3",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.73.0",
+    "vite": "^8.4.0"
+  },
+  "description": "Boetho local application launcher",
+  "main": "electron/main.cjs",
+  "build": {
+    "appId": "dev.boetho.desktop",
+    "productName": "Boetho",
+    "artifactName": "Boetho-${version}-${arch}.${ext}",
+    "directories": {
+      "output": "release/${version}"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/main.cjs",
+      "electron/preload.cjs",
+      "electron/processes.cjs",
+      "electron/workspaces.cjs",
+      "electron/backend-service.cjs",
+      "electron/env-files.cjs"
+    ],
+    "mac": {
+      "category": "public.app-category.developer-tools",
+      "target": [
+        "dmg"
+      ],
+      "identity": "-",
+      "hardenedRuntime": false,
+      "notarize": false,
+      "icon": "assets/boetho-icon.png"
+    },
+    "win": {
+      "icon": "assets/boetho-icon.png",
+      "artifactName": "Boetho-Setup-${version}-${arch}.${ext}",
+      "signAndEditExecutable": false
+    },
+    "toolsets": {
+      "nsis": "1.2.1"
+    }
+  },
+  "overrides": {
+    "tar": "^8.1.0",
+    "minimatch@>=7 <11.0.8": "^11.0.10"
+  }
+}

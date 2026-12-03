@@ -1,0 +1,133 @@
+.service-form {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.service-path,
+.service-muted {
+  color: var(--muted-foreground);
+  overflow-wrap: anywhere;
+}
+
+.service-toolbar,
+.service-folder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.service-folder {
+  padding: 12px;
+  background: var(--workbench);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.service-folder > div:first-child {
+  min-width: 0;
+  flex: 1 1 185px;
+}
+
+.service-folder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.service-label {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.service-env-input {
+  display: block;
+  width: 100%;
+  min-height: 140px;
+  max-height: 45vh;
+  padding: 10px 12px;
+  resize: vertical;
+  background: var(--background);
+  color: var(--foreground);
+  border: 1px solid var(--input);
+  border-radius: 7px;
+  font: 400 12px/1.65 var(--font-code);
+  tab-size: 2;
+}
+
+.service-env-input:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.service-discard {
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 8px;
+  background: var(--muted);
+}
+
+.service-discard p {
+  flex: 1 1 140px;
+  font-size: 13px;
+}
+
+.service-actions {
+  flex-wrap: wrap;
+}
+
+.service-address {
+  color: var(--muted-foreground);
+}
+
+.service-status {
+  font-size: 12px;
+}
+
+.service-error {
+  overflow-wrap: anywhere;
+}
+
+.service-logs {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--terminal);
+  color: var(--terminal-text);
+  color-scheme: dark;
+}
+
+.service-logs h3 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 12px;
+  border-bottom: 1px solid #27272a;
+  font-size: 14px;
+}
+
+.service-logs svg {
+  color: var(--brand-lavender);
+}
+
+.service-log-output {
+  min-height: 82px;
+  max-height: min(27vh, 180px);
+  overflow: auto;
+  padding: 10px 12px;
+  font: 400 12px/1.55 var(--font-code);
+}
+
+.service-log-output p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.service-log-empty {
+  color: var(--terminal-muted);
+}

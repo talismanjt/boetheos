@@ -1,0 +1,528 @@
+{
+  "boetho-backend/Modules/IdentityAccess/app/Http/Controllers/IdentityAccessController.php": {
+    "mtime": 1796288856.3143601,
+    "seen": 1796304768.8310652,
+    "ast_hash": "be482beb31055ea2e307cfef8e78e05c",
+    "semantic_hash": "be482beb31055ea2e307cfef8e78e05c"
+  },
+  "boetho-backend/Modules/IdentityAccess/app/Models/User.php": {
+    "mtime": 1796288879.7083614,
+    "seen": 1796304768.8311439,
+    "ast_hash": "44ba9e436b6915141622cba685820bb8",
+    "semantic_hash": "44ba9e436b6915141622cba685820bb8"
+  },
+  "boetho-backend/Modules/IdentityAccess/app/Providers/IdentityAccessServiceProvider.php": {
+    "mtime": 1796288739.1422212,
+    "seen": 1796304768.831188,
+    "ast_hash": "55f7ba2a05630ec8f063ac05c9d34cdc",
+    "semantic_hash": "55f7ba2a05630ec8f063ac05c9d34cdc"
+  },
+  "boetho-backend/Modules/IdentityAccess/app/Providers/RouteServiceProvider.php": {
+    "mtime": 1796288739.1423218,
+    "seen": 1796304768.83123,
+    "ast_hash": "e64ca350f280237e6feb06bba598015d",
+    "semantic_hash": "e64ca350f280237e6feb06bba598015d"
+  },
+  "boetho-backend/Modules/IdentityAccess/composer.json": {
+    "mtime": 1796288739.140503,
+    "seen": 1796304768.831275,
+    "ast_hash": "1005020c141b5fa3d6d6d86b2f0544f6",
+    "semantic_hash": "1005020c141b5fa3d6d6d86b2f0544f6"
+  },
+  "boetho-backend/Modules/IdentityAccess/database/factories/UserFactory.php": {
+    "mtime": 1796288879.6975105,
+    "seen": 1796304768.831312,
+    "ast_hash": "28ab7a8a803415a985f4cf824f96edd7",
+    "semantic_hash": "28ab7a8a803415a985f4cf824f96edd7"
+  },
+  "boetho-backend/Modules/IdentityAccess/database/migrations/2026_09_08_105002_create_personal_access_tokens_table.php": {
+    "mtime": 1796288739.0213928,
+    "seen": 1796304768.831351,
+    "ast_hash": "eb77af89d184f92ec893eff344c34999",
+    "semantic_hash": "eb77af89d184f92ec893eff344c34999"
+  },
+  "boetho-backend/Modules/IdentityAccess/module.json": {
+    "mtime": 1796288739.1408029,
+    "seen": 1796304768.83139,
+    "ast_hash": "e7a793d4c0fda66f253c28a52c11789f",
+    "semantic_hash": "e7a793d4c0fda66f253c28a52c11789f",
+    "ast_empty": true
+  },
+  "boetho-backend/Modules/IdentityAccess/routes/api.php": {
+    "mtime": 1796288797.446975,
+    "seen": 1796304768.8313909,
+    "ast_hash": "5db0a07a5284847d2c02ac919461597d",
+    "semantic_hash": "5db0a07a5284847d2c02ac919461597d"
+  },
+  "boetho-backend/Modules/Workspaces/app/Http/Controllers/ManagedApplicationController.php": {
+    "mtime": 1796288856.3146257,
+    "seen": 1796304768.831427,
+    "ast_hash": "090a2423e9842c9fee0cd6b1de67a801",
+    "semantic_hash": "090a2423e9842c9fee0cd6b1de67a801"
+  },
+  "boetho-backend/Modules/Workspaces/app/Http/Controllers/WorkspacesController.php": {
+    "mtime": 1796288797.4583774,
+    "seen": 1796304768.8314712,
+    "ast_hash": "693c999b9e2d5481173907000eaf8974",
+    "semantic_hash": "693c999b9e2d5481173907000eaf8974"
+  },
+  "boetho-backend/Modules/Workspaces/app/Http/Resources/ManagedApplicationResource.php": {
+    "mtime": 1796288879.787161,
+    "seen": 1796304768.831511,
+    "ast_hash": "75d138735cc539654c79c0b8ebb3d445",
+    "semantic_hash": "75d138735cc539654c79c0b8ebb3d445"
+  },
+  "boetho-backend/Modules/Workspaces/app/Http/Resources/WorkspaceResource.php": {
+    "mtime": 1796288879.7918184,
+    "seen": 1796304768.831553,
+    "ast_hash": "3a211019f81297392fe7f24a006a48c0",
+    "semantic_hash": "3a211019f81297392fe7f24a006a48c0"
+  },
+  "boetho-backend/Modules/Workspaces/app/Models/ManagedApplication.php": {
+    "mtime": 1796288739.167638,
+    "seen": 1796304768.831598,
+    "ast_hash": "ccce46db2cd709184c65b111cfe30a05",
+    "semantic_hash": "ccce46db2cd709184c65b111cfe30a05"
+  },
+  "boetho-backend/Modules/Workspaces/app/Models/Workspace.php": {
+    "mtime": 1796288739.1650078,
+    "seen": 1796304768.831638,
+    "ast_hash": "0368264888cb7970081149d1d96ea488",
+    "semantic_hash": "0368264888cb7970081149d1d96ea488"
+  },
+  "boetho-backend/Modules/Workspaces/app/Providers/RouteServiceProvider.php": {
+    "mtime": 1796288739.1453667,
+    "seen": 1796304768.8316748,
+    "ast_hash": "7a3e57ab7ffda8b861b2fc3a396d0ad0",
+    "semantic_hash": "7a3e57ab7ffda8b861b2fc3a396d0ad0"
+  },
+  "boetho-backend/Modules/Workspaces/app/Providers/WorkspacesServiceProvider.php": {
+    "mtime": 1796288739.1452777,
+    "seen": 1796304768.831712,
+    "ast_hash": "43237e41b28b9f8d04f376ce45fc1f43",
+    "semantic_hash": "43237e41b28b9f8d04f376ce45fc1f43"
+  },
+  "boetho-backend/Modules/Workspaces/composer.json": {
+    "mtime": 1796288739.143752,
+    "seen": 1796304768.8317492,
+    "ast_hash": "b69d703051207410851f95d409776dcd",
+    "semantic_hash": "b69d703051207410851f95d409776dcd"
+  },
+  "boetho-backend/Modules/Workspaces/database/factories/ManagedApplicationFactory.php": {
+    "mtime": 1796288739.1723793,
+    "seen": 1796304768.8317802,
+    "ast_hash": "f1309f622ed09e482e1d0e40adb28a3e",
+    "semantic_hash": "f1309f622ed09e482e1d0e40adb28a3e"
+  },
+  "boetho-backend/Modules/Workspaces/database/factories/WorkspaceFactory.php": {
+    "mtime": 1796288739.1699467,
+    "seen": 1796304768.831817,
+    "ast_hash": "57311de1347b518f008790d0df94f765",
+    "semantic_hash": "57311de1347b518f008790d0df94f765"
+  },
+  "boetho-backend/Modules/Workspaces/database/migrations/2026_12_03_090348_create_workspaces_table.php": {
+    "mtime": 1796288739.160264,
+    "seen": 1796304768.831854,
+    "ast_hash": "a71534d7d812d66d8474ecb8e2582237",
+    "semantic_hash": "a71534d7d812d66d8474ecb8e2582237"
+  },
+  "boetho-backend/Modules/Workspaces/database/migrations/2026_12_03_090349_create_managed_applications_table.php": {
+    "mtime": 1796288739.1625478,
+    "seen": 1796304768.831891,
+    "ast_hash": "7b26624cab124c11370f1ab5359610fc",
+    "semantic_hash": "7b26624cab124c11370f1ab5359610fc"
+  },
+  "boetho-backend/Modules/Workspaces/module.json": {
+    "mtime": 1796288739.143942,
+    "seen": 1796304768.831928,
+    "ast_hash": "8975f7f08776fd30b84d09bfa2b5637f",
+    "semantic_hash": "8975f7f08776fd30b84d09bfa2b5637f",
+    "ast_empty": true
+  },
+  "boetho-backend/Modules/Workspaces/routes/api.php": {
+    "mtime": 1796288797.4548268,
+    "seen": 1796304768.8319292,
+    "ast_hash": "60cffd2ee9675998e3cf40b14d5c8ae4",
+    "semantic_hash": "60cffd2ee9675998e3cf40b14d5c8ae4"
+  },
+  "boetho-backend/app/Http/Controllers/Controller.php": {
+    "mtime": 1790776605.0,
+    "seen": 1796304768.8319628,
+    "ast_hash": "25a307335c0719bc9a91b3f7babd186d",
+    "semantic_hash": "25a307335c0719bc9a91b3f7babd186d"
+  },
+  "boetho-backend/app/Providers/AppServiceProvider.php": {
+    "mtime": 1790776605.0,
+    "seen": 1796304768.831999,
+    "ast_hash": "c0094f35cad6bba7636002a62186dae4",
+    "semantic_hash": "c0094f35cad6bba7636002a62186dae4"
+  },
+  "boetho-backend/artisan": {
+    "mtime": 1790776605.0,
+    "seen": 1796304768.832031,
+    "ast_hash": "e66bb13691f6184c762c196427d8e685",
+    "semantic_hash": "e66bb13691f6184c762c196427d8e685"
+  },
+  "boetho-backend/boost.json": {
+    "mtime": 1796288558.4192374,
+    "seen": 1796304768.8320582,
+    "ast_hash": "e4d525552cb9cd7d41fd836396751104",
+    "semantic_hash": "e4d525552cb9cd7d41fd836396751104",
+    "ast_empty": true
+  },
+  "boetho-backend/bootstrap/app.php": {
+    "mtime": 1796288931.24654,
+    "seen": 1796304768.832059,
+    "ast_hash": "6b05254b399542c1e93f88779a29c535",
+    "semantic_hash": "6b05254b399542c1e93f88779a29c535"
+  },
+  "boetho-backend/bootstrap/providers.php": {
+    "mtime": 1790776605.0,
+    "seen": 1796304768.8320892,
+    "ast_hash": "888c810b5a4720916f07aa05dd2c2dd3",
+    "semantic_hash": "888c810b5a4720916f07aa05dd2c2dd3"
+  },
+  "boetho-backend/composer.json": {
+    "mtime": 1796288739.146897,
+    "seen": 1796304768.8321211,
+    "ast_hash": "fef62d41926e4a80e3fcc3c9249ba9a5",
+    "semantic_hash": "fef62d41926e4a80e3fcc3c9249ba9a5"
+  },
+  "boetho-backend/config/app.php": {
+    "mtime": 1790776605.0,
+    "seen": 1796304768.832148,
+    "ast_hash": "8befef279da74e4a8e393cb3d59fd354",
+    "semantic_hash": "8befef279da74e4a8e393cb3d59fd354"
+  },
+  "boetho-backend/config/auth.php": {
+    "mtime": 1796288739.138539,
+    "seen": 1796304768.8321779,
+    "ast_hash": "f61b705cf437a88a9d72bbc97b40651e",
+    "semantic_hash": "f61b705cf437a88a9d72bbc97b40651e"
+  },
+  "boetho-backend/config/cache.php": {
+    "mtime": 1790776605.0,
+    "seen": 1796304768.832206,
+    "ast_hash": "9775fa662b3c35e5f130b66f785155d2",
+    "semantic_hash": "9775fa662b3c35e5f130b66f785155d2"
+  },
+  "boetho-backend/config/database.php": {
+    "mtime": 1796288739.1392877,
+    "seen": 1796304768.832235,
+    "ast_hash": "2b939103fd61c5f607854d80b8e8aa8a",
+    "semantic_hash": "2b939103fd61c5f607854d80b8e8aa8a"
+  },
+  "boetho-backend/config/filesystems.php": {
+    "mtime": 1790776605.0,
+    "seen": 1796304768.832264,
+    "ast_hash": "bde1aa1027f0448f17348dbd93f3d7ea",
+    "semantic_hash": "bde1aa1027f0448f17348dbd93f3d7ea"
+  },
+  "boetho-backend/config/logging.php": {
+    "mtime": 1790776605.0,
+    "seen": 1796304768.832292,
+    "ast_hash": "57cabdaa04bc44810fedbea9ce77b052",
+    "semantic_hash": "57cabdaa04bc44810fedbea9ce77b052"
+  },
+  "boetho-backend/config/mail.php": {
+    "mtime": 1790776605.0,
+    "seen": 1796304768.832321,
+    "ast_hash": "18601a927b48d38337ba2077426a7d60",
+    "semantic_hash": "18601a927b48d38337ba2077426a7d60"
+  },
+  "boetho-backend/config/queue.php": {
+    "mtime": 1790776605.0,
+    "seen": 1796304768.8323488,
+    "ast_hash": "f98ce92e7bf51db1fabaf8a30e12fc5a",
+    "semantic_hash": "f98ce92e7bf51db1fabaf8a30e12fc5a"
+  },
+  "boetho-backend/config/services.php": {
+    "mtime": 1790776605.0,
+    "seen": 1796304768.8323772,
+    "ast_hash": "918f5aa09663e375f4570301a91548f9",
+    "semantic_hash": "918f5aa09663e375f4570301a91548f9"
+  },
+  "boetho-backend/config/session.php": {
+    "mtime": 1790776605.0,
+    "seen": 1796304768.832405,
+    "ast_hash": "5ea7169252ec3cc7fad471f5cd0d7678",
+    "semantic_hash": "5ea7169252ec3cc7fad471f5cd0d7678"
+  },
+  "boetho-backend/database/migrations/0001_01_01_000000_create_users_table.php": {
+    "mtime": 1790776605.0,
+    "seen": 1796304768.832434,
+    "ast_hash": "138280095e9d19f2ba6fb830415602e2",
+    "semantic_hash": "138280095e9d19f2ba6fb830415602e2"
+  },
+  "boetho-backend/database/migrations/0001_01_01_000001_create_cache_table.php": {
+    "mtime": 1790776605.0,
+    "seen": 1796304768.8324668,
+    "ast_hash": "6952fb360e8d8b84e6f47573e4459d48",
+    "semantic_hash": "6952fb360e8d8b84e6f47573e4459d48"
+  },
+  "boetho-backend/database/migrations/0001_01_01_000002_create_jobs_table.php": {
+    "mtime": 1790776605.0,
+    "seen": 1796304768.832499,
+    "ast_hash": "b0603b9fa0a27473971da76bb0c42ee1",
+    "semantic_hash": "b0603b9fa0a27473971da76bb0c42ee1"
+  },
+  "boetho-backend/database/seeders/DatabaseSeeder.php": {
+    "mtime": 1796288739.139885,
+    "seen": 1796304768.832531,
+    "ast_hash": "c62f5c5198e0b8ee2380b9a36cb27454",
+    "semantic_hash": "c62f5c5198e0b8ee2380b9a36cb27454"
+  },
+  "boetho-backend/modules_statuses.json": {
+    "mtime": 1796288611.6806142,
+    "seen": 1796304768.832563,
+    "ast_hash": "f221d795f5c836a330e96bcae55ad5f8",
+    "semantic_hash": "f221d795f5c836a330e96bcae55ad5f8",
+    "ast_empty": true
+  },
+  "boetho-backend/package.json": {
+    "mtime": 1790776605.0,
+    "seen": 1796304768.832563,
+    "ast_hash": "59ec21ff5f1f5b3acb8f2f82c8b6dc77",
+    "semantic_hash": "59ec21ff5f1f5b3acb8f2f82c8b6dc77"
+  },
+  "boetho-backend/public/index.php": {
+    "mtime": 1790776605.0,
+    "seen": 1796304768.8325891,
+    "ast_hash": "d8eda274115af5fd2aaa8230af329ef7",
+    "semantic_hash": "d8eda274115af5fd2aaa8230af329ef7"
+  },
+  "boetho-backend/resources/js/app.js": {
+    "mtime": 1790776605.0,
+    "seen": 1796304768.832618,
+    "ast_hash": "b519d08ef66fd54910edbedba6181ec2",
+    "semantic_hash": "b519d08ef66fd54910edbedba6181ec2"
+  },
+  "boetho-backend/resources/views/welcome.blade.php": {
+    "mtime": 1790776605.0,
+    "seen": 1796304768.83265,
+    "ast_hash": "1a03818ea91deb4f3989c6c994e5867c",
+    "semantic_hash": "1a03818ea91deb4f3989c6c994e5867c"
+  },
+  "boetho-backend/routes/console.php": {
+    "mtime": 1790776605.0,
+    "seen": 1796304768.832682,
+    "ast_hash": "3c6ce2e6d16444282b24a9aa63885563",
+    "semantic_hash": "3c6ce2e6d16444282b24a9aa63885563"
+  },
+  "boetho-backend/routes/web.php": {
+    "mtime": 1790776605.0,
+    "seen": 1796304768.8327098,
+    "ast_hash": "84625c52e743b1a4178bb27b7afb3615",
+    "semantic_hash": "84625c52e743b1a4178bb27b7afb3615"
+  },
+  "boetho-backend/tests/Feature/BoethoApiTest.php": {
+    "mtime": 1796288931.2469463,
+    "seen": 1796304768.832739,
+    "ast_hash": "c03ee5524c51b7a290c6c25de14a21e2",
+    "semantic_hash": "c03ee5524c51b7a290c6c25de14a21e2"
+  },
+  "boetho-backend/tests/Feature/ExampleTest.php": {
+    "mtime": 1790776605.0,
+    "seen": 1796304768.832771,
+    "ast_hash": "0f4d91c9c5bbcd4e2f46cf885acb7fb6",
+    "semantic_hash": "0f4d91c9c5bbcd4e2f46cf885acb7fb6"
+  },
+  "boetho-backend/tests/TestCase.php": {
+    "mtime": 1790776605.0,
+    "seen": 1796304768.832802,
+    "ast_hash": "7e567dc27e68d5b57bae16af07f68907",
+    "semantic_hash": "7e567dc27e68d5b57bae16af07f68907"
+  },
+  "boetho-backend/tests/Unit/ExampleTest.php": {
+    "mtime": 1790776605.0,
+    "seen": 1796304768.83283,
+    "ast_hash": "3f679e9508c834f0ad95943455fcd836",
+    "semantic_hash": "3f679e9508c834f0ad95943455fcd836"
+  },
+  "boetho-backend/vite.config.js": {
+    "mtime": 1790776605.0,
+    "seen": 1796304768.832861,
+    "ast_hash": "8ef22d264079dab94f6d36526b0cb1bc",
+    "semantic_hash": "8ef22d264079dab94f6d36526b0cb1bc"
+  },
+  "boetho-frontend/components.json": {
+    "mtime": 1796288903.7016637,
+    "seen": 1796304768.8328881,
+    "ast_hash": "adf1243864e42b15ae10eadb83e7f8e5",
+    "semantic_hash": "adf1243864e42b15ae10eadb83e7f8e5"
+  },
+  "boetho-frontend/electron/dev.mjs": {
+    "mtime": 1796288692.8159428,
+    "seen": 1796304768.8329148,
+    "ast_hash": "139e11220b4f29dbb7f45d3a87ad4dad",
+    "semantic_hash": "139e11220b4f29dbb7f45d3a87ad4dad"
+  },
+  "boetho-frontend/electron/main.cjs": {
+    "mtime": 1796305647.8452215,
+    "seen": 1796305759.906324,
+    "ast_hash": "92e37ea3b4d4bf81a54eef33a008e4d7",
+    "semantic_hash": "92e37ea3b4d4bf81a54eef33a008e4d7"
+  },
+  "boetho-frontend/electron/preload.cjs": {
+    "mtime": 1796305561.618163,
+    "seen": 1796305759.906325,
+    "ast_hash": "ea820b1af81f0189b2eda373d0b1976c",
+    "semantic_hash": "ea820b1af81f0189b2eda373d0b1976c"
+  },
+  "boetho-frontend/electron/processes.cjs": {
+    "mtime": 1796305528.5266273,
+    "seen": 1796305759.906326,
+    "ast_hash": "9352d2db2deefff3fcbafc806bb3c5e4",
+    "semantic_hash": "9352d2db2deefff3fcbafc806bb3c5e4"
+  },
+  "boetho-frontend/electron/workspaces.cjs": {
+    "mtime": 1796305561.616993,
+    "seen": 1796305759.906374,
+    "ast_hash": "ef06c28b7e949dcb8229e57e587b6fcd",
+    "semantic_hash": "ef06c28b7e949dcb8229e57e587b6fcd"
+  },
+  "boetho-frontend/eslint.config.js": {
+    "mtime": 1796287105.3964038,
+    "seen": 1796304768.833059,
+    "ast_hash": "0355276bc79439afe3c53e3a2470ca1e",
+    "semantic_hash": "0355276bc79439afe3c53e3a2470ca1e"
+  },
+  "boetho-frontend/package.json": {
+    "mtime": 1796306725.3338418,
+    "seen": 1796306812.741836,
+    "ast_hash": "5f267b6239e1e7acba3661f82a32ddea",
+    "semantic_hash": "5f267b6239e1e7acba3661f82a32ddea"
+  },
+  "boetho-frontend/src/App.tsx": {
+    "mtime": 1796305603.1911242,
+    "seen": 1796305759.906413,
+    "ast_hash": "e747186e679807f66214baf522157615",
+    "semantic_hash": "e747186e679807f66214baf522157615"
+  },
+  "boetho-frontend/src/components/application-editor.tsx": {
+    "mtime": 1796288633.530478,
+    "seen": 1796304768.83314,
+    "ast_hash": "5092f761b2e985107fe4ce0203fe20c7",
+    "semantic_hash": "5092f761b2e985107fe4ce0203fe20c7"
+  },
+  "boetho-frontend/src/components/auth.tsx": {
+    "mtime": 1796305603.1903982,
+    "seen": 1796305759.9064598,
+    "ast_hash": "bb2474608aba292c3d551e4e71b74cb3",
+    "semantic_hash": "bb2474608aba292c3d551e4e71b74cb3"
+  },
+  "boetho-frontend/src/components/brand.tsx": {
+    "mtime": 1796306720.0028298,
+    "seen": 1796306812.74321,
+    "ast_hash": "74131d7fffe88943482b9ebc7905d5ac",
+    "semantic_hash": "74131d7fffe88943482b9ebc7905d5ac"
+  },
+  "boetho-frontend/src/components/dialog.tsx": {
+    "mtime": 1796304855.8615782,
+    "seen": 1796305082.242792,
+    "ast_hash": "bba1e31c2a1e49f6934da89101a33f8e",
+    "semantic_hash": "bba1e31c2a1e49f6934da89101a33f8e"
+  },
+  "boetho-frontend/src/components/log-panel.tsx": {
+    "mtime": 1796288760.8960643,
+    "seen": 1796304768.833266,
+    "ast_hash": "04bf17f3f4665b01d332320d5da85fe3",
+    "semantic_hash": "04bf17f3f4665b01d332320d5da85fe3"
+  },
+  "boetho-frontend/src/components/ui/button.tsx": {
+    "mtime": 1796288633.5143967,
+    "seen": 1796304768.833297,
+    "ast_hash": "e0efbffd332bfdae591a5559af77318d",
+    "semantic_hash": "e0efbffd332bfdae591a5559af77318d"
+  },
+  "boetho-frontend/src/components/workspace.tsx": {
+    "mtime": 1796305603.1920338,
+    "seen": 1796305759.906674,
+    "ast_hash": "c7b7dc580405fa5120ead93274d98f1b",
+    "semantic_hash": "c7b7dc580405fa5120ead93274d98f1b"
+  },
+  "boetho-frontend/src/lib.ts": {
+    "mtime": 1796288633.517957,
+    "seen": 1796304768.8333619,
+    "ast_hash": "d0ccffaa18456cbbada0c045f2397aec",
+    "semantic_hash": "d0ccffaa18456cbbada0c045f2397aec"
+  },
+  "boetho-frontend/src/main.tsx": {
+    "mtime": 1796287105.3873954,
+    "seen": 1796304768.8333912,
+    "ast_hash": "787e5a07efeb2bf6209d5937195f2f68",
+    "semantic_hash": "787e5a07efeb2bf6209d5937195f2f68"
+  },
+  "boetho-frontend/src/model.ts": {
+    "mtime": 1796305603.1897461,
+    "seen": 1796305759.9067478,
+    "ast_hash": "9468e26148f4327f66625296eb569f29",
+    "semantic_hash": "9468e26148f4327f66625296eb569f29"
+  },
+  "boetho-frontend/tsconfig.app.json": {
+    "mtime": 1796288728.608945,
+    "seen": 1796304768.833449,
+    "ast_hash": "6d2c583f1f75085d872f13869e99967b",
+    "semantic_hash": "6d2c583f1f75085d872f13869e99967b"
+  },
+  "boetho-frontend/tsconfig.json": {
+    "mtime": 1796287105.38833,
+    "seen": 1796304768.833476,
+    "ast_hash": "a3d39fa780ebff65444de257f291ce6c",
+    "semantic_hash": "a3d39fa780ebff65444de257f291ce6c"
+  },
+  "boetho-frontend/tsconfig.node.json": {
+    "mtime": 1796287105.388921,
+    "seen": 1796304768.833502,
+    "ast_hash": "f9cb81ddcea69ffdab672fc8c48dca66",
+    "semantic_hash": "f9cb81ddcea69ffdab672fc8c48dca66"
+  },
+  "boetho-frontend/vite.config.ts": {
+    "mtime": 1796288692.8186533,
+    "seen": 1796304768.833528,
+    "ast_hash": "eca72e3efbaa09c9e68ac71b1efdd761",
+    "semantic_hash": "eca72e3efbaa09c9e68ac71b1efdd761"
+  },
+  "boetho-frontend/electron/tests/processes.test.cjs": {
+    "mtime": 1796304892.5620713,
+    "seen": 1796305082.242652,
+    "ast_hash": "3728e76f4265f8cfec758f78489bed3b",
+    "semantic_hash": "3728e76f4265f8cfec758f78489bed3b"
+  },
+  "boetho-frontend/electron/backend-service.cjs": {
+    "mtime": 1796305592.5464897,
+    "seen": 1796305759.9062788,
+    "ast_hash": "937463aae8fa7d8b5cabe7a45b72103d",
+    "semantic_hash": "937463aae8fa7d8b5cabe7a45b72103d"
+  },
+  "boetho-frontend/electron/env-files.cjs": {
+    "mtime": 1796305614.7848706,
+    "seen": 1796305759.906323,
+    "ast_hash": "8c37b667d194b612683c3f58d32a7750",
+    "semantic_hash": "8c37b667d194b612683c3f58d32a7750"
+  },
+  "boetho-frontend/electron/tests/backend-service.test.cjs": {
+    "mtime": 1796305625.3876956,
+    "seen": 1796305759.906327,
+    "ast_hash": "f5f7505b1ea1d48aaeb06887abbc9988",
+    "semantic_hash": "f5f7505b1ea1d48aaeb06887abbc9988"
+  },
+  "boetho-frontend/electron/tests/env-files.test.cjs": {
+    "mtime": 1796305583.8001368,
+    "seen": 1796305759.906328,
+    "ast_hash": "1b4ffc29f0665db007a2fbe8f9ebd34d",
+    "semantic_hash": "1b4ffc29f0665db007a2fbe8f9ebd34d"
+  },
+  "boetho-frontend/src/components/backend-service.tsx": {
+    "mtime": 1796305644.8970037,
+    "seen": 1796305759.906461,
+    "ast_hash": "31a364b4f0d1d338bb9116482ee8cb5e",
+    "semantic_hash": "31a364b4f0d1d338bb9116482ee8cb5e"
+  },
+  "boetho-frontend/src/components/environment-editor.tsx": {
+    "mtime": 1796305644.8962328,
+    "seen": 1796305759.9065862,
+    "ast_hash": "59218f777d041f2ac0ba23dfac72ea8c",
+    "semantic_hash": "59218f777d041f2ac0ba23dfac72ea8c"
+  }
+}

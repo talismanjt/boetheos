@@ -1,0 +1,16 @@
+{
+    "name": "boetho/workspaces",
+    "description": "Per-account workspaces and application settings",
+    "autoload": {
+        "psr-4": {
+            "Modules\\Workspaces\\": "app/",
+            "Modules\\Workspaces\\Database\\Factories\\": "database/factories/",
+            "Modules\\Workspaces\\Database\\Seeders\\": "database/seeders/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Modules\\Workspaces\\Tests\\": "tests/"
+        }
+    }
+}

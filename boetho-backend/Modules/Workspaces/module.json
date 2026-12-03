@@ -1,0 +1,11 @@
+{
+    "name": "Workspaces",
+    "alias": "workspaces",
+    "description": "Per-account workspaces and application settings",
+    "keywords": [],
+    "priority": 0,
+    "providers": [
+        "Modules\\Workspaces\\Providers\\WorkspacesServiceProvider"
+    ],
+    "files": []
+}

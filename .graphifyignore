@@ -1,0 +1,13 @@
+.codex/
+**/node_modules/
+**/vendor/
+**/dist/
+**/release/
+**/storage/
+**/bootstrap/cache/
+**/.env
+**/.env.*
+**/database.sqlite
+**/package-lock.json
+**/composer.lock
+graphify-out/

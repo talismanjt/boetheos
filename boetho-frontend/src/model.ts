@@ -1,0 +1,95 @@
+export type User = {
+  id: number
+  name: string
+  email: string
+}
+
+export type ApplicationFields = {
+  name: string
+  path: string
+  command: string
+  port: number | null
+}
+
+export type Application = ApplicationFields & { id: number }
+
+export type Workspace = {
+  id: number
+  name: string
+  path: string
+  applications: Application[]
+}
+
+export type Discovery = {
+  name: string
+  path: string
+  applications: Array<ApplicationFields & { scripts?: string[] }>
+  warning?: string
+}
+
+export type ProcessStatus = {
+  status: 'starting' | 'running' | 'stopped' | 'failed' | 'conflict'
+  message?: string
+}
+
+export type Log = {
+  time: string
+  stream: 'stdout' | 'stderr' | 'system'
+  message: string
+}
+
+export type EnvironmentFiles = {
+  content: string | null
+  example: string | null
+  revision: string | null
+}
+
+export type BackendStatus = {
+  state: 'stopped' | 'starting' | 'running' | 'external' | 'conflict' | 'failed'
+  folder: string | null
+  message?: string
+}
+
+export type GitStatus = {
+  status: 'current' | 'behind' | 'unavailable'
+  behind: number
+  ahead: number
+  message?: string
+}
+
+export type Session = {
+  user: User
+  token: string
+}
+
+export type Desktop = {
+  selectWorkspace: () => Promise<Discovery | null>
+  validateProject: (workspacePath: string, projectPath: string) => Promise<string>
+  readEnv: (workspacePath: string, projectPath: string) => Promise<EnvironmentFiles>
+  saveEnv: (workspacePath: string, projectPath: string, content: string, revision: string | null) => Promise<{ revision: string }>
+  selectBackendFolder: () => Promise<string | null>
+  startBackend: (folder: string) => Promise<BackendStatus>
+  stopBackend: () => Promise<BackendStatus>
+  getBackendStatus: () => Promise<BackendStatus>
+  getBackendLogs: () => Promise<Log[]>
+  request: <T>(
+    path: string,
+    options?: { method?: string; body?: unknown; token?: string },
+  ) => Promise<T>
+  start: (application: Application, workspacePath: string) => Promise<void>
+  stop: (id: number) => Promise<void>
+  getStatus: () => Promise<Record<string, ProcessStatus>>
+  getLogs: (id: number) => Promise<Log[]>
+  open: (port: number) => Promise<void>
+  checkUpdates: (path: string, workspacePath: string) => Promise<GitStatus>
+}
+
+declare global {
+  interface Window {
+    boetho?: Desktop
+  }
+}
+
+export function errorText(error: unknown) {
+  return error instanceof Error ? error.message : String(error)
+}
