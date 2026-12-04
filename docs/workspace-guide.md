@@ -20,7 +20,7 @@ Use **Start Setup** to start the configured services. While a service is startin
 
 ## Edit environment files
 
-Open **Edit .env** on a row. **Form** is the default view. Use **Text editor** for multiline values or custom formatting and **View example** to see the read-only `.env.example`. Use **Save .env** to write local changes. If the file changed elsewhere, reload it before saving. Restart any service that reads its configuration only at startup.
+Open **Edit .env** on a row. **Form** is the default view. Use the **Environment file** picker to review and edit files such as `.env.example`, `.env.local`, and `.env.development.local` in the selected project folder. Values are hidden in **Form** until you choose **Show values**. Use **Text editor** for multiline values or custom formatting. Use **Save** to write changes to the selected file only. If the file changed elsewhere, reload it before saving. Restart any service that reads its configuration only at startup.
 
 ## Inspect the running system
 

@@ -6,7 +6,7 @@ const { randomBytes } = require('node:crypto')
 const { pathToFileURL } = require('node:url')
 const { discover, inside } = require('./workspaces.cjs')
 const processes = require('./processes.cjs')
-const { readEnv, saveEnv } = require('./env-files.cjs')
+const { readEnv, saveEnv, listEnvVariants, readEnvVariant } = require('./env-files.cjs')
 const { createBackendService, findBackendFolder, inspectFolder } = require('./backend-service.cjs')
 const { getGitSnapshot, getGitTrackingStatus, runGitAction } = require('./git-workflow.cjs')
 const { walk, readDocument, saveDocument } = require('./workspace-files.cjs')
@@ -156,7 +156,7 @@ handle('select-workspace', async () => {
   pickedRoots.add(workspace.path)
   return workspace
 })
-for (const [channel, action] of [['read-env', readEnv], ['save-env', saveEnv]]) {
+for (const [channel, action] of [['read-env', readEnv], ['save-env', saveEnv], ['list-env-variants', listEnvVariants], ['read-env-variant', readEnvVariant]]) {
   handle(channel, (workspacePath, ...args) => {
     if (workspacePath !== backendFolder) ownedWorkspace(workspacePath)
     return action(workspacePath, ...args)

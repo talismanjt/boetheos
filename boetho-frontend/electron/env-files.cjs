@@ -16,8 +16,8 @@ function version(info, bytes) {
     .digest('hex')
 }
 
-function changed() {
-  return new Error('.env changed on disk. Reload it before saving.')
+function changed(name) {
+  return new Error(`${name} changed on disk. Reload it before saving.`)
 }
 
 async function projectDirectory(workspacePath, projectPath) {
@@ -107,11 +107,11 @@ async function readEnv(workspacePath, projectPath) {
   return { ...env, example: example.content }
 }
 
-async function writeEnv(workspacePath, projectPath, folder, bytes, revision) {
-  if (await projectDirectory(workspacePath, projectPath) !== folder) throw changed()
-  if ((await readFile(folder, '.env')).revision !== revision) throw changed()
+async function writeEnv(workspacePath, projectPath, folder, bytes, revision, name) {
+  if (await projectDirectory(workspacePath, projectPath) !== folder) throw changed(name)
+  if ((await readFile(folder, name)).revision !== revision) throw changed(name)
 
-  const location = path.join(folder, '.env')
+  const location = path.join(folder, name)
   const staging = path.join(folder, `.env.boetho.${randomUUID()}.tmp`)
   const file = await fs.open(staging, 'wx', 0o600)
   try {
@@ -122,13 +122,13 @@ async function writeEnv(workspacePath, projectPath, folder, bytes, revision) {
       await file.close()
     }
 
-    if (await projectDirectory(workspacePath, projectPath) !== folder) throw changed()
-    if ((await readFile(folder, '.env')).revision !== revision) throw changed()
+    if (await projectDirectory(workspacePath, projectPath) !== folder) throw changed(name)
+    if ((await readFile(folder, name)).revision !== revision) throw changed(name)
     if (revision === null) {
       try {
         await fs.link(staging, location)
       } catch (error) {
-        if (error.code === 'EEXIST') throw changed()
+        if (error.code === 'EEXIST') throw changed(name)
         throw error
       }
       await fs.unlink(staging)
@@ -137,33 +137,56 @@ async function writeEnv(workspacePath, projectPath, folder, bytes, revision) {
     }
 
     const saved = await fs.lstat(location, statOptions)
-    ensureRegular(saved, '.env')
+    ensureRegular(saved, name)
     return { revision: version(saved, bytes) }
   } finally {
     await fs.rm(staging, { force: true })
   }
 }
 
-async function saveEnv(workspacePath, projectPath, content, revision) {
+async function saveEnv(workspacePath, projectPath, content, revision, name = '.env') {
+  if (!isEnvName(name)) throw new Error('Choose a valid environment file.')
+  if (name !== '.env' && revision === null) throw changed(name)
   if (typeof content !== 'string' || content.includes('\0') || !content.isWellFormed()) {
-    throw new Error('.env must contain UTF-8 text.')
+    throw new Error(`${name} must contain UTF-8 text.`)
   }
   if (revision !== null && (typeof revision !== 'string' || !/^[a-f0-9]{64}$/.test(revision))) {
-    throw new Error('Reload .env before saving.')
+    throw new Error(`Reload ${name} before saving.`)
   }
   if (Buffer.byteLength(content, 'utf8') > maxBytes) {
-    throw new Error('.env exceeds the 256 KB editor limit.')
+    throw new Error(`${name} exceeds the 256 KB editor limit.`)
   }
   const folder = await projectDirectory(workspacePath, projectPath)
-  const prior = pendingWrites.get(folder) ?? Promise.resolve()
+  const key = path.join(folder, name)
+  const prior = pendingWrites.get(key) ?? Promise.resolve()
   const bytes = Buffer.from(content, 'utf8')
-  const saving = prior.catch(() => {}).then(() => writeEnv(workspacePath, projectPath, folder, bytes, revision))
-  pendingWrites.set(folder, saving)
+  const saving = prior.catch(() => {}).then(() => writeEnv(workspacePath, projectPath, folder, bytes, revision, name))
+  pendingWrites.set(key, saving)
   try {
     return await saving
   } finally {
-    if (pendingWrites.get(folder) === saving) pendingWrites.delete(folder)
+    if (pendingWrites.get(key) === saving) pendingWrites.delete(key)
   }
 }
 
-module.exports = { readEnv, saveEnv }
+function isEnvName(name) {
+  return name === '.env' || (typeof name === 'string' && /^\.env\.[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)*(?![\s\S])/.test(name) &&
+    !/^\.env\.boetho\..+\.tmp$/i.test(name))
+}
+
+async function listEnvVariants(workspacePath, projectPath) {
+  const folder = await projectDirectory(workspacePath, projectPath)
+  const entries = await fs.readdir(folder, { withFileTypes: true })
+  return entries.filter((entry) => entry.isFile() && entry.name !== '.env' && isEnvName(entry.name))
+    .map((entry) => entry.name).sort((left, right) => left.localeCompare(right))
+}
+
+async function readEnvVariant(workspacePath, projectPath, name) {
+  if (!isEnvName(name)) throw new Error('Choose a valid environment file.')
+  const folder = await projectDirectory(workspacePath, projectPath)
+  const file = await readFile(folder, name)
+  if (file.content === null && name !== '.env') throw new Error(`${name} is no longer in this project. Reopen the environment editor to refresh the list.`)
+  return file
+}
+
+module.exports = { readEnv, saveEnv, listEnvVariants, readEnvVariant }

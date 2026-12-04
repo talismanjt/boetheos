@@ -6,8 +6,10 @@ contextBridge.exposeInMainWorld('boetho', {
   selectWorkspace: () => invoke('select-workspace'),
   validateProject: (workspacePath, projectPath) => invoke('validate-project', workspacePath, projectPath),
   readEnv: (workspacePath, projectPath) => invoke('read-env', workspacePath, projectPath),
-  saveEnv: (workspacePath, projectPath, text, revision) =>
-    invoke('save-env', workspacePath, projectPath, text, revision),
+  listEnvVariants: (workspacePath, projectPath) => invoke('list-env-variants', workspacePath, projectPath),
+  readEnvVariant: (workspacePath, projectPath, filename) => invoke('read-env-variant', workspacePath, projectPath, filename),
+  saveEnv: (workspacePath, projectPath, text, revision, filename) =>
+    invoke('save-env', workspacePath, projectPath, text, revision, filename),
   selectBackendFolder: () => invoke('select-backend-folder'),
   getBackendStatus: () => invoke('backend-status'),
   getBackendLogs: () => invoke('backend-logs'),

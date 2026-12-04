@@ -10,7 +10,7 @@ import { Button } from './ui/button'
 import '../service.css'
 import '../workspace-tools.css'
 
-type EnvironmentFile = Awaited<ReturnType<Desktop['readEnv']>>
+type EnvironmentFile = Awaited<ReturnType<Desktop['readEnvVariant']>>
 type Addition = EnvironmentVariable & { id: number }
 type View = 'form' | 'text'
 
@@ -36,7 +36,10 @@ export function EnvironmentEditor({
   const [view, setView] = useState<View>('form')
   const [reveal, setReveal] = useState(false)
   const [page, setPage] = useState(0)
-  const [showExample, setShowExample] = useState(false)
+  const [selectedFile, setSelectedFile] = useState('.env')
+  const [variants, setVariants] = useState<string[]>([])
+  const [variantListError, setVariantListError] = useState('')
+  const [pendingFile, setPendingFile] = useState<string>()
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [reload, setReload] = useState(0)
@@ -45,27 +48,33 @@ export function EnvironmentEditor({
   const [notice, setNotice] = useState('')
 
   const parsedDraft = useMemo(() => parseEnvironment(draft), [draft])
-  const exampleDocument = useMemo(() => parseEnvironment(file?.example ?? ''), [file?.example])
-  const parsed = showExample ? exampleDocument : parsedDraft
+  const parsed = parsedDraft
   const composed = view === 'text' ? draft : environmentSource(parsedDraft, edits, additions)
   const dirty = file && composed !== (file.content ?? '')
-  const readOnly = showExample || saving || loading
+  const readOnly = !file || saving || loading
 
   const rows = [
-    ...(showExample ? [] : additions.map((entry) => ({ ...entry, line: undefined }))),
+    ...additions.map((entry) => ({ ...entry, line: undefined })),
     ...parsed.entries.flatMap((entry) => {
-      const value = showExample ? entry : edits[entry.line] === undefined ? entry : edits[entry.line]
+      const value = edits[entry.line] === undefined ? entry : edits[entry.line]
       return value ? [{ ...value, id: undefined, line: entry.line }] : []
     }),
   ]
   const pageIndex = Math.min(page, Math.max(0, Math.ceil(rows.length / pageSize) - 1))
   const firstRow = pageIndex * pageSize
-  const invalid = view === 'form' && !showExample && rows.some((entry) => !validEnvironmentVariable(entry))
-  const source = showExample ? file?.example ?? '' : draft
+  const invalid = view === 'form' && rows.some((entry) => !validEnvironmentVariable(entry))
 
   useEffect(() => {
     let active = true
-    void desktop.readEnv(workspacePath, projectPath)
+    void desktop.listEnvVariants(workspacePath, projectPath)
+      .then((result) => { if (active) { setVariants(result); setVariantListError('') } })
+      .catch((failure: unknown) => { if (active) setVariantListError(errorText(failure)) })
+    return () => { active = false }
+  }, [desktop, workspacePath, projectPath, reload])
+
+  useEffect(() => {
+    let active = true
+    void desktop.readEnvVariant(workspacePath, projectPath, selectedFile)
       .then((result) => {
         if (!active) return
         setFile(result)
@@ -77,9 +86,28 @@ export function EnvironmentEditor({
       .catch((failure: unknown) => { if (active) setError(errorText(failure)) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [desktop, workspacePath, projectPath, reload])
+  }, [desktop, workspacePath, projectPath, selectedFile, reload])
+
+  function selectFile(name: string) {
+    setPendingFile(undefined)
+    if (name === selectedFile) return
+    setFile(undefined)
+    setDraft('')
+    setEdits({})
+    setAdditions([])
+    setLoading(true)
+    setError('')
+    setNotice('')
+    setSelectedFile(name)
+    setReveal(false)
+    setView('form')
+    setPage(0)
+    setConfirmDiscard(false)
+  }
 
   function refresh() {
+    setPendingFile(undefined)
+    setFile(undefined)
     setLoading(true)
     setError('')
     setNotice('')
@@ -136,12 +164,29 @@ export function EnvironmentEditor({
     setNotice('')
     setConfirmDiscard(false)
     try {
-      const { revision } = await desktop.saveEnv(workspacePath, projectPath, composed, file.revision)
+      const { revision } = await desktop.saveEnv(workspacePath, projectPath, composed, file.revision, selectedFile)
       setFile({ ...file, content: composed, revision })
       setDraft(composed)
       setEdits({})
       setAdditions([])
-      setNotice('Saved .env.')
+      setPendingFile(undefined)
+      setNotice(`Saved ${selectedFile}.`)
+    } catch (failure) {
+      setError(errorText(failure))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function applyExample() {
+    if (selectedFile !== '.env' || readOnly || dirty) return
+    setSaving(true)
+    setError('')
+    try {
+      const example = await desktop.readEnvVariant(workspacePath, projectPath, '.env.example')
+      setDraft(example.content ?? '')
+      setPage(0)
+      edited()
     } catch (failure) {
       setError(errorText(failure))
     } finally {
@@ -150,20 +195,23 @@ export function EnvironmentEditor({
   }
 
   return (
-    <Modal title="Environment variables" description="Review and edit the local .env file for this application." onClose={close}>
+    <Modal title="Environment variables" description="Review and edit environment files for this application." onClose={close}>
       <form className="service-form environment-form" onSubmit={submit}>
         <p className="service-path mono" title={projectPath}>{projectPath}</p>
         {loading && <p className="service-muted" role="status">Reading environment files…</p>}
-        {file && (
+        {(file || variants.length > 0 || selectedFile !== '.env') && (
           <>
             <div className="service-toolbar">
-              <div className="service-label"><FileCode2 size={16} aria-hidden="true" /> <span>{showExample ? '.env.example' : '.env'}</span></div>
-              {file.example !== null && (
-                <div className="environment-switch" role="group" aria-label="Environment file">
-                  <Button type="button" size="sm" variant="ghost" aria-pressed={!showExample} disabled={loading || saving} onClick={() => { setShowExample(false); setPage(0) }}>.env</Button>
-                  <Button type="button" size="sm" variant="ghost" aria-pressed={showExample} disabled={loading || saving} onClick={() => { setShowExample(true); setPage(0) }}>View example</Button>
-                </div>
-              )}
+              <div className="service-label"><FileCode2 size={16} aria-hidden="true" /> <span>{selectedFile}</span></div>
+              <select className="environment-file-picker" aria-label="Environment file" value={selectedFile} disabled={loading || saving} onChange={(event) => {
+                const next = event.target.value
+                if (dirty) setPendingFile(next)
+                else selectFile(next)
+              }}>
+                <option value=".env">.env</option>
+                {selectedFile !== '.env' && !variants.includes(selectedFile) && <option value={selectedFile}>{selectedFile}</option>}
+                {variants.map((name) => <option key={name} value={name}>{name}</option>)}
+              </select>
             </div>
             <div className="service-toolbar environment-tools">
               <div className="environment-switch" role="group" aria-label="Environment editor view">
@@ -176,24 +224,24 @@ export function EnvironmentEditor({
                 </Button>
               )}
             </div>
-            {showExample && <p className="service-muted">Read-only example</p>}
-            {file.content === null && !showExample && <p className="service-muted">Saving will create the .env file.</p>}
+            {selectedFile === '.env.example' && <p className="service-muted">Template file. Do not save real credentials here.</p>}
+            {file?.content === null && <p className="service-muted">Saving will create the .env file.</p>}
             {view === 'form' ? (
               <>
                 {rows.length > 0 && (
-                  <div className={'environment-fields' + (showExample ? ' environment-readonly' : '')} role="group" aria-label="Variables">
+                  <div className="environment-fields" role="group" aria-label="Variables">
                     <div className="environment-row environment-column-labels" aria-hidden="true"><span>Variable name</span><span>Value</span></div>
                     {rows.slice(firstRow, firstRow + pageSize).map((row, index) => (
                       <div className="environment-row" key={row.line === undefined ? `new-${row.id}` : `line-${row.line}`}>
                         <input className="mono" aria-label={`Variable ${firstRow + index + 1} name`} value={row.key} readOnly={readOnly} placeholder="VARIABLE_NAME" spellCheck={false} autoComplete="off" onChange={(event) => updateVariable(row, { key: event.target.value, value: row.value })} />
                         <input className="mono" aria-label={row.key ? 'Value for ' + row.key : `Variable ${firstRow + index + 1} value`} type={reveal ? 'text' : 'password'} value={row.value} readOnly={readOnly} spellCheck={false} autoComplete="off" onChange={(event) => updateVariable(row, { key: row.key, value: event.target.value })} />
-                        {!showExample && <Button type="button" variant="ghost" size="icon" className="danger-icon" aria-label={'Remove variable ' + (row.key || (firstRow + index + 1))} title="Remove variable" disabled={readOnly} onClick={() => updateVariable(row, null)}><Trash2 /></Button>}
+                        <Button type="button" variant="ghost" size="icon" className="danger-icon" aria-label={'Remove variable ' + (row.key || (firstRow + index + 1))} title="Remove variable" disabled={readOnly} onClick={() => updateVariable(row, null)}><Trash2 /></Button>
                       </div>
                     ))}
                   </div>
                 )}
                 <div className="service-toolbar">
-                  {!showExample && <Button type="button" variant="outline" size="sm" disabled={readOnly} onClick={addVariable}><Plus /> Add variable</Button>}
+                  <Button type="button" variant="outline" size="sm" disabled={readOnly} onClick={addVariable}><Plus /> Add variable</Button>
                   {rows.length > pageSize && (
                     <div className="environment-page">
                       <span role="status">{firstRow + 1}–{Math.min(firstRow + pageSize, rows.length)} of {rows.length}</span>
@@ -207,12 +255,12 @@ export function EnvironmentEditor({
               </>
             ) : (
               <>
-                <label htmlFor={editorId} className="sr-only">{showExample ? '.env.example source' : '.env source'}</label>
+                <label htmlFor={editorId} className="sr-only">{selectedFile} source</label>
                 <textarea
                   id={editorId}
                   className="service-env-input"
                   rows={13}
-                  value={source.replace(/\r\n?/g, '\n')}
+                  value={draft.replace(/\r\n?/g, '\n')}
                   readOnly={readOnly}
                   spellCheck={false}
                   autoCapitalize="off"
@@ -225,8 +273,16 @@ export function EnvironmentEditor({
             )}
           </>
         )}
+        {variantListError && <p className="form-error" role="alert">Could not list environment variants: {variantListError}</p>}
         {error && <p className="form-error service-error" role="alert">{error}</p>}
         {notice && <p className="service-muted" role="status">{notice}</p>}
+        {pendingFile && (
+          <div className="service-toolbar service-discard">
+            <p role="status">Discard changes to {selectedFile} and open {pendingFile}?</p>
+            <Button type="button" size="sm" variant="outline" onClick={() => setPendingFile(undefined)}>Keep editing</Button>
+            <Button type="button" size="sm" variant="destructive" onClick={() => selectFile(pendingFile)}>Discard and switch</Button>
+          </div>
+        )}
         {confirmDiscard && (
           <div className="service-toolbar service-discard">
             <p role="status">Discard your unsaved changes?</p>
@@ -235,22 +291,17 @@ export function EnvironmentEditor({
           </div>
         )}
         <div className="modal-actions service-actions">
-          {file?.content === null && file.example && !dirty && (
-            <Button type="button" variant="ghost" disabled={loading || saving} onClick={() => {
-              setDraft(file.example ?? '')
-              setShowExample(false)
-              setPage(0)
-              edited()
-            }}>Use example</Button>
+          {selectedFile === '.env' && file?.content === null && variants.includes('.env.example') && !dirty && (
+            <Button type="button" variant="ghost" disabled={loading || saving} onClick={() => { void applyExample() }}>Use example</Button>
           )}
-          {(!file || error) && !loading && (
+          {(!file || error || variantListError) && !loading && (
             <Button type="button" variant="outline" disabled={saving} onClick={refresh}>
               <RefreshCw /> {dirty ? 'Discard draft and reload' : 'Reload'}
             </Button>
           )}
           <Button type="button" variant="outline" disabled={saving} onClick={close}>{dirty ? 'Cancel' : 'Close'}</Button>
           <Button type="submit" disabled={readOnly || invalid || !dirty}>
-            <Save /> {saving ? 'Saving…' : 'Save .env'}
+            <Save /> {saving ? 'Saving…' : `Save ${selectedFile}`}
           </Button>
         </div>
       </form>

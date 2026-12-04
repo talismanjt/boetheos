@@ -116,6 +116,7 @@
 
 .modal:has(.environment-form) { width: min(680px, calc(100vw - 35px)); }
 .environment-form { gap: 11px; }
+.environment-file-picker { max-width: min(100%, 280px); padding: 5px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--foreground); }
 .environment-switch { display: inline-flex; gap: 1px; padding: 2px; border: 1px solid var(--border); border-radius: 8px; background: var(--muted); }
 .environment-switch [data-slot='button'] { height: 27px; color: var(--secondary-foreground); }
 .environment-switch [data-slot='button'][aria-pressed='true'] { background: var(--card); color: var(--accent-foreground); box-shadow: 0 0 0 1px var(--border); }

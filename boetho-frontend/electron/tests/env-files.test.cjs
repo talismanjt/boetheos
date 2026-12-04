@@ -3,7 +3,7 @@ const fs = require('node:fs/promises')
 const { tmpdir } = require('node:os')
 const path = require('node:path')
 const { test } = require('node:test')
-const { readEnv, saveEnv } = require('../env-files.cjs')
+const { readEnv, saveEnv, listEnvVariants, readEnvVariant } = require('../env-files.cjs')
 
 async function fixture(t) {
   const root = await fs.mkdtemp(path.join(tmpdir(), 'boetho-env-'))
@@ -30,6 +30,24 @@ test('keeps the example intact and saves exact local UTF-8 text', async (t) => {
   assert.equal(await fs.readFile(example, 'utf8'), template)
   assert.deepEqual((await fs.readdir(project)).sort(), ['.env', '.env.example'])
   if (process.platform !== 'win32') assert.equal((await fs.stat(env)).mode & 0o077, 0)
+})
+
+test('lists variants and reads only the selected regular project file', async (t) => {
+  const { workspace, project } = await fixture(t)
+  await fs.writeFile(path.join(project, '.env'), 'BASE=1\n')
+  await fs.writeFile(path.join(project, '.env.example'), 'EXAMPLE=1\n')
+  await fs.writeFile(path.join(project, '.env.local'), 'LOCAL=1\n')
+  await fs.writeFile(path.join(project, '.env.development.local'), 'DEV=1\n')
+  await fs.writeFile(path.join(project, '.env.boetho.staging.tmp'), 'TEMP=1\n')
+  await fs.mkdir(path.join(project, '.env.folder'))
+  assert.deepEqual(await listEnvVariants(workspace, project), ['.env.development.local', '.env.example', '.env.local'])
+  assert.equal((await readEnvVariant(workspace, project, '.env.local')).content, 'LOCAL=1\n')
+  for (const name of ['../.env.local', '.env.foo/bar', '.env.local\n', '.env.boetho.staging.tmp']) {
+    await assert.rejects(readEnvVariant(workspace, project, name), /valid environment file/)
+  }
+  await fs.link(path.join(project, '.env.local'), path.join(project, '.env.linked'))
+  await assert.rejects(readEnvVariant(workspace, project, '.env.linked'), /single link/)
+  await assert.rejects(readEnvVariant(workspace, project, '.env.missing'), /no longer/)
 })
 
 test('rejects external changes and serializes concurrent saves', async (t) => {
@@ -82,4 +100,26 @@ test('rejects oversized and invalid text', async (t) => {
   await fs.writeFile(env, Buffer.from([0xc3, 0x28]))
   await assert.rejects(readEnv(workspace, project), /UTF-8/)
   await assert.rejects(saveEnv(workspace, project, 'x\0x', null), /UTF-8/)
+})
+
+test('saves the chosen environment variant without modifying .env or other variants', async (t) => {
+  const { workspace, project, env } = await fixture(t)
+  const local = path.join(project, '.env.local')
+  const example = path.join(project, '.env.example')
+  await fs.writeFile(env, 'BASE=1\n')
+  await fs.writeFile(local, 'LOCAL=1\n')
+  await fs.writeFile(example, 'EXAMPLE=1\n')
+  const { revision } = await readEnvVariant(workspace, project, '.env.local')
+  await assert.rejects(saveEnv(workspace, project, 'LOCAL=2\n', revision, '../.env.local'), /valid environment file/)
+  const saved = await saveEnv(workspace, project, 'LOCAL=2\n', revision, '.env.local')
+  assert.deepEqual(await readEnvVariant(workspace, project, '.env.local'), { ...saved, content: 'LOCAL=2\n' })
+  await assert.rejects(saveEnv(workspace, project, 'STALE=1\n', revision, '.env.local'), /\.env\.local changed on disk/)
+  await assert.rejects(saveEnv(workspace, project, 'WRONG=1\n', saved.revision, '.env.example'), /\.env\.example changed on disk/)
+  assert.equal(await fs.readFile(env, 'utf8'), 'BASE=1\n')
+  const template = await readEnvVariant(workspace, project, '.env.example')
+  await saveEnv(workspace, project, 'EXAMPLE=2\n', template.revision, '.env.example')
+  assert.equal(await fs.readFile(example, 'utf8'), 'EXAMPLE=2\n')
+  await fs.unlink(local)
+  await assert.rejects(saveEnv(workspace, project, 'LOCAL=3\n', saved.revision, '.env.local'), /changed on disk/)
+  await assert.rejects(fs.access(local), { code: 'ENOENT' })
 })
