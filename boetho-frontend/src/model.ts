@@ -1,3 +1,5 @@
+import type { GitActionRequest, GitSnapshot } from './components/git-workflow-model'
+
 export type User = {
   id: number
   name: string
@@ -45,10 +47,20 @@ export type EnvironmentFiles = {
 }
 
 export type BackendStatus = {
-  state: 'stopped' | 'starting' | 'running' | 'external' | 'conflict' | 'failed'
+  state: 'stopped' | 'starting' | 'running' | 'failed'
   folder: string | null
   message?: string
 }
+
+export type FileEntry = {
+  name: string
+  path: string
+  kind: 'directory' | 'file'
+  children?: FileEntry[]
+  limited?: boolean
+}
+
+export type DocumentSource = 'guide' | 'workspace'
 
 export type GitStatus = {
   status: 'current' | 'behind' | 'unavailable'
@@ -68,10 +80,14 @@ export type Desktop = {
   readEnv: (workspacePath: string, projectPath: string) => Promise<EnvironmentFiles>
   saveEnv: (workspacePath: string, projectPath: string, content: string, revision: string | null) => Promise<{ revision: string }>
   selectBackendFolder: () => Promise<string | null>
-  startBackend: (folder: string) => Promise<BackendStatus>
-  stopBackend: () => Promise<BackendStatus>
   getBackendStatus: () => Promise<BackendStatus>
   getBackendLogs: () => Promise<Log[]>
+  getWorkspaceTree: (path: string, compact: boolean) => Promise<{ entries: FileEntry[]; truncated: boolean }>
+  listDocuments: (path?: string) => Promise<{ guide: FileEntry[]; workspace: FileEntry[]; truncated: boolean }>
+  readDocument: (source: DocumentSource, path: string | undefined, relative: string) => Promise<{ content: string; revision: string }>
+  saveDocument: (source: DocumentSource, path: string | undefined, relative: string, content: string, revision: string) => Promise<{ revision: string }>
+  getGitSnapshot: (workspacePath: string, projectPath: string) => Promise<GitSnapshot>
+  runGitAction: (workspacePath: string, projectPath: string, request: GitActionRequest) => Promise<{ output: string }>
   request: <T>(
     path: string,
     options?: { method?: string; body?: unknown; token?: string },

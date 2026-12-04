@@ -1,7 +1,7 @@
 {
   "name": "boetho",
   "private": true,
-  "version": "0.2.1",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,9 +10,10 @@
     "preview": "vite preview",
     "desktop": "npm run build && electron .",
     "desktop:dev": "node electron/dev.mjs",
-    "dist:mac": "npm run build && electron-builder --mac --arm64 --publish never",
-    "test:desktop": "node --test electron/tests/*.test.cjs",
-    "dist:win": "npm run build && electron-builder --win nsis --x64 --publish never"
+    "dist:mac": "npm run build && npm run stage:backend && electron-builder --mac --arm64 --publish never",
+    "test:desktop": "node --experimental-strip-types --test electron/tests/*.test.cjs",
+    "dist:win": "npm run build && npm run stage:backend && electron-builder --win nsis --x64 --publish never",
+    "stage:backend": "node electron/stage-backend.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -40,18 +41,20 @@
     "lucide-react": "^1.87.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
     "tailwind-merge": "^3.7.3",
     "tailwindcss": "^4.3.5",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.73.0",
     "vite": "^8.4.0"
   },
-  "description": "Boetho local application launcher",
+  "description": "Boetheos local development workspace",
   "main": "electron/main.cjs",
   "build": {
     "appId": "dev.boetho.desktop",
-    "productName": "Boetho",
-    "artifactName": "Boetho-${version}-${arch}.${ext}",
+    "productName": "Boetheos",
+    "artifactName": "Boetheos-${version}-${arch}.${ext}",
     "directories": {
       "output": "release/${version}"
     },
@@ -62,7 +65,9 @@
       "electron/processes.cjs",
       "electron/workspaces.cjs",
       "electron/backend-service.cjs",
-      "electron/env-files.cjs"
+      "electron/env-files.cjs",
+      "electron/workspace-files.cjs",
+      "electron/git-workflow.cjs"
     ],
     "mac": {
       "category": "public.app-category.developer-tools",
@@ -76,12 +81,31 @@
     },
     "win": {
       "icon": "assets/boetho-icon.png",
-      "artifactName": "Boetho-Setup-${version}-${arch}.${ext}",
+      "artifactName": "Boetheos-Setup-${version}-${arch}.${ext}",
       "signAndEditExecutable": false
     },
     "toolsets": {
       "nsis": "1.2.1"
-    }
+    },
+    "extraResources": [
+      {
+        "from": ".staged-backend",
+        "to": "backend"
+      },
+      {
+        "from": "../docs",
+        "to": "guides",
+        "filter": [
+          "workspace-guide.md",
+          "install.md",
+          "architecture.md",
+          "enterprise-sprint.md",
+          "releases.md",
+          "release-0.2.0.md",
+          "nexus-sprint.md"
+        ]
+      }
+    ]
   },
   "overrides": {
     "tar": "^8.1.0",

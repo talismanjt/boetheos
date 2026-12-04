@@ -118,4 +118,34 @@ class BoethoApiTest extends TestCase
         $this->assertDatabaseHas('workspaces', ['id' => $workspace->id]);
         $this->assertDatabaseHas('managed_applications', ['id' => $application->id]);
     }
+
+    public function test_configured_ports_are_unique_across_an_accounts_workspaces(): void
+    {
+        $owner = User::factory()->create();
+        $first = Workspace::factory()->create(['user_id' => $owner->id]);
+        $second = Workspace::factory()->create(['user_id' => $owner->id]);
+        $firstApplication = ManagedApplication::factory()->create(['workspace_id' => $first->id, 'port' => 5173]);
+        $this->withToken($owner->createToken('test')->plainTextToken);
+
+        $fields = ['name' => 'Second frontend', 'path' => '/projects/second', 'command' => 'npm run dev'];
+        $this->postJson("/api/workspaces/{$second->id}/applications", [...$fields, 'port' => 5173])
+            ->assertUnprocessable()->assertJsonValidationErrors('port');
+
+        $secondApplication = $this->postJson("/api/workspaces/{$second->id}/applications", $fields)
+            ->assertCreated()->assertJsonPath('application.port', null)->json('application.id');
+        $this->patchJson("/api/applications/{$secondApplication}", ['port' => 5173])
+            ->assertUnprocessable()->assertJsonValidationErrors('port');
+        $this->patchJson("/api/applications/{$firstApplication->id}", ['port' => 5173])
+            ->assertOk()->assertJsonPath('application.port', 5173);
+        $this->patchJson("/api/applications/{$firstApplication->id}", ['port' => null])
+            ->assertOk()->assertJsonPath('application.port', null);
+        $this->patchJson("/api/applications/{$secondApplication}", ['port' => 5173])
+            ->assertOk()->assertJsonPath('application.port', 5173);
+
+        Auth::forgetGuards();
+        $another = Workspace::factory()->create();
+        $this->withToken($another->user->createToken('test')->plainTextToken);
+        $this->postJson("/api/workspaces/{$another->id}/applications", [...$fields, 'port' => 5173])
+            ->assertCreated()->assertJsonPath('application.port', 5173);
+    }
 }

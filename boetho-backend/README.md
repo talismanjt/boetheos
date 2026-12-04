@@ -1,22 +1,14 @@
-# Boetho API
+# Boetheos local API
 
-Laravel stores Boetho accounts, workspaces, and application configurations in PostgreSQL. The desktop app connects to `127.0.0.1:8090`.
+Laravel stores accounts, workspaces, and application configuration in PostgreSQL. Electron starts and owns the local listener, selects its port, and stops it when the desktop app quits.
 
-## Start the service
+## Develop locally
 
-Set up PHP, Composer, PostgreSQL, and your local `.env` using the [installation guide](../docs/install.md). Then start the API from **Manage Boetho backend** on the desktop sign-in screen. You can also run it in a terminal from this folder.
-
-```sh
-php artisan serve --host=127.0.0.1 --port=8090
-```
-
-Open `http://127.0.0.1:8090/up` to check health.
-
-## Modules and checks
+Install PHP 8.5 and Composer, run `composer install`, and prepare PostgreSQL and `.env` using the [installation guide](../docs/install.md). Run `php artisan migrate` after configuring the database. Open the frontend desktop command or choose this source folder in **API diagnostics** to run it with Boetheos.
 
 | Module | Responsibility |
 | --- | --- |
 | IdentityAccess | Registration, sign-in, and Sanctum tokens |
-| Workspaces | Workspaces, managed applications, and account ownership |
+| Workspaces | Workspace ownership, managed applications, and port assignment |
 
-Run `php artisan module:list` to inspect enabled modules and `php artisan test` for the API suite. See [architecture](../docs/architecture.md) for routes and data ownership.
+Run `php artisan module:list` to inspect enabled modules, and `php artisan test` for the test suite. Read [architecture](../docs/architecture.md) for the desktop trust boundary.

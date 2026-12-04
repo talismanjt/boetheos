@@ -50,7 +50,7 @@ export default function App() {
     return (
       <main className="desktop-message">
         <Brand large />
-        <p role="status">{desktop ? 'Restoring your session…' : 'Open Boetho in the desktop app to manage local applications.'}</p>
+        <p role="status">{desktop ? 'Restoring your session…' : 'Open Boetheos in the desktop app to manage local applications.'}</p>
       </main>
     )
   }

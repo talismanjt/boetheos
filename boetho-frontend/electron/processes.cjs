@@ -101,7 +101,7 @@ async function waitUntilReady(record, port) {
 function makeRunner() {
   const records = new Map()
 
-  async function start(app, workspacePath) {
+  async function startProcess(app, workspacePath, executable) {
     const { id, command, port } = app
     if (!Number.isSafeInteger(id) || id < 1) throw new Error('Save the application before starting it.')
     if (typeof command !== 'string' || !command.trim() || command.length > 4096) {
@@ -109,19 +109,23 @@ function makeRunner() {
     }
     if (port != null) validatePort(port)
     if (activeStates.has(records.get(id)?.status)) return
-    const reserved = port != null && Array.from(records.values()).some(
-      (item) => item.port === port && activeStates.has(item.status),
-    )
+    const reserved = port != null && isPortReserved(port)
     const record = { status: 'starting', port, logs: [], child: null, exit: null, message: undefined }
     records.set(id, record)
     if (reserved) {
       record.status = 'conflict'
-      record.message = `Port ${port} is reserved by another Boetho application.`
+      record.message = `Port ${port} is reserved by another Boetheos application.`
       writeLog(record, 'system', record.message)
       return
     }
     try {
       const cwd = await inside(workspacePath, app.path)
+      const shell = windows ? (process.env.ComSpec || 'cmd.exe') : (process.env.SHELL || userInfo().shell || '/bin/sh')
+      const env = {
+        ...process.env,
+        ...(!windows && { PATH: await developerPath(shell) }),
+        ...executable?.env,
+      }
       const occupied = port != null && await portOpen(port)
       if (record.status !== 'starting') return
       if (occupied) {
@@ -131,16 +135,13 @@ function makeRunner() {
         return
       }
 
-      const shell = windows ? (process.env.ComSpec || 'cmd.exe') : (process.env.SHELL || userInfo().shell || '/bin/sh')
-      const env = windows ? process.env : { ...process.env, PATH: await developerPath(shell) }
-      if (record.status !== 'starting') return
-      const args = windows ? ['/d', '/s', '/c', `"${command}"`] : ['-c', command]
-      const child = spawn(shell, args, {
+      const shellArgs = windows ? ['/d', '/s', '/c', `"${command}"`] : ['-c', command]
+      const child = spawn(executable?.file ?? shell, executable?.args ?? shellArgs, {
         cwd,
         env,
         detached: !windows,
         windowsHide: true,
-        windowsVerbatimArguments: windows,
+        windowsVerbatimArguments: windows && !executable,
         stdio: ['ignore', 'pipe', 'pipe'],
       })
       record.child = child
@@ -172,6 +173,18 @@ function makeRunner() {
       if (record.status !== 'stopped') fail(record, error.message)
       throw error
     }
+  }
+
+  function start(app, workspacePath) {
+    return startProcess(app, workspacePath)
+  }
+
+  function startExecutable(app, workspacePath, executable) {
+    return startProcess(app, workspacePath, executable)
+  }
+
+  function isPortReserved(port) {
+    return Array.from(records.values()).some((item) => item.port === port && activeStates.has(item.status))
   }
 
   async function terminate(record) {
@@ -227,7 +240,7 @@ function makeRunner() {
     return records.get(id)?.logs ?? []
   }
 
-  return { start, stop, stopAll, getStatus, getLogs }
+  return { start, startExecutable, stop, stopAll, getStatus, getLogs, isPortReserved }
 }
 
 module.exports = { ...makeRunner(), makeRunner, validatePort, probe }

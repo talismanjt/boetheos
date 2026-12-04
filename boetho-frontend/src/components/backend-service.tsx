@@ -1,48 +1,34 @@
-import { FileCode2, FolderOpen, Play, Square, SquareTerminal } from 'lucide-react'
+import { FileCode2, FolderOpen, SquareTerminal } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { errorText } from '../model'
-import type { Desktop, Log } from '../model'
+import type { BackendStatus, Desktop, Log } from '../model'
 import { Modal } from './dialog'
 import { EnvironmentEditor } from './environment-editor'
 import { Button } from './ui/button'
 import '../service.css'
 
-type BackendStatus = Awaited<ReturnType<Desktop['getBackendStatus']>>
-type Action = 'choose' | 'start' | 'stop'
-
 const statusLabels: Record<BackendStatus['state'], string> = {
   stopped: 'Stopped',
   starting: 'Starting',
   running: 'Running',
-  external: 'Running outside Boetho',
-  conflict: 'Port in use',
-  failed: 'Failed',
+  failed: 'Needs attention',
 }
 
-export function BackendServicePanel({
-  desktop,
-  onClose,
-}: {
-  desktop: Desktop
-  onClose: () => void
-}) {
+export function BackendServicePanel({ desktop, onClose }: { desktop: Desktop; onClose: () => void }) {
   const [status, setStatus] = useState<BackendStatus>()
   const [logs, setLogs] = useState<Log[]>([])
-  const [selectedFolder, setSelectedFolder] = useState<string>()
   const [envFolder, setEnvFolder] = useState<string>()
-  const [action, setAction] = useState<Action>()
+  const [choosing, setChoosing] = useState(false)
   const [error, setError] = useState('')
   const [readError, setReadError] = useState('')
   const logOutput = useRef<HTMLDivElement>(null)
   const followOutput = useRef(true)
-  const folder = selectedFolder ?? status?.folder
-  const canStop = status?.state === 'starting' || status?.state === 'running'
-  const canStart = status && !canStop && status.state !== 'external'
+  const folder = status?.folder
+  const canChoose = status?.state !== 'starting'
 
   useEffect(() => {
     let active = true
     let reading = false
-
     async function refresh() {
       if (reading) return
       reading = true
@@ -59,36 +45,25 @@ export function BackendServicePanel({
         reading = false
       }
     }
-
     void refresh()
     const timer = window.setInterval(() => void refresh(), 1000)
     return () => { active = false; window.clearInterval(timer) }
   }, [desktop])
 
   useEffect(() => {
-    if (followOutput.current && logOutput.current) {
-      logOutput.current.scrollTop = logOutput.current.scrollHeight
-    }
+    if (followOutput.current && logOutput.current) logOutput.current.scrollTop = logOutput.current.scrollHeight
   }, [logs])
 
-  async function perform(next: Action) {
-    setAction(next)
+  async function choose() {
+    setChoosing(true)
     setError('')
     try {
-      if (next === 'choose') {
-        const chosen = await desktop.selectBackendFolder()
-        if (chosen !== null) setSelectedFolder(chosen)
-      } else if (next === 'start' && folder) {
-        await desktop.startBackend(folder)
-        setStatus(await desktop.getBackendStatus())
-      } else if (next === 'stop') {
-        await desktop.stopBackend()
-        setStatus(await desktop.getBackendStatus())
-      }
+      const selected = await desktop.selectBackendFolder()
+      if (selected) setStatus(await desktop.getBackendStatus())
     } catch (failure) {
       setError(errorText(failure))
     } finally {
-      setAction(undefined)
+      setChoosing(false)
     }
   }
 
@@ -97,15 +72,11 @@ export function BackendServicePanel({
   }
 
   return (
-    <Modal
-      title="Boetho backend"
-      description="Manage the local Laravel API that powers sign-in and workspaces."
-      onClose={onClose}
-    >
+    <Modal title="API diagnostics" description="Boetheos starts the local Laravel API when it opens and stops it when you quit." onClose={onClose}>
       <section className="service-form" aria-label="Backend service">
         <div className="service-toolbar">
-          <p className="mono service-address">127.0.0.1:8090</p>
-          <p className={'status service-status ' + (status?.state === 'external' ? 'running' : status?.state ?? '')} role="status">
+          <p className="service-label">Local Laravel service</p>
+          <p className={'status service-status ' + (status?.state ?? '')} role="status">
             <span aria-hidden="true" /> {status ? statusLabels[status.state] : 'Checking…'}
           </p>
         </div>
@@ -113,50 +84,29 @@ export function BackendServicePanel({
         <div className="service-folder">
           <div>
             <p className="service-label">Laravel folder</p>
-            <p className="service-path mono" title={folder ?? undefined}>{folder ?? 'Choose the Boetho Laravel folder.'}</p>
+            <p className="service-path mono" title={folder ?? undefined}>{folder ?? 'Choose the Boetheos Laravel source.'}</p>
           </div>
           <div className="service-folder-actions">
-            {folder && (
-              <Button variant="outline" size="sm" disabled={Boolean(action)} onClick={() => setEnvFolder(folder)}>
-                <FileCode2 /> Edit .env
-              </Button>
-            )}
-            <Button variant="outline" size="sm" disabled={Boolean(action) || canStop} onClick={() => void perform('choose')}>
-              <FolderOpen /> {action === 'choose' ? 'Opening…' : 'Choose folder'}
-            </Button>
+            {folder && <Button variant="outline" size="sm" disabled={choosing} onClick={() => setEnvFolder(folder)}><FileCode2 /> Edit .env</Button>}
+            {canChoose && <Button variant="outline" size="sm" disabled={choosing} onClick={() => void choose()}>
+              <FolderOpen /> {choosing ? 'Opening…' : folder ? 'Use another source' : 'Choose source'}
+            </Button>}
           </div>
         </div>
         {(error || readError) && <p className="form-error service-error" role="alert">{error || readError}</p>}
         <section className="service-logs" aria-label="Backend logs">
           <h3><SquareTerminal size={16} aria-hidden="true" /> Backend logs</h3>
-          <div
-            ref={logOutput}
-            className="service-log-output"
-            role="region"
-            aria-label="Backend output"
-            tabIndex={0}
+          <div ref={logOutput} className="service-log-output" role="region" aria-label="Backend output" tabIndex={0}
             onScroll={(event) => {
               const output = event.currentTarget
               followOutput.current = output.scrollHeight - output.scrollTop - output.clientHeight < 32
-            }}
-          >
+            }}>
             {logs.length ? logs.map((log, index) => (
               <p className={'log-' + log.stream} key={log.time + '-' + index}>{log.message}</p>
-            )) : <p className="service-log-empty">Startup messages appear here when Boetho runs the API.</p>}
+            )) : <p className="service-log-empty">Startup messages will appear here.</p>}
           </div>
         </section>
-        <div className="modal-actions service-actions">
-          <Button variant="ghost" onClick={onClose}>Close</Button>
-          {canStop ? (
-            <Button variant="outline" disabled={Boolean(action)} onClick={() => void perform('stop')}>
-              <Square /> {action === 'stop' ? 'Stopping…' : 'Stop backend'}
-            </Button>
-          ) : (
-            <Button disabled={Boolean(action) || !canStart || !folder} onClick={() => void perform('start')}>
-              <Play /> {action === 'start' ? 'Starting…' : 'Start backend'}
-            </Button>
-          )}
-        </div>
+        <div className="modal-actions service-actions"><Button variant="outline" onClick={onClose}>Close</Button></div>
       </section>
     </Modal>
   )

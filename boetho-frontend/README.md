@@ -1,4 +1,4 @@
-# Boetho Desktop
+# Boetheos Desktop
 
 Electron runs workspace commands and local file actions. React, TypeScript, and shadcn/ui render the dashboard.
 
@@ -15,7 +15,7 @@ npm run desktop:dev
 | --- | --- |
 | `npm run desktop` | Build and open the production renderer |
 | `npm run lint` | Check the desktop and renderer source |
-| `npm run test:desktop` | Verify process management and environment file handling |
+| `npm run test:desktop` | Check service lifecycle, discovery, environment, Markdown, and Git |
 | `npm run dist:mac` | Build the Apple Silicon disk image |
 | `npm run dist:win` | Build the Windows x64 installer |
 

@@ -1,81 +1,70 @@
 const assert = require('node:assert/strict')
+const { spawnSync } = require('node:child_process')
 const fs = require('node:fs/promises')
+const { createServer } = require('node:net')
 const { tmpdir } = require('node:os')
 const path = require('node:path')
 const { test } = require('node:test')
-const { createBackendService, inspectFolder } = require('../backend-service.cjs')
+const { createBackendService, findBackendFolder, inspectFolder } = require('../backend-service.cjs')
+const { probe } = require('../processes.cjs')
 
-function setup({ occupied = false, ready = false } = {}) {
-  const launches = []
-  let state
-  let stops = 0
-  const processes = {
-    getStatus: () => state ? { 1: { status: state } } : {},
-    getLogs: () => state === 'running' ? [{ stream: 'stdout', message: 'server ready' }] : [],
-    async start(application, workspace) {
-      launches.push({ application, workspace })
-      state = 'running'
-      occupied = true
-      ready = true
-    },
-    async stop() {
-      stops++
-      occupied = false
-      ready = false
-      state = 'stopped'
-    },
-  }
-  const service = createBackendService({
-    processes,
-    probe: async (_port, host) => host === '127.0.0.1' && occupied,
-    fetch: async (url) => url.endsWith('/up')
-      ? new Response('OK')
-      : Response.json({ message: ready ? 'Unauthenticated.' : 'Wrong service.' }, { status: 401 }),
-  })
-
-  return { service, launches, stopCount: () => stops }
+async function fixture(context) {
+  const temp = await fs.mkdtemp(path.join(tmpdir(), 'boetheos backend '))
+  context.after(() => fs.rm(temp, { recursive: true, force: true }))
+  return fs.realpath(temp)
 }
 
-test('a verified external backend is usable and Boetho cannot stop it', async () => {
-  const { service, launches, stopCount } = setup({ occupied: true, ready: true })
-  assert.equal((await service.status()).state, 'external')
-  assert.equal((await service.start()).state, 'external')
-  assert.equal((await service.stop()).state, 'external')
-  assert.equal(stopCount(), 0)
-  assert.deepEqual(launches, [])
-  assert.deepEqual(service.logs(), [])
-})
-
-test('a different listener on the service port is reported as a conflict', async () => {
-  const { service, launches, stopCount } = setup({ occupied: true })
-  assert.equal((await service.status()).state, 'conflict')
-  assert.equal((await service.start()).state, 'conflict')
-  assert.equal((await service.stop()).state, 'conflict')
-  assert.equal(stopCount(), 0)
-  assert.deepEqual(launches, [])
-})
-
-test('Boetho launches only a prepared backend and stops its own server', async (context) => {
-  const temp = await fs.mkdtemp(path.join(tmpdir(), 'boetho backend '))
-  context.after(() => fs.rm(temp, { recursive: true, force: true }))
-  const folder = await fs.realpath(temp)
-  const { service, launches, stopCount } = setup()
-  await assert.rejects(inspectFolder(folder), /Boetho Laravel folder/)
+async function manifest(folder) {
   await fs.writeFile(path.join(folder, 'composer.json'), '{"name":"boetho/backend"}')
   await fs.writeFile(path.join(folder, 'artisan'), '')
-  assert.equal(await inspectFolder(folder), folder)
-  await assert.rejects(service.start(folder), /composer install/)
+}
+
+test('an older backend folder can be located and reports missing dependencies', async (context) => {
+  const folder = await fixture(context)
+  const service = createBackendService()
+  await assert.rejects(inspectFolder(folder), /Boetheos Laravel folder/)
+  await manifest(folder)
+  assert.equal(await findBackendFolder([null, 'invalid', folder]), folder)
+  assert.equal((await service.start(folder)).state, 'failed')
+  await assert.rejects(service.endpoint(), /composer install/)
+})
+
+const hasPhp = spawnSync('php', ['--version'], { stdio: 'ignore' }).status === 0
+test('owned PHP skips configured and occupied ports, requires an authenticated connection, and releases its port', {
+  skip: !hasPhp && 'PHP CLI is needed for the lifecycle integration test.',
+}, async (context) => {
+  const folder = await fixture(context)
+  await manifest(folder)
   await fs.mkdir(path.join(folder, 'vendor'))
   await fs.writeFile(path.join(folder, 'vendor/autoload.php'), '')
-  await assert.rejects(service.start(folder), /configure .env/)
-  await fs.writeFile(path.join(folder, '.env'), 'TEST_KEY=value')
+  await fs.mkdir(path.join(folder, 'public'))
+  await fs.writeFile(path.join(folder, 'public/index.php'), '<?php echo getenv("BOETHEOS_DESKTOP_KEY", true) ? "ready" : "missing";')
+  const envPath = path.join(folder, '.env')
+  await fs.writeFile(envPath, 'APP_PORT=8090\n')
 
-  const results = await Promise.all([service.start(folder), service.start(folder)])
-  assert.ok(results.every((result) => result.state === 'running' && result.folder === folder))
-  assert.equal(launches.length, 1)
-  assert.equal(launches[0].workspace, folder)
-  assert.match(launches[0].application.command, /^php artisan serve --host=127\.0\.0\.1 --port=8090\b/)
-  assert.equal(service.logs()[0].message, 'server ready')
+  const occupied = createServer()
+  await new Promise((resolve) => occupied.listen(0, '127.0.0.1', resolve))
+  context.after(() => new Promise((resolve) => occupied.close(resolve)))
+  const other = createServer()
+  await new Promise((resolve) => other.listen(0, '127.0.0.1', resolve))
+  const { port } = other.address()
+  await new Promise((resolve) => other.close(resolve))
+
+  const forbidden = 8443
+  const candidates = [forbidden, occupied.address().port, port]
+  const service = createBackendService({ allocate: async () => candidates.shift() })
+  context.after(() => service.stop())
+  const results = await Promise.all([service.start(folder, [forbidden]), service.start(folder, [forbidden])])
+  assert.ok(results.every((result) => result.state === 'running' && result.folder === folder), JSON.stringify(results))
+  assert.equal(service.port(), port)
+  const endpoint = await service.endpoint()
+  const unauthenticated = await fetch(endpoint.origin + '/api/auth/me')
+  assert.equal(unauthenticated.status, 404)
+  await unauthenticated.body.cancel()
+  const authenticated = await fetch(endpoint.origin + '/api/auth/me', { headers: endpoint.headers })
+  assert.equal(await authenticated.text(), 'ready')
+  assert.equal(await fs.readFile(envPath, 'utf8'), 'APP_PORT=8090\n')
   assert.equal((await service.stop()).state, 'stopped')
-  assert.equal(stopCount(), 1)
+  assert.equal(await probe(port, '127.0.0.1'), false)
+  assert.equal(await probe(occupied.address().port, '127.0.0.1'), true)
 })

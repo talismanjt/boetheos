@@ -1,0 +1,91 @@
+export type GitBranch = { ref: string; name: string; hash: string }
+
+export type GitCommit = {
+  hash: string
+  parents: string[]
+  shortHash: string
+  author: string
+  date: string
+  subject: string
+}
+
+export type GitSnapshot = {
+  revision: string
+  head: string | null
+  root: string
+  branch: string | null
+  branchSlug: string | null
+  featureName: string | null
+  author: string | null
+  upstream: string | null
+  remote: string | null
+  remoteRef: string | null
+  remotes: string[]
+  operation: 'rebase' | 'merge' | 'revert' | 'cherry-pick' | null
+  ahead: number | null
+  behind: number | null
+  branches: GitBranch[]
+  branchesTruncated: boolean
+  changes: Array<{ code: string; path: string; original: string | null; conflict: boolean }>
+  changesTotal: number
+  commits: GitCommit[]
+  historyTruncated: boolean
+  stashes: Array<{ ref: string; hash: string; subject: string }>
+}
+
+type GitAction =
+  | { action: 'fetch' | 'publish'; remote: string }
+  | { action: 'push' | 'pull'; remote: string; ref: string }
+  | { action: 'rebase' | 'switch'; ref: string; target: string }
+  | { action: 'create-branch'; ref: string }
+  | { action: 'commit'; message: string }
+  | { action: 'stash'; message: string; includeUntracked: boolean }
+  | { action: 'stash-apply'; target: string }
+  | { action: 'stage' | 'unstage'; files: string[] }
+  | { action: 'rebase-continue' | 'rebase-abort' }
+
+export type GitActionRequest = GitAction & { revision: string }
+export type { GitAction }
+
+const laneWidth = 14
+const rowHeight = 64
+const maxLanes = 24
+
+export function layoutHistory(commits: GitCommit[]) {
+  const positions = new Map<string, { x: number; y: number; lane: number }>()
+  const lanes: Array<string | undefined> = []
+  const visible = new Set(commits.map(({ hash }) => hash))
+  let overflow = false
+
+  commits.forEach(({ hash, parents }, row) => {
+    let lane = lanes.indexOf(hash)
+    if (lane < 0) lane = lanes.indexOf(undefined)
+    if (lane < 0) lane = lanes.length
+    positions.set(hash, { x: laneWidth * lane + 9, y: rowHeight * row + rowHeight / 2, lane })
+    lanes[lane] = undefined
+    for (const parent of parents) {
+      if (!visible.has(parent) || lanes.includes(parent)) continue
+      const empty = lanes.indexOf(undefined)
+      lanes[empty >= 0 ? empty : lanes.length] = parent
+    }
+    overflow ||= lane >= maxLanes
+  })
+
+  const links = commits.flatMap(({ hash, parents }) => {
+    const from = positions.get(hash)
+    if (!from || from.lane >= maxLanes) return []
+    return parents.flatMap((parent) => {
+      const to = positions.get(parent)
+      if (!to || to.lane >= maxLanes) return []
+      const turn = Math.min(from.y + rowHeight / 2, (from.y + to.y) / 2)
+      const d = `M${from.x},${from.y}V${turn - 8} Q${from.x},${turn} ${(from.x + to.x) / 2},${turn} T${to.x},${turn + 8} V${to.y}`
+      return [{ key: `${hash}:${parent}`, d, lane: to.lane }]
+    })
+  })
+  const nodes = commits.flatMap(({ hash, parents }) => {
+    const point = positions.get(hash)
+    return point && point.lane < maxLanes ? [{ hash, ...point, merge: parents.length > 1 }] : []
+  })
+  const width = Math.max(26, ...nodes.map(({ x }) => x + 10))
+  return { links, nodes, width, height: commits.length * rowHeight, overflow }
+}

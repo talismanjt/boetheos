@@ -1,209 +1,6 @@
 {
   "communities": {
     "0": [
-      "boetho_frontend_package_version",
-      "boetho_frontend_src_app",
-      "boetho_frontend_src_app_app",
-      "boetho_frontend_src_app_app_signin",
-      "boetho_frontend_src_app_app_signout",
-      "boetho_frontend_src_assets_boetho",
-      "boetho_frontend_src_components_application_editor",
-      "boetho_frontend_src_components_application_editor_applicationeditor",
-      "boetho_frontend_src_components_application_editor_applicationeditor_selectcandidate",
-      "boetho_frontend_src_components_application_editor_applicationeditor_submit",
-      "boetho_frontend_src_components_auth",
-      "boetho_frontend_src_components_auth_authscreen",
-      "boetho_frontend_src_components_auth_authscreen_submit",
-      "boetho_frontend_src_components_backend_service",
-      "boetho_frontend_src_components_backend_service_action",
-      "boetho_frontend_src_components_backend_service_backendservicepanel",
-      "boetho_frontend_src_components_backend_service_backendservicepanel_perform",
-      "boetho_frontend_src_components_backend_service_backendservicepanel_refresh",
-      "boetho_frontend_src_components_backend_service_backendstatus",
-      "boetho_frontend_src_components_backend_service_statuslabels",
-      "boetho_frontend_src_components_brand",
-      "boetho_frontend_src_components_brand_brand",
-      "boetho_frontend_src_components_dialog",
-      "boetho_frontend_src_components_dialog_modal",
-      "boetho_frontend_src_components_environment_editor",
-      "boetho_frontend_src_components_environment_editor_editortext",
-      "boetho_frontend_src_components_environment_editor_environmenteditor",
-      "boetho_frontend_src_components_environment_editor_environmenteditor_close",
-      "boetho_frontend_src_components_environment_editor_environmenteditor_refresh",
-      "boetho_frontend_src_components_environment_editor_environmenteditor_submit",
-      "boetho_frontend_src_components_environment_editor_environmentfile",
-      "boetho_frontend_src_components_environment_editor_retainlineendings",
-      "boetho_frontend_src_components_log_panel",
-      "boetho_frontend_src_components_log_panel_logpanel",
-      "boetho_frontend_src_components_log_panel_logpanel_read",
-      "boetho_frontend_src_components_log_panel_timelabel",
-      "boetho_frontend_src_components_ui_button",
-      "boetho_frontend_src_components_ui_button_button",
-      "boetho_frontend_src_components_ui_button_buttonvariants",
-      "boetho_frontend_src_components_workspace",
-      "boetho_frontend_src_components_workspace_editor",
-      "boetho_frontend_src_components_workspace_gitlabel",
-      "boetho_frontend_src_components_workspace_labels",
-      "boetho_frontend_src_components_workspace_navigation",
-      "boetho_frontend_src_components_workspace_page",
-      "boetho_frontend_src_components_workspace_pagetitle",
-      "boetho_frontend_src_components_workspace_removal",
-      "boetho_frontend_src_components_workspace_status",
-      "boetho_frontend_src_components_workspace_working",
-      "boetho_frontend_src_components_workspace_workspacescreen",
-      "boetho_frontend_src_components_workspace_workspacescreen_pickworkspace",
-      "boetho_frontend_src_components_workspace_workspacescreen_processaction",
-      "boetho_frontend_src_components_workspace_workspacescreen_refresh",
-      "boetho_frontend_src_components_workspace_workspacescreen_refreshapplicationgit",
-      "boetho_frontend_src_components_workspace_workspacescreen_refreshgit",
-      "boetho_frontend_src_components_workspace_workspacescreen_reload",
-      "boetho_frontend_src_components_workspace_workspacescreen_remove",
-      "boetho_frontend_src_components_workspace_workspacescreen_runaction",
-      "boetho_frontend_src_components_workspace_workspacescreen_saveapplication",
-      "boetho_frontend_src_components_workspace_workspacescreen_selectworkspace",
-      "boetho_frontend_src_components_workspace_workspacescreen_signout",
-      "boetho_frontend_src_components_workspace_workspacescreen_startedit",
-      "boetho_frontend_src_components_workspace_workspacescreen_startsetup",
-      "boetho_frontend_src_index",
-      "boetho_frontend_src_lib",
-      "boetho_frontend_src_lib_cn",
-      "boetho_frontend_src_main",
-      "boetho_frontend_src_model",
-      "boetho_frontend_src_model_application",
-      "boetho_frontend_src_model_applicationfields",
-      "boetho_frontend_src_model_backendstatus",
-      "boetho_frontend_src_model_desktop",
-      "boetho_frontend_src_model_discovery",
-      "boetho_frontend_src_model_environmentfiles",
-      "boetho_frontend_src_model_errortext",
-      "boetho_frontend_src_model_gitstatus",
-      "boetho_frontend_src_model_log",
-      "boetho_frontend_src_model_processstatus",
-      "boetho_frontend_src_model_session",
-      "boetho_frontend_src_model_user",
-      "boetho_frontend_src_model_window",
-      "boetho_frontend_src_model_workspace",
-      "boetho_frontend_src_service",
-      "ref_lucide_react",
-      "ref_react"
-    ],
-    "1": [
-      "boetho_backend_config_auth",
-      "boetho_backend_config_cache",
-      "boetho_backend_config_database",
-      "boetho_backend_config_session",
-      "boetho_backend_modules_identityaccess_app_models_user",
-      "boetho_backend_modules_identityaccess_app_models_user_user",
-      "boetho_backend_modules_identityaccess_app_models_user_user_casts",
-      "boetho_backend_modules_identityaccess_app_models_user_user_newfactory",
-      "boetho_backend_modules_identityaccess_database_factories_userfactory",
-      "boetho_backend_modules_identityaccess_database_factories_userfactory_closure_1",
-      "boetho_backend_modules_identityaccess_database_factories_userfactory_userfactory",
-      "boetho_backend_modules_identityaccess_database_factories_userfactory_userfactory_definition",
-      "boetho_backend_modules_identityaccess_database_factories_userfactory_userfactory_unverified",
-      "boetho_backend_modules_workspaces_app_http_controllers_workspacescontroller_workspacescontroller_store",
-      "boetho_backend_modules_workspaces_app_models_managedapplication",
-      "boetho_backend_modules_workspaces_app_models_managedapplication_managedapplication",
-      "boetho_backend_modules_workspaces_app_models_managedapplication_managedapplication_casts",
-      "boetho_backend_modules_workspaces_app_models_managedapplication_managedapplication_workspace",
-      "boetho_backend_modules_workspaces_app_models_workspace",
-      "boetho_backend_modules_workspaces_app_models_workspace_workspace",
-      "boetho_backend_modules_workspaces_app_models_workspace_workspace_applications",
-      "boetho_backend_modules_workspaces_app_models_workspace_workspace_user",
-      "boetho_backend_modules_workspaces_database_factories_managedapplicationfactory",
-      "boetho_backend_modules_workspaces_database_factories_managedapplicationfactory_managedapplicationfactory",
-      "boetho_backend_modules_workspaces_database_factories_managedapplicationfactory_managedapplicationfactory_definition",
-      "boetho_backend_modules_workspaces_database_factories_workspacefactory",
-      "boetho_backend_modules_workspaces_database_factories_workspacefactory_workspacefactory",
-      "boetho_backend_modules_workspaces_database_factories_workspacefactory_workspacefactory_definition",
-      "boetho_backend_tests_feature_boethoapitest",
-      "boetho_backend_tests_feature_boethoapitest_boethoapitest",
-      "boetho_backend_tests_feature_boethoapitest_boethoapitest_test_other_accounts_cannot_read_or_modify_owned_records",
-      "boetho_backend_tests_feature_boethoapitest_boethoapitest_test_owners_can_create_edit_and_remove_workspaces_and_applications",
-      "boetho_backend_tests_feature_boethoapitest_boethoapitest_test_registration_login_and_logout_use_revocable_tokens",
-      "boetho_backend_tests_feature_exampletest",
-      "boetho_backend_tests_feature_exampletest_exampletest",
-      "boetho_backend_tests_feature_exampletest_exampletest_test_the_application_returns_a_successful_response",
-      "boetho_backend_tests_testcase",
-      "boetho_backend_tests_testcase_testcase",
-      "illuminate_database_eloquent_attributes_fillable",
-      "illuminate_database_eloquent_attributes_hidden",
-      "illuminate_database_eloquent_attributes_usefactory",
-      "illuminate_database_eloquent_factories_factory",
-      "illuminate_database_eloquent_factories_hasfactory",
-      "illuminate_database_eloquent_model",
-      "illuminate_database_eloquent_relations_belongsto",
-      "illuminate_database_eloquent_relations_hasmany",
-      "illuminate_foundation_auth_user",
-      "illuminate_foundation_testing_refreshdatabase",
-      "illuminate_foundation_testing_testcase",
-      "illuminate_notifications_notifiable",
-      "illuminate_support_facades_auth",
-      "illuminate_support_facades_hash",
-      "illuminate_support_str",
-      "laravel_sanctum_hasapitokens",
-      "pdo_mysql",
-      "static"
-    ],
-    "2": [
-      "boetho_backend_vite_config",
-      "boetho_frontend_electron_dev",
-      "boetho_frontend_electron_dev_desktop",
-      "boetho_frontend_electron_env_files",
-      "boetho_frontend_electron_env_files_changed",
-      "boetho_frontend_electron_env_files_constants",
-      "boetho_frontend_electron_env_files_createhash_randomuuid",
-      "boetho_frontend_electron_env_files_ensureregular",
-      "boetho_frontend_electron_env_files_fs",
-      "boetho_frontend_electron_env_files_path",
-      "boetho_frontend_electron_env_files_pendingwrites",
-      "boetho_frontend_electron_env_files_projectdirectory",
-      "boetho_frontend_electron_env_files_readenv",
-      "boetho_frontend_electron_env_files_readfile",
-      "boetho_frontend_electron_env_files_saveenv",
-      "boetho_frontend_electron_env_files_statoptions",
-      "boetho_frontend_electron_env_files_utf8",
-      "boetho_frontend_electron_env_files_version",
-      "boetho_frontend_electron_env_files_writeenv",
-      "boetho_frontend_electron_main",
-      "boetho_frontend_electron_main_app_browserwindow_dialog_ipcmain_shell",
-      "boetho_frontend_electron_main_backendservice",
-      "boetho_frontend_electron_main_backendsettings",
-      "boetho_frontend_electron_main_createwindow",
-      "boetho_frontend_electron_main_endpoints",
-      "boetho_frontend_electron_main_fs",
-      "boetho_frontend_electron_main_handle",
-      "boetho_frontend_electron_main_indexfile",
-      "boetho_frontend_electron_main_path",
-      "boetho_frontend_electron_main_pathtofileurl",
-      "boetho_frontend_electron_main_request",
-      "boetho_frontend_electron_main_workspaceroots",
-      "boetho_frontend_electron_preload",
-      "boetho_frontend_electron_preload_contextbridge_ipcrenderer",
-      "boetho_frontend_electron_preload_invoke",
-      "boetho_frontend_electron_workspaces",
-      "boetho_frontend_electron_workspaces_checkupdates",
-      "boetho_frontend_electron_workspaces_discover",
-      "boetho_frontend_electron_workspaces_exec",
-      "boetho_frontend_electron_workspaces_execfile",
-      "boetho_frontend_electron_workspaces_fs",
-      "boetho_frontend_electron_workspaces_inside",
-      "boetho_frontend_electron_workspaces_path",
-      "boetho_frontend_electron_workspaces_preferredmanager",
-      "boetho_frontend_electron_workspaces_promisify",
-      "boetho_frontend_electron_workspaces_readmanifest",
-      "boetho_frontend_electron_workspaces_skipped",
-      "boetho_frontend_package_devdependencies_electron",
-      "boetho_frontend_vite_config",
-      "ref_electron",
-      "ref_node_child_process",
-      "ref_node_crypto",
-      "ref_node_url",
-      "ref_node_util",
-      "ref_tailwindcss_vite",
-      "ref_vite"
-    ],
-    "3": [
       "boetho_backend_bootstrap_app",
       "boetho_backend_bootstrap_app_closure_1",
       "boetho_backend_bootstrap_app_closure_2",
@@ -220,7 +17,12 @@
       "boetho_backend_modules_identityaccess_app_http_controllers_identityaccesscontroller_identityaccesscontroller_respondwithtoken",
       "boetho_backend_modules_workspaces_app_http_controllers_managedapplicationcontroller",
       "boetho_backend_modules_workspaces_app_http_controllers_managedapplicationcontroller_closure_1",
+      "boetho_backend_modules_workspaces_app_http_controllers_managedapplicationcontroller_closure_2",
+      "boetho_backend_modules_workspaces_app_http_controllers_managedapplicationcontroller_closure_3",
+      "boetho_backend_modules_workspaces_app_http_controllers_managedapplicationcontroller_closure_4",
+      "boetho_backend_modules_workspaces_app_http_controllers_managedapplicationcontroller_closure_5",
       "boetho_backend_modules_workspaces_app_http_controllers_managedapplicationcontroller_managedapplicationcontroller",
+      "boetho_backend_modules_workspaces_app_http_controllers_managedapplicationcontroller_managedapplicationcontroller_assertportavailable",
       "boetho_backend_modules_workspaces_app_http_controllers_managedapplicationcontroller_managedapplicationcontroller_destroy",
       "boetho_backend_modules_workspaces_app_http_controllers_managedapplicationcontroller_managedapplicationcontroller_findownedapplication",
       "boetho_backend_modules_workspaces_app_http_controllers_managedapplicationcontroller_managedapplicationcontroller_store",
@@ -230,6 +32,7 @@
       "boetho_backend_modules_workspaces_app_http_controllers_workspacescontroller_workspacescontroller",
       "boetho_backend_modules_workspaces_app_http_controllers_workspacescontroller_workspacescontroller_destroy",
       "boetho_backend_modules_workspaces_app_http_controllers_workspacescontroller_workspacescontroller_index",
+      "boetho_backend_modules_workspaces_app_http_controllers_workspacescontroller_workspacescontroller_store",
       "boetho_backend_modules_workspaces_app_http_resources_managedapplicationresource",
       "boetho_backend_modules_workspaces_app_http_resources_managedapplicationresource_managedapplicationresource",
       "boetho_backend_modules_workspaces_app_http_resources_managedapplicationresource_managedapplicationresource_toarray",
@@ -239,18 +42,158 @@
       "boetho_backend_modules_workspaces_routes_api",
       "boetho_backend_modules_workspaces_routes_api_closure_1",
       "boetho_backend_public_index",
+      "boetho_backend_tests_feature_boethoapitest",
+      "boetho_backend_tests_feature_boethoapitest_boethoapitest",
+      "boetho_backend_tests_feature_boethoapitest_boethoapitest_test_configured_ports_are_unique_across_an_accounts_workspaces",
+      "boetho_backend_tests_feature_boethoapitest_boethoapitest_test_other_accounts_cannot_read_or_modify_owned_records",
+      "boetho_backend_tests_feature_boethoapitest_boethoapitest_test_owners_can_create_edit_and_remove_workspaces_and_applications",
+      "boetho_backend_tests_feature_boethoapitest_boethoapitest_test_registration_login_and_logout_use_revocable_tokens",
       "illuminate_database_eloquent_builder",
       "illuminate_database_uniqueconstraintviolationexception",
       "illuminate_foundation_application",
       "illuminate_foundation_configuration_exceptions",
       "illuminate_foundation_configuration_middleware",
+      "illuminate_foundation_testing_refreshdatabase",
       "illuminate_http_jsonresponse",
       "illuminate_http_request",
       "illuminate_http_resources_json_jsonresource",
       "illuminate_http_response",
+      "illuminate_support_facades_auth",
       "illuminate_support_facades_db",
       "illuminate_validation_validationexception",
-      "laravel_sanctum_personalaccesstoken"
+      "laravel_sanctum_personalaccesstoken",
+      "modules_identityaccess_models_user",
+      "modules_workspaces_http_resources_managedapplicationresource",
+      "modules_workspaces_models_managedapplication",
+      "modules_workspaces_models_workspace",
+      "tests_testcase"
+    ],
+    "1": [
+      "boetho_backend_config_auth",
+      "boetho_backend_config_cache",
+      "boetho_backend_config_database",
+      "boetho_backend_config_session",
+      "boetho_backend_modules_identityaccess_app_models_user",
+      "boetho_backend_modules_identityaccess_app_models_user_user",
+      "boetho_backend_modules_identityaccess_app_models_user_user_casts",
+      "boetho_backend_modules_identityaccess_app_models_user_user_newfactory",
+      "boetho_backend_modules_identityaccess_database_factories_userfactory",
+      "boetho_backend_modules_identityaccess_database_factories_userfactory_closure_1",
+      "boetho_backend_modules_identityaccess_database_factories_userfactory_userfactory",
+      "boetho_backend_modules_identityaccess_database_factories_userfactory_userfactory_definition",
+      "boetho_backend_modules_identityaccess_database_factories_userfactory_userfactory_unverified",
+      "boetho_backend_modules_workspaces_app_models_managedapplication",
+      "boetho_backend_modules_workspaces_app_models_managedapplication_managedapplication",
+      "boetho_backend_modules_workspaces_app_models_managedapplication_managedapplication_casts",
+      "boetho_backend_modules_workspaces_app_models_managedapplication_managedapplication_workspace",
+      "boetho_backend_modules_workspaces_app_models_workspace",
+      "boetho_backend_modules_workspaces_app_models_workspace_workspace",
+      "boetho_backend_modules_workspaces_app_models_workspace_workspace_applications",
+      "boetho_backend_modules_workspaces_app_models_workspace_workspace_user",
+      "boetho_backend_modules_workspaces_database_factories_managedapplicationfactory",
+      "boetho_backend_modules_workspaces_database_factories_managedapplicationfactory_managedapplicationfactory",
+      "boetho_backend_modules_workspaces_database_factories_managedapplicationfactory_managedapplicationfactory_definition",
+      "boetho_backend_modules_workspaces_database_factories_workspacefactory",
+      "boetho_backend_modules_workspaces_database_factories_workspacefactory_workspacefactory",
+      "boetho_backend_modules_workspaces_database_factories_workspacefactory_workspacefactory_definition",
+      "illuminate_database_eloquent_attributes_fillable",
+      "illuminate_database_eloquent_attributes_hidden",
+      "illuminate_database_eloquent_attributes_usefactory",
+      "illuminate_database_eloquent_factories_factory",
+      "illuminate_database_eloquent_factories_hasfactory",
+      "illuminate_database_eloquent_model",
+      "illuminate_database_eloquent_relations_belongsto",
+      "illuminate_database_eloquent_relations_hasmany",
+      "illuminate_foundation_auth_user",
+      "illuminate_notifications_notifiable",
+      "illuminate_support_facades_hash",
+      "illuminate_support_str",
+      "laravel_sanctum_hasapitokens",
+      "pdo_mysql",
+      "static"
+    ],
+    "2": [
+      "boetho_frontend_electron_dev",
+      "boetho_frontend_electron_dev_desktop",
+      "boetho_frontend_electron_git_workflow",
+      "boetho_frontend_electron_git_workflow_actionargs",
+      "boetho_frontend_electron_git_workflow_active",
+      "boetho_frontend_electron_git_workflow_configuredremote",
+      "boetho_frontend_electron_git_workflow_conflicts",
+      "boetho_frontend_electron_git_workflow_createhash",
+      "boetho_frontend_electron_git_workflow_exactref",
+      "boetho_frontend_electron_git_workflow_exec",
+      "boetho_frontend_electron_git_workflow_execfile",
+      "boetho_frontend_electron_git_workflow_fs",
+      "boetho_frontend_electron_git_workflow_getgitsnapshot",
+      "boetho_frontend_electron_git_workflow_getgittrackingstatus",
+      "boetho_frontend_electron_git_workflow_git",
+      "boetho_frontend_electron_git_workflow_gitoptional",
+      "boetho_frontend_electron_git_workflow_gitstate",
+      "boetho_frontend_electron_git_workflow_lockkey",
+      "boetho_frontend_electron_git_workflow_path",
+      "boetho_frontend_electron_git_workflow_promisify",
+      "boetho_frontend_electron_git_workflow_readdivergence",
+      "boetho_frontend_electron_git_workflow_readrefs",
+      "boetho_frontend_electron_git_workflow_readtracking",
+      "boetho_frontend_electron_git_workflow_repository",
+      "boetho_frontend_electron_git_workflow_rungitaction",
+      "boetho_frontend_electron_git_workflow_safeoutput",
+      "boetho_frontend_electron_git_workflow_splitrows",
+      "boetho_frontend_electron_git_workflow_validtext",
+      "boetho_frontend_electron_git_workflow_verifytracking",
+      "boetho_frontend_electron_tests_git_workflow_test",
+      "boetho_frontend_electron_tests_git_workflow_test_assert",
+      "boetho_frontend_electron_tests_git_workflow_test_execfilesync",
+      "boetho_frontend_electron_tests_git_workflow_test_fixture",
+      "boetho_frontend_electron_tests_git_workflow_test_fs",
+      "boetho_frontend_electron_tests_git_workflow_test_git",
+      "boetho_frontend_electron_tests_git_workflow_test_os",
+      "boetho_frontend_electron_tests_git_workflow_test_path",
+      "boetho_frontend_electron_tests_git_workflow_test_test",
+      "boetho_frontend_electron_workspaces_inside",
+      "ref_node_child_process"
+    ],
+    "3": [
+      "boetho_frontend_electron_processes",
+      "boetho_frontend_electron_processes_activestates",
+      "boetho_frontend_electron_processes_createconnection",
+      "boetho_frontend_electron_processes_createinterface",
+      "boetho_frontend_electron_processes_developerpath",
+      "boetho_frontend_electron_processes_exec",
+      "boetho_frontend_electron_processes_execfile_spawn",
+      "boetho_frontend_electron_processes_fail",
+      "boetho_frontend_electron_processes_makerunner",
+      "boetho_frontend_electron_processes_makerunner_getlogs",
+      "boetho_frontend_electron_processes_makerunner_getstatus",
+      "boetho_frontend_electron_processes_makerunner_isportreserved",
+      "boetho_frontend_electron_processes_makerunner_start",
+      "boetho_frontend_electron_processes_makerunner_startexecutable",
+      "boetho_frontend_electron_processes_makerunner_startprocess",
+      "boetho_frontend_electron_processes_makerunner_stop",
+      "boetho_frontend_electron_processes_makerunner_stopall",
+      "boetho_frontend_electron_processes_makerunner_terminate",
+      "boetho_frontend_electron_processes_path",
+      "boetho_frontend_electron_processes_portopen",
+      "boetho_frontend_electron_processes_probe",
+      "boetho_frontend_electron_processes_promisify",
+      "boetho_frontend_electron_processes_settimeout_delay",
+      "boetho_frontend_electron_processes_shellpath",
+      "boetho_frontend_electron_processes_signalgroup",
+      "boetho_frontend_electron_processes_userinfo",
+      "boetho_frontend_electron_processes_validateport",
+      "boetho_frontend_electron_processes_waituntilready",
+      "boetho_frontend_electron_processes_writelog",
+      "boetho_frontend_electron_tests_processes_test",
+      "boetho_frontend_electron_tests_processes_test_assert",
+      "boetho_frontend_electron_tests_processes_test_createserver",
+      "boetho_frontend_electron_tests_processes_test_mkdtemp_rm_writefile",
+      "boetho_frontend_electron_tests_processes_test_path",
+      "boetho_frontend_electron_tests_processes_test_test",
+      "boetho_frontend_electron_tests_processes_test_tmpdir",
+      "ref_node_net",
+      "ref_node_readline",
+      "ref_node_util"
     ],
     "4": [
       "boetho_backend_database_migrations_0001_01_01_000000_create_users_table",
@@ -287,6 +230,93 @@
       "illuminate_support_facades_schema"
     ],
     "5": [
+      "boetho_frontend_src_components_application_table",
+      "boetho_frontend_src_components_application_table_applicationtable",
+      "boetho_frontend_src_components_application_table_labels",
+      "boetho_frontend_src_components_log_panel",
+      "boetho_frontend_src_components_log_panel_layouts",
+      "boetho_frontend_src_components_log_panel_livestatus",
+      "boetho_frontend_src_components_log_panel_logoutput",
+      "boetho_frontend_src_components_log_panel_logoutput_read",
+      "boetho_frontend_src_components_log_panel_logpanel",
+      "boetho_frontend_src_components_log_panel_sameentries",
+      "boetho_frontend_src_components_log_panel_timeformat",
+      "boetho_frontend_src_components_log_panel_timelabel",
+      "boetho_frontend_src_components_workspace",
+      "boetho_frontend_src_components_workspace_editor",
+      "boetho_frontend_src_components_workspace_navigation",
+      "boetho_frontend_src_components_workspace_page",
+      "boetho_frontend_src_components_workspace_pagetitle",
+      "boetho_frontend_src_components_workspace_removal",
+      "boetho_frontend_src_model_application",
+      "boetho_frontend_src_model_applicationfields",
+      "boetho_frontend_src_model_processstatus",
+      "boetho_frontend_src_workspace_view",
+      "boetho_frontend_src_workspace_view_commandport",
+      "boetho_frontend_src_workspace_view_commandwithport",
+      "boetho_frontend_src_workspace_view_loglayout",
+      "boetho_frontend_src_workspace_view_loglayouts",
+      "boetho_frontend_src_workspace_view_samediscovery",
+      "boetho_frontend_src_workspace_view_savedloglayout",
+      "boetho_frontend_src_workspace_view_working",
+      "ref_lucide_react"
+    ],
+    "6": [
+      "boetho_frontend_electron_main",
+      "boetho_frontend_electron_main_app_browserwindow_dialog_ipcmain_shell",
+      "boetho_frontend_electron_main_applicationwrites",
+      "boetho_frontend_electron_main_backendservice",
+      "boetho_frontend_electron_main_backendstartup",
+      "boetho_frontend_electron_main_constants",
+      "boetho_frontend_electron_main_createwindow",
+      "boetho_frontend_electron_main_dataoverride",
+      "boetho_frontend_electron_main_documentroot",
+      "boetho_frontend_electron_main_endpoints",
+      "boetho_frontend_electron_main_fs",
+      "boetho_frontend_electron_main_guidenames",
+      "boetho_frontend_electron_main_handle",
+      "boetho_frontend_electron_main_indexfile",
+      "boetho_frontend_electron_main_notesdirectory",
+      "boetho_frontend_electron_main_ownedworkspace",
+      "boetho_frontend_electron_main_path",
+      "boetho_frontend_electron_main_pathtofileurl",
+      "boetho_frontend_electron_main_pickedroots",
+      "boetho_frontend_electron_main_prepareguides",
+      "boetho_frontend_electron_main_projectports",
+      "boetho_frontend_electron_main_randombytes",
+      "boetho_frontend_electron_main_request",
+      "boetho_frontend_electron_main_shippednotes",
+      "boetho_frontend_electron_main_workspacepaths",
+      "boetho_frontend_electron_main_workspaceroots"
+    ],
+    "7": [
+      "boetho_frontend_electron_tests_environment_form_test",
+      "boetho_frontend_electron_tests_environment_form_test_assert",
+      "boetho_frontend_electron_tests_environment_form_test_test",
+      "boetho_frontend_src_components_environment_editor_environmenteditor",
+      "boetho_frontend_src_components_environment_editor_environmenteditor_addvariable",
+      "boetho_frontend_src_components_environment_editor_environmenteditor_close",
+      "boetho_frontend_src_components_environment_editor_environmenteditor_edited",
+      "boetho_frontend_src_components_environment_editor_environmenteditor_refresh",
+      "boetho_frontend_src_components_environment_editor_environmenteditor_seteditorview",
+      "boetho_frontend_src_components_environment_editor_environmenteditor_submit",
+      "boetho_frontend_src_components_environment_editor_environmenteditor_updatevariable",
+      "boetho_frontend_src_environment_form",
+      "boetho_frontend_src_environment_form_closingquote",
+      "boetho_frontend_src_environment_form_entry",
+      "boetho_frontend_src_environment_form_environmentdocument",
+      "boetho_frontend_src_environment_form_environmentedits",
+      "boetho_frontend_src_environment_form_environmentsource",
+      "boetho_frontend_src_environment_form_environmentvariable",
+      "boetho_frontend_src_environment_form_line",
+      "boetho_frontend_src_environment_form_parseentry",
+      "boetho_frontend_src_environment_form_parseenvironment",
+      "boetho_frontend_src_environment_form_splitlines",
+      "boetho_frontend_src_environment_form_textareasource",
+      "boetho_frontend_src_environment_form_validenvironmentvariable",
+      "ref_node_test"
+    ],
+    "8": [
       "boetho_backend_package",
       "boetho_backend_package_devdependencies",
       "boetho_backend_package_devdependencies_concurrently",
@@ -305,37 +335,107 @@
       "boetho_backend_package_scripts_build",
       "boetho_backend_package_scripts_dev",
       "boetho_backend_package_type",
+      "boetho_backend_vite_config",
       "boetho_frontend_package_devdependencies_tailwindcss",
-      "boetho_frontend_package_devdependencies_tailwindcss_vite",
       "ref_concurrently",
       "ref_laravel_multiplex",
       "ref_laravel_vite_plugin"
     ],
-    "6": [
-      "boetho_frontend_electron_processes",
-      "boetho_frontend_electron_processes_activestates",
-      "boetho_frontend_electron_processes_createconnection",
-      "boetho_frontend_electron_processes_createinterface",
-      "boetho_frontend_electron_processes_developerpath",
-      "boetho_frontend_electron_processes_exec",
-      "boetho_frontend_electron_processes_execfile_spawn",
-      "boetho_frontend_electron_processes_fail",
-      "boetho_frontend_electron_processes_makerunner_start",
-      "boetho_frontend_electron_processes_makerunner_terminate",
-      "boetho_frontend_electron_processes_path",
-      "boetho_frontend_electron_processes_portopen",
-      "boetho_frontend_electron_processes_promisify",
-      "boetho_frontend_electron_processes_settimeout_delay",
-      "boetho_frontend_electron_processes_shellpath",
-      "boetho_frontend_electron_processes_signalgroup",
-      "boetho_frontend_electron_processes_userinfo",
-      "boetho_frontend_electron_processes_validateport",
-      "boetho_frontend_electron_processes_waituntilready",
-      "boetho_frontend_electron_processes_writelog",
-      "ref_node_readline",
-      "ref_node_timers"
+    "9": [
+      "boetho_frontend_electron_stage_backend",
+      "boetho_frontend_electron_stage_backend_destination",
+      "boetho_frontend_electron_stage_backend_entries",
+      "boetho_frontend_electron_stage_backend_install",
+      "boetho_frontend_electron_stage_backend_source",
+      "boetho_frontend_electron_tests_env_files_test",
+      "boetho_frontend_electron_tests_env_files_test_assert",
+      "boetho_frontend_electron_tests_env_files_test_fixture",
+      "boetho_frontend_electron_tests_env_files_test_fs",
+      "boetho_frontend_electron_tests_env_files_test_path",
+      "boetho_frontend_electron_tests_env_files_test_test",
+      "boetho_frontend_electron_tests_env_files_test_tmpdir",
+      "boetho_frontend_electron_tests_workspaces_test",
+      "boetho_frontend_electron_tests_workspaces_test_assert",
+      "boetho_frontend_electron_tests_workspaces_test_fs",
+      "boetho_frontend_electron_tests_workspaces_test_path",
+      "boetho_frontend_electron_tests_workspaces_test_test",
+      "boetho_frontend_electron_tests_workspaces_test_tmpdir",
+      "ref_node_assert",
+      "ref_node_fs",
+      "ref_node_os",
+      "ref_node_path"
     ],
-    "7": [
+    "10": [
+      "boetho_frontend_src_components_backend_service",
+      "boetho_frontend_src_components_backend_service_statuslabels",
+      "boetho_frontend_src_components_environment_editor",
+      "boetho_frontend_src_components_environment_editor_addition",
+      "boetho_frontend_src_components_environment_editor_environmentfile",
+      "boetho_frontend_src_components_environment_editor_view",
+      "boetho_frontend_src_components_git_workflow_model",
+      "boetho_frontend_src_components_git_workflow_model_gitactionrequest",
+      "boetho_frontend_src_components_git_workflow_model_gitbranch",
+      "boetho_frontend_src_components_git_workflow_model_gitcommit",
+      "boetho_frontend_src_components_git_workflow_model_gitsnapshot",
+      "boetho_frontend_src_model",
+      "boetho_frontend_src_model_backendstatus",
+      "boetho_frontend_src_model_desktop",
+      "boetho_frontend_src_model_discovery",
+      "boetho_frontend_src_model_environmentfiles",
+      "boetho_frontend_src_model_gitstatus",
+      "boetho_frontend_src_model_log",
+      "boetho_frontend_src_model_user",
+      "boetho_frontend_src_model_window",
+      "boetho_frontend_src_service",
+      "boetho_frontend_src_workspace_tools"
+    ],
+    "11": [
+      "boetho_frontend_package_build",
+      "boetho_frontend_package_build_appid",
+      "boetho_frontend_package_build_artifactname",
+      "boetho_frontend_package_build_directories",
+      "boetho_frontend_package_build_extraresources",
+      "boetho_frontend_package_build_files",
+      "boetho_frontend_package_build_mac",
+      "boetho_frontend_package_build_productname",
+      "boetho_frontend_package_build_toolsets",
+      "boetho_frontend_package_build_win",
+      "boetho_frontend_package_directories_output",
+      "boetho_frontend_package_mac_category",
+      "boetho_frontend_package_mac_hardenedruntime",
+      "boetho_frontend_package_mac_icon",
+      "boetho_frontend_package_mac_identity",
+      "boetho_frontend_package_mac_notarize",
+      "boetho_frontend_package_mac_target",
+      "boetho_frontend_package_toolsets_nsis",
+      "boetho_frontend_package_win_artifactname",
+      "boetho_frontend_package_win_icon",
+      "boetho_frontend_package_win_signandeditexecutable"
+    ],
+    "12": [
+      "boetho_frontend_src_components_workspace_gitlabel",
+      "boetho_frontend_src_components_workspace_workspacescreen",
+      "boetho_frontend_src_components_workspace_workspacescreen_changeprocesses",
+      "boetho_frontend_src_components_workspace_workspacescreen_chooseloglayout",
+      "boetho_frontend_src_components_workspace_workspacescreen_onkey",
+      "boetho_frontend_src_components_workspace_workspacescreen_onpointer",
+      "boetho_frontend_src_components_workspace_workspacescreen_openpage",
+      "boetho_frontend_src_components_workspace_workspacescreen_pickworkspace",
+      "boetho_frontend_src_components_workspace_workspacescreen_processaction",
+      "boetho_frontend_src_components_workspace_workspacescreen_refresh",
+      "boetho_frontend_src_components_workspace_workspacescreen_refreshapplicationgit",
+      "boetho_frontend_src_components_workspace_workspacescreen_refreshgit",
+      "boetho_frontend_src_components_workspace_workspacescreen_reload",
+      "boetho_frontend_src_components_workspace_workspacescreen_remove",
+      "boetho_frontend_src_components_workspace_workspacescreen_runaction",
+      "boetho_frontend_src_components_workspace_workspacescreen_saveapplication",
+      "boetho_frontend_src_components_workspace_workspacescreen_selectworkspace",
+      "boetho_frontend_src_components_workspace_workspacescreen_signout",
+      "boetho_frontend_src_components_workspace_workspacescreen_startedit",
+      "boetho_frontend_src_components_workspace_workspacescreen_togglesetup",
+      "boetho_frontend_src_components_workspace_workspacescreen_togglesidebar"
+    ],
+    "13": [
       "boetho_frontend_tsconfig_app",
       "boetho_frontend_tsconfig_app_compileroptions",
       "boetho_frontend_tsconfig_app_compileroptions_allowarbitraryextensions",
@@ -358,29 +458,49 @@
       "boetho_frontend_tsconfig_app_compileroptions_verbatimmodulesyntax",
       "boetho_frontend_tsconfig_app_include"
     ],
-    "8": [
-      "boetho_frontend_package_build",
-      "boetho_frontend_package_build_appid",
-      "boetho_frontend_package_build_artifactname",
-      "boetho_frontend_package_build_directories",
-      "boetho_frontend_package_build_files",
-      "boetho_frontend_package_build_mac",
-      "boetho_frontend_package_build_productname",
-      "boetho_frontend_package_build_toolsets",
-      "boetho_frontend_package_build_win",
-      "boetho_frontend_package_directories_output",
-      "boetho_frontend_package_mac_category",
-      "boetho_frontend_package_mac_hardenedruntime",
-      "boetho_frontend_package_mac_icon",
-      "boetho_frontend_package_mac_identity",
-      "boetho_frontend_package_mac_notarize",
-      "boetho_frontend_package_mac_target",
-      "boetho_frontend_package_toolsets_nsis",
-      "boetho_frontend_package_win_artifactname",
-      "boetho_frontend_package_win_icon",
-      "boetho_frontend_package_win_signandeditexecutable"
+    "14": [
+      "boetho_frontend_electron_workspace_files",
+      "boetho_frontend_electron_workspace_files_assertdocument",
+      "boetho_frontend_electron_workspace_files_constants",
+      "boetho_frontend_electron_workspace_files_createhash_randomuuid",
+      "boetho_frontend_electron_workspace_files_decoder",
+      "boetho_frontend_electron_workspace_files_excluded",
+      "boetho_frontend_electron_workspace_files_fs",
+      "boetho_frontend_electron_workspace_files_locate",
+      "boetho_frontend_electron_workspace_files_markdown",
+      "boetho_frontend_electron_workspace_files_path",
+      "boetho_frontend_electron_workspace_files_readdocument",
+      "boetho_frontend_electron_workspace_files_revision",
+      "boetho_frontend_electron_workspace_files_savedocument",
+      "boetho_frontend_electron_workspace_files_savedocument_assertrevision",
+      "boetho_frontend_electron_workspace_files_visible",
+      "boetho_frontend_electron_workspace_files_walk",
+      "boetho_frontend_electron_workspace_files_walk_visit",
+      "boetho_frontend_electron_workspace_files_writes",
+      "ref_node_crypto"
     ],
-    "9": [
+    "15": [
+      "boetho_frontend_src_components_application_editor",
+      "boetho_frontend_src_components_application_editor_applicationeditor",
+      "boetho_frontend_src_components_application_editor_applicationeditor_selectcandidate",
+      "boetho_frontend_src_components_application_editor_applicationeditor_submit",
+      "boetho_frontend_src_components_dialog",
+      "boetho_frontend_src_components_dialog_modal",
+      "boetho_frontend_src_components_git_workflow_gitactionmodal",
+      "boetho_frontend_src_components_git_workflow_gitactionmodal_confirm",
+      "boetho_frontend_src_components_ui_button",
+      "boetho_frontend_src_components_ui_button_button",
+      "boetho_frontend_src_components_ui_button_buttonvariants",
+      "boetho_frontend_src_components_workspace_catalog",
+      "boetho_frontend_src_components_workspace_catalog_filetree",
+      "boetho_frontend_src_components_workspace_catalog_workspacearchitecture",
+      "boetho_frontend_src_components_workspace_catalog_workspacecatalog",
+      "boetho_frontend_src_lib",
+      "boetho_frontend_src_lib_cn",
+      "boetho_frontend_src_model_workspace",
+      "ref_react"
+    ],
+    "16": [
       "boetho_frontend_components",
       "boetho_frontend_components_aliases",
       "boetho_frontend_components_aliases_components",
@@ -400,27 +520,7 @@
       "boetho_frontend_components_tailwind_prefix",
       "boetho_frontend_components_tsx"
     ],
-    "10": [
-      "boetho_frontend_electron_tests_backend_service_test",
-      "boetho_frontend_electron_tests_backend_service_test_assert",
-      "boetho_frontend_electron_tests_backend_service_test_fs",
-      "boetho_frontend_electron_tests_backend_service_test_path",
-      "boetho_frontend_electron_tests_backend_service_test_setup",
-      "boetho_frontend_electron_tests_backend_service_test_test",
-      "boetho_frontend_electron_tests_backend_service_test_tmpdir",
-      "boetho_frontend_electron_tests_env_files_test",
-      "boetho_frontend_electron_tests_env_files_test_assert",
-      "boetho_frontend_electron_tests_env_files_test_fixture",
-      "boetho_frontend_electron_tests_env_files_test_fs",
-      "boetho_frontend_electron_tests_env_files_test_path",
-      "boetho_frontend_electron_tests_env_files_test_test",
-      "boetho_frontend_electron_tests_env_files_test_tmpdir",
-      "ref_node_assert",
-      "ref_node_fs",
-      "ref_node_os",
-      "ref_node_test"
-    ],
-    "11": [
+    "17": [
       "boetho_frontend_tsconfig_node",
       "boetho_frontend_tsconfig_node_compileroptions",
       "boetho_frontend_tsconfig_node_compileroptions_allowimportingtsextensions",
@@ -439,7 +539,76 @@
       "boetho_frontend_tsconfig_node_compileroptions_verbatimmodulesyntax",
       "boetho_frontend_tsconfig_node_include"
     ],
-    "12": [
+    "18": [
+      "boetho_frontend_electron_env_files",
+      "boetho_frontend_electron_env_files_changed",
+      "boetho_frontend_electron_env_files_constants",
+      "boetho_frontend_electron_env_files_createhash_randomuuid",
+      "boetho_frontend_electron_env_files_ensureregular",
+      "boetho_frontend_electron_env_files_fs",
+      "boetho_frontend_electron_env_files_path",
+      "boetho_frontend_electron_env_files_pendingwrites",
+      "boetho_frontend_electron_env_files_projectdirectory",
+      "boetho_frontend_electron_env_files_readenv",
+      "boetho_frontend_electron_env_files_readfile",
+      "boetho_frontend_electron_env_files_saveenv",
+      "boetho_frontend_electron_env_files_statoptions",
+      "boetho_frontend_electron_env_files_utf8",
+      "boetho_frontend_electron_env_files_version",
+      "boetho_frontend_electron_env_files_writeenv"
+    ],
+    "19": [
+      "boetho_frontend_package",
+      "boetho_frontend_package_description",
+      "boetho_frontend_package_devdependencies_electron_builder",
+      "boetho_frontend_package_devdependencies_fontsource_jetbrains_mono",
+      "boetho_frontend_package_devdependencies_vitejs_devtools_vite",
+      "boetho_frontend_package_main",
+      "boetho_frontend_package_name",
+      "boetho_frontend_package_private",
+      "boetho_frontend_package_type",
+      "boetho_frontend_package_version",
+      "boetho_frontend_src_assets_boetho",
+      "boetho_frontend_src_components_brand",
+      "ref_electron_builder",
+      "ref_fontsource_jetbrains_mono",
+      "ref_vitejs_devtools_vite"
+    ],
+    "20": [
+      "boetho_frontend_package_devdependencies",
+      "boetho_frontend_package_devdependencies_class_variance_authority",
+      "boetho_frontend_package_devdependencies_clsx",
+      "boetho_frontend_package_devdependencies_lucide_react",
+      "boetho_frontend_package_devdependencies_radix_ui_react_dialog",
+      "boetho_frontend_package_devdependencies_react",
+      "boetho_frontend_package_devdependencies_react_markdown",
+      "boetho_frontend_package_devdependencies_tailwind_merge",
+      "boetho_frontend_package_devdependencies_vitejs_devtools",
+      "ref_class_variance_authority",
+      "ref_clsx",
+      "ref_radix_ui_react_dialog",
+      "ref_react_markdown",
+      "ref_tailwind_merge",
+      "ref_vitejs_devtools"
+    ],
+    "21": [
+      "boetho_frontend_src_app",
+      "boetho_frontend_src_app_app",
+      "boetho_frontend_src_app_app_signin",
+      "boetho_frontend_src_app_app_signout",
+      "boetho_frontend_src_components_auth",
+      "boetho_frontend_src_components_auth_authscreen",
+      "boetho_frontend_src_components_auth_authscreen_submit",
+      "boetho_frontend_src_components_backend_service_backendservicepanel",
+      "boetho_frontend_src_components_backend_service_backendservicepanel_choose",
+      "boetho_frontend_src_components_backend_service_backendservicepanel_refresh",
+      "boetho_frontend_src_components_brand_brand",
+      "boetho_frontend_src_index",
+      "boetho_frontend_src_main",
+      "boetho_frontend_src_model_errortext",
+      "boetho_frontend_src_model_session"
+    ],
+    "22": [
       "boetho_backend_modules_identityaccess_app_providers_routeserviceprovider",
       "boetho_backend_modules_identityaccess_app_providers_routeserviceprovider_routeserviceprovider",
       "boetho_backend_modules_identityaccess_app_providers_routeserviceprovider_routeserviceprovider_map",
@@ -455,22 +624,23 @@
       "illuminate_foundation_support_providers_routeserviceprovider",
       "illuminate_support_facades_route"
     ],
-    "13": [
-      "boetho_frontend_electron_processes_makerunner",
-      "boetho_frontend_electron_processes_makerunner_getlogs",
-      "boetho_frontend_electron_processes_makerunner_getstatus",
-      "boetho_frontend_electron_processes_makerunner_stop",
-      "boetho_frontend_electron_processes_makerunner_stopall",
-      "boetho_frontend_electron_tests_processes_test",
-      "boetho_frontend_electron_tests_processes_test_assert",
-      "boetho_frontend_electron_tests_processes_test_createserver",
-      "boetho_frontend_electron_tests_processes_test_mkdtemp_rm_writefile",
-      "boetho_frontend_electron_tests_processes_test_path",
-      "boetho_frontend_electron_tests_processes_test_test",
-      "boetho_frontend_electron_tests_processes_test_tmpdir",
-      "ref_node_net"
+    "23": [
+      "boetho_frontend_src_components_git_workflow",
+      "boetho_frontend_src_components_git_workflow_actioncopy",
+      "boetho_frontend_src_components_git_workflow_changelist",
+      "boetho_frontend_src_components_git_workflow_commithistory",
+      "boetho_frontend_src_components_git_workflow_dialog",
+      "boetho_frontend_src_components_git_workflow_formatdate",
+      "boetho_frontend_src_components_git_workflow_gitworkflow",
+      "boetho_frontend_src_components_git_workflow_history",
+      "boetho_frontend_src_components_git_workflow_model_gitaction",
+      "boetho_frontend_src_components_git_workflow_model_layouthistory",
+      "boetho_frontend_src_components_git_workflow_repositoryworkflow",
+      "boetho_frontend_src_components_git_workflow_repositoryworkflow_refresh",
+      "boetho_frontend_src_components_git_workflow_repositoryworkflow_run",
+      "boetho_frontend_src_components_workspace_gitworkflow"
     ],
-    "14": [
+    "24": [
       "boetho_frontend_eslint_config",
       "boetho_frontend_package_devdependencies_eslint",
       "boetho_frontend_package_devdependencies_eslint_js",
@@ -485,21 +655,49 @@
       "ref_globals",
       "ref_typescript_eslint"
     ],
-    "15": [
-      "boetho_frontend_package",
-      "boetho_frontend_package_description",
-      "boetho_frontend_package_devdependencies_fontsource_jetbrains_mono",
-      "boetho_frontend_package_devdependencies_typescript",
-      "boetho_frontend_package_devdependencies_vite",
-      "boetho_frontend_package_json_ref_vite",
-      "boetho_frontend_package_main",
-      "boetho_frontend_package_name",
-      "boetho_frontend_package_private",
-      "boetho_frontend_package_type",
-      "ref_fontsource_jetbrains_mono",
-      "ref_typescript"
+    "25": [
+      "boetho_frontend_electron_backend_service_createbackendservice",
+      "boetho_frontend_electron_backend_service_createbackendservice_boot",
+      "boetho_frontend_electron_backend_service_createbackendservice_cleanup",
+      "boetho_frontend_electron_backend_service_createbackendservice_endpoint",
+      "boetho_frontend_electron_backend_service_createbackendservice_origin",
+      "boetho_frontend_electron_backend_service_createbackendservice_start",
+      "boetho_frontend_electron_backend_service_createbackendservice_status",
+      "boetho_frontend_electron_backend_service_createbackendservice_stop",
+      "boetho_frontend_electron_backend_service_createbackendservice_verify",
+      "boetho_frontend_electron_backend_service_hasfile",
+      "boetho_frontend_electron_backend_service_inspectfolder",
+      "boetho_frontend_electron_backend_service_proof"
     ],
-    "16": [
+    "26": [
+      "boetho_frontend_electron_workspaces",
+      "boetho_frontend_electron_workspaces_discover",
+      "boetho_frontend_electron_workspaces_fs",
+      "boetho_frontend_electron_workspaces_noderole",
+      "boetho_frontend_electron_workspaces_nonduplicateports",
+      "boetho_frontend_electron_workspaces_path",
+      "boetho_frontend_electron_workspaces_preferredmanager",
+      "boetho_frontend_electron_workspaces_projectname",
+      "boetho_frontend_electron_workspaces_readmanifest",
+      "boetho_frontend_electron_workspaces_reverbport",
+      "boetho_frontend_electron_workspaces_skipped",
+      "boetho_frontend_electron_workspaces_validport"
+    ],
+    "27": [
+      "boetho_frontend_src_components_documents",
+      "boetho_frontend_src_components_documents_documents",
+      "boetho_frontend_src_components_documents_documents_choose",
+      "boetho_frontend_src_components_documents_documents_followlink",
+      "boetho_frontend_src_components_documents_documents_reloaddocument",
+      "boetho_frontend_src_components_documents_documents_save",
+      "boetho_frontend_src_components_documents_mode",
+      "boetho_frontend_src_components_documents_selected",
+      "boetho_frontend_src_components_documents_title",
+      "boetho_frontend_src_components_workspace_documents",
+      "boetho_frontend_src_model_documentsource",
+      "boetho_frontend_src_model_fileentry"
+    ],
+    "28": [
       "boetho_backend_modules_identityaccess_composer",
       "boetho_backend_modules_identityaccess_composer_autoload",
       "boetho_backend_modules_identityaccess_composer_autoload_dev",
@@ -512,7 +710,7 @@
       "boetho_backend_modules_identityaccess_composer_psr_4_modules_identityaccess_database_seeders",
       "boetho_backend_modules_identityaccess_composer_psr_4_modules_identityaccess_tests"
     ],
-    "17": [
+    "29": [
       "boetho_backend_modules_workspaces_composer",
       "boetho_backend_modules_workspaces_composer_autoload",
       "boetho_backend_modules_workspaces_composer_autoload_dev",
@@ -525,32 +723,7 @@
       "boetho_backend_modules_workspaces_composer_psr_4_modules_workspaces_database_seeders",
       "boetho_backend_modules_workspaces_composer_psr_4_modules_workspaces_tests"
     ],
-    "18": [
-      "boetho_frontend_package_devdependencies",
-      "boetho_frontend_package_devdependencies_clsx",
-      "boetho_frontend_package_devdependencies_fontsource_roboto",
-      "boetho_frontend_package_devdependencies_lucide_react",
-      "boetho_frontend_package_devdependencies_radix_ui_react_dialog",
-      "boetho_frontend_package_devdependencies_react",
-      "boetho_frontend_package_devdependencies_vitejs_devtools_rolldown",
-      "ref_clsx",
-      "ref_fontsource_roboto",
-      "ref_radix_ui_react_dialog",
-      "ref_vitejs_devtools_rolldown"
-    ],
-    "19": [
-      "boetho_frontend_electron_backend_service_createbackendservice",
-      "boetho_frontend_electron_backend_service_createbackendservice_check",
-      "boetho_frontend_electron_backend_service_createbackendservice_checkreachability",
-      "boetho_frontend_electron_backend_service_createbackendservice_logs",
-      "boetho_frontend_electron_backend_service_createbackendservice_runserially",
-      "boetho_frontend_electron_backend_service_createbackendservice_start",
-      "boetho_frontend_electron_backend_service_createbackendservice_status",
-      "boetho_frontend_electron_backend_service_createbackendservice_stop",
-      "boetho_frontend_electron_backend_service_isboethoauthresponse",
-      "boetho_frontend_electron_processes_probe"
-    ],
-    "20": [
+    "30": [
       "boetho_frontend_package_scripts",
       "boetho_frontend_package_scripts_build",
       "boetho_frontend_package_scripts_desktop",
@@ -560,9 +733,22 @@
       "boetho_frontend_package_scripts_dist_win",
       "boetho_frontend_package_scripts_lint",
       "boetho_frontend_package_scripts_preview",
+      "boetho_frontend_package_scripts_stage_backend",
       "boetho_frontend_package_scripts_test_desktop"
     ],
-    "21": [
+    "31": [
+      "boetho_frontend_electron_tests_backend_service_test",
+      "boetho_frontend_electron_tests_backend_service_test_assert",
+      "boetho_frontend_electron_tests_backend_service_test_createserver",
+      "boetho_frontend_electron_tests_backend_service_test_fixture",
+      "boetho_frontend_electron_tests_backend_service_test_fs",
+      "boetho_frontend_electron_tests_backend_service_test_manifest",
+      "boetho_frontend_electron_tests_backend_service_test_path",
+      "boetho_frontend_electron_tests_backend_service_test_spawnsync",
+      "boetho_frontend_electron_tests_backend_service_test_test",
+      "boetho_frontend_electron_tests_backend_service_test_tmpdir"
+    ],
+    "32": [
       "boetho_backend_composer",
       "boetho_backend_composer_description",
       "boetho_backend_composer_keywords",
@@ -573,7 +759,7 @@
       "boetho_backend_composer_schema",
       "boetho_backend_composer_type"
     ],
-    "22": [
+    "33": [
       "boetho_backend_composer_require_dev",
       "boetho_backend_composer_require_dev_fakerphp_faker",
       "boetho_backend_composer_require_dev_laravel_boost",
@@ -584,7 +770,18 @@
       "boetho_backend_composer_require_dev_nunomaduro_collision",
       "boetho_backend_composer_require_dev_phpunit_phpunit"
     ],
-    "23": [
+    "34": [
+      "boetho_frontend_electron_backend_service",
+      "boetho_frontend_electron_backend_service_chooseport",
+      "boetho_frontend_electron_backend_service_createhmac_randombytes_timingsafeequal",
+      "boetho_frontend_electron_backend_service_createserver",
+      "boetho_frontend_electron_backend_service_fs",
+      "boetho_frontend_electron_backend_service_path",
+      "boetho_frontend_electron_backend_service_settimeout_delay",
+      "boetho_frontend_electron_backend_service_tmpdir",
+      "ref_node_timers"
+    ],
+    "35": [
       "boetho_backend_composer_allow_plugins_pestphp_pest_plugin",
       "boetho_backend_composer_allow_plugins_php_http_discovery",
       "boetho_backend_composer_allow_plugins_wikimedia_composer_merge_plugin",
@@ -594,7 +791,7 @@
       "boetho_backend_composer_config_preferred_install",
       "boetho_backend_composer_config_sort_packages"
     ],
-    "24": [
+    "36": [
       "boetho_backend_composer_scripts",
       "boetho_backend_composer_scripts_dev",
       "boetho_backend_composer_scripts_post_autoload_dump",
@@ -604,16 +801,26 @@
       "boetho_backend_composer_scripts_setup",
       "boetho_backend_composer_scripts_test"
     ],
-    "25": [
-      "boetho_frontend_electron_backend_service",
-      "boetho_frontend_electron_backend_service_active",
-      "boetho_frontend_electron_backend_service_fs",
-      "boetho_frontend_electron_backend_service_hasfile",
-      "boetho_frontend_electron_backend_service_inspectfolder",
-      "boetho_frontend_electron_backend_service_path",
-      "ref_node_path"
+    "37": [
+      "boetho_frontend_package_devdependencies_tailwindcss_vite",
+      "boetho_frontend_package_devdependencies_vite",
+      "boetho_frontend_package_devdependencies_vitejs_plugin_react",
+      "boetho_frontend_vite_config",
+      "ref_node_url",
+      "ref_tailwindcss_vite",
+      "ref_vite",
+      "ref_vitejs_plugin_react"
     ],
-    "26": [
+    "38": [
+      "boetho_frontend_electron_tests_workspace_files_test",
+      "boetho_frontend_electron_tests_workspace_files_test_assert",
+      "boetho_frontend_electron_tests_workspace_files_test_fixture",
+      "boetho_frontend_electron_tests_workspace_files_test_fs",
+      "boetho_frontend_electron_tests_workspace_files_test_os",
+      "boetho_frontend_electron_tests_workspace_files_test_path",
+      "boetho_frontend_electron_tests_workspace_files_test_test"
+    ],
+    "39": [
       "boetho_backend_app_providers_appserviceprovider",
       "boetho_backend_app_providers_appserviceprovider_appserviceprovider",
       "boetho_backend_app_providers_appserviceprovider_appserviceprovider_boot",
@@ -621,7 +828,7 @@
       "boetho_backend_bootstrap_providers",
       "illuminate_support_serviceprovider"
     ],
-    "27": [
+    "40": [
       "boetho_backend_composer_require",
       "boetho_backend_composer_require_laravel_framework",
       "boetho_backend_composer_require_laravel_sanctum",
@@ -629,217 +836,254 @@
       "boetho_backend_composer_require_nwidart_laravel_modules",
       "boetho_backend_composer_require_php"
     ],
-    "28": [
+    "41": [
+      "boetho_backend_tests_feature_exampletest",
+      "boetho_backend_tests_feature_exampletest_exampletest",
+      "boetho_backend_tests_feature_exampletest_exampletest_test_the_application_returns_a_successful_response",
+      "boetho_backend_tests_testcase",
+      "boetho_backend_tests_testcase_testcase",
+      "illuminate_foundation_testing_testcase"
+    ],
+    "42": [
       "boetho_backend_composer_autoload",
       "boetho_backend_composer_autoload_psr_4",
       "boetho_backend_composer_psr_4_app",
       "boetho_backend_composer_psr_4_database_factories",
       "boetho_backend_composer_psr_4_database_seeders"
     ],
-    "29": [
+    "43": [
       "boetho_backend_composer_extra",
       "boetho_backend_composer_extra_laravel",
       "boetho_backend_composer_extra_merge_plugin",
       "boetho_backend_composer_laravel_dont_discover",
       "boetho_backend_composer_merge_plugin_include"
     ],
-    "30": [
+    "44": [
       "boetho_backend_config_logging",
       "monolog_handler_nullhandler",
       "monolog_handler_streamhandler",
       "monolog_handler_syslogudphandler",
       "monolog_processor_psrlogmessageprocessor"
     ],
-    "31": [
+    "45": [
       "boetho_backend_modules_identityaccess_app_providers_identityaccessserviceprovider",
       "boetho_backend_modules_identityaccess_app_providers_identityaccessserviceprovider_identityaccessserviceprovider",
       "boetho_backend_modules_workspaces_app_providers_workspacesserviceprovider",
       "boetho_backend_modules_workspaces_app_providers_workspacesserviceprovider_workspacesserviceprovider",
       "nwidart_modules_support_moduleserviceprovider"
     ],
-    "32": [
+    "46": [
+      "boetho_frontend_electron_preload",
+      "boetho_frontend_electron_preload_contextbridge_ipcrenderer",
+      "boetho_frontend_electron_preload_invoke",
+      "boetho_frontend_package_devdependencies_electron",
+      "ref_electron"
+    ],
+    "47": [
       "boetho_backend_database_seeders_databaseseeder",
       "boetho_backend_database_seeders_databaseseeder_databaseseeder",
       "boetho_backend_database_seeders_databaseseeder_databaseseeder_run",
       "illuminate_database_seeder"
     ],
-    "33": [
+    "48": [
       "boetho_backend_routes_console",
       "boetho_backend_routes_console_closure_1",
       "illuminate_foundation_inspiring",
       "illuminate_support_facades_artisan"
     ],
-    "34": [
+    "49": [
       "boetho_backend_tests_unit_exampletest",
       "boetho_backend_tests_unit_exampletest_exampletest",
       "boetho_backend_tests_unit_exampletest_exampletest_test_that_true_is_true",
       "phpunit_framework_testcase"
     ],
-    "35": [
+    "50": [
+      "boetho_frontend_electron_backend_service_findbackendfolder",
+      "boetho_frontend_electron_main_backendsettings",
+      "boetho_frontend_electron_main_bundledbackend",
+      "boetho_frontend_electron_main_initializebackend"
+    ],
+    "51": [
       "application",
       "argvinput",
       "boetho_backend_artisan"
     ],
-    "36": [
+    "52": [
       "boetho_backend_composer_autoload_dev",
       "boetho_backend_composer_autoload_dev_psr_4",
       "boetho_backend_composer_psr_4_tests"
     ],
-    "37": [
+    "53": [
       "boetho_frontend_package_overrides",
       "boetho_frontend_package_overrides_minimatch_7_11_0_8",
       "boetho_frontend_package_overrides_tar"
     ],
-    "38": [
+    "54": [
       "boetho_frontend_tsconfig",
       "boetho_frontend_tsconfig_files",
       "boetho_frontend_tsconfig_references"
     ],
-    "39": [
+    "55": [
       "boetho_backend_app_http_controllers_controller",
       "boetho_backend_app_http_controllers_controller_controller"
     ],
-    "40": [
-      "boetho_frontend_package_devdependencies_class_variance_authority",
-      "ref_class_variance_authority"
-    ],
-    "41": [
-      "boetho_frontend_package_devdependencies_electron_builder",
-      "ref_electron_builder"
-    ],
-    "42": [
+    "56": [
       "boetho_frontend_package_devdependencies_fontsource_raleway",
       "ref_fontsource_raleway"
     ],
-    "43": [
+    "57": [
+      "boetho_frontend_package_devdependencies_fontsource_roboto",
+      "ref_fontsource_roboto"
+    ],
+    "58": [
       "boetho_frontend_package_devdependencies_radix_ui_react_slot",
       "ref_radix_ui_react_slot"
     ],
-    "44": [
+    "59": [
       "boetho_frontend_package_devdependencies_react_dom",
       "ref_react_dom"
     ],
-    "45": [
-      "boetho_frontend_package_devdependencies_tailwind_merge",
-      "ref_tailwind_merge"
+    "60": [
+      "boetho_frontend_package_devdependencies_remark_gfm",
+      "ref_remark_gfm"
     ],
-    "46": [
+    "61": [
       "boetho_frontend_package_devdependencies_types_node",
       "ref_types_node"
     ],
-    "47": [
+    "62": [
       "boetho_frontend_package_devdependencies_types_react",
       "ref_types_react"
     ],
-    "48": [
+    "63": [
       "boetho_frontend_package_devdependencies_types_react_dom",
       "ref_types_react_dom"
     ],
-    "49": [
-      "boetho_frontend_package_devdependencies_vitejs_devtools",
-      "ref_vitejs_devtools"
+    "64": [
+      "boetho_frontend_package_devdependencies_typescript",
+      "ref_typescript"
     ],
-    "50": [
-      "boetho_frontend_package_devdependencies_vitejs_devtools_vite",
-      "ref_vitejs_devtools_vite"
+    "65": [
+      "boetho_frontend_package_devdependencies_vitejs_devtools_rolldown",
+      "ref_vitejs_devtools_rolldown"
     ],
-    "51": [
-      "boetho_frontend_package_devdependencies_vitejs_plugin_react",
-      "ref_vitejs_plugin_react"
-    ],
-    "52": [
+    "66": [
       "boetho_backend_config_app"
     ],
-    "53": [
+    "67": [
       "boetho_backend_config_filesystems"
     ],
-    "54": [
+    "68": [
       "boetho_backend_config_mail"
     ],
-    "55": [
+    "69": [
       "boetho_backend_config_queue"
     ],
-    "56": [
+    "70": [
       "boetho_backend_config_services"
     ],
-    "57": [
+    "71": [
       "boetho_backend_resources_js_app"
     ],
-    "58": [
+    "72": [
       "boetho_backend_resources_views_welcome_blade"
     ]
   },
   "cohesion": {
-    "0": 0.05910364145658263,
-    "1": 0.05909090909090909,
-    "2": 0.052597402597402594,
-    "3": 0.08973172987974098,
+    "0": 0.06247086247086247,
+    "1": 0.08130081300813008,
+    "2": 0.10384615384615385,
+    "3": 0.08502024291497975,
     "4": 0.10483870967741936,
-    "5": 0.11067193675889328,
-    "6": 0.14285714285714285,
-    "7": 0.09523809523809523,
-    "8": 0.1,
-    "9": 0.1111111111111111,
-    "10": 0.13071895424836602,
-    "11": 0.11764705882352941,
-    "12": 0.17582417582417584,
-    "13": 0.19230769230769232,
-    "14": 0.15384615384615385,
-    "15": 0.16666666666666666,
-    "16": 0.18181818181818182,
-    "17": 0.18181818181818182,
-    "18": 0.18181818181818182,
-    "19": 0.35555555555555557,
-    "20": 0.2,
-    "21": 0.2222222222222222,
-    "22": 0.2222222222222222,
-    "23": 0.25,
-    "24": 0.25,
-    "25": 0.2857142857142857,
-    "26": 0.4,
-    "27": 0.3333333333333333,
-    "28": 0.4,
-    "29": 0.4,
-    "30": 0.4,
-    "31": 0.6,
-    "32": 0.6666666666666666,
-    "33": 0.5,
-    "34": 0.6666666666666666,
-    "35": 0.6666666666666666,
-    "36": 0.6666666666666666,
-    "37": 0.6666666666666666,
-    "38": 0.6666666666666666,
-    "39": 1.0,
-    "40": 1.0,
-    "41": 1.0,
-    "42": 1.0,
-    "43": 1.0,
-    "44": 1.0,
-    "45": 1.0,
-    "46": 1.0,
-    "47": 1.0,
-    "48": 1.0,
-    "49": 1.0,
-    "50": 1.0,
-    "51": 1.0,
-    "52": 1.0,
-    "53": 1.0,
-    "54": 1.0,
+    "5": 0.12643678160919541,
+    "6": 0.08923076923076922,
+    "7": 0.13,
+    "8": 0.11067193675889328,
+    "9": 0.10822510822510822,
+    "10": 0.12554112554112554,
+    "11": 0.09523809523809523,
+    "12": 0.11904761904761904,
+    "13": 0.09523809523809523,
+    "14": 0.1695906432748538,
+    "15": 0.21637426900584794,
+    "16": 0.1111111111111111,
+    "17": 0.11764705882352941,
+    "18": 0.21666666666666667,
+    "19": 0.14285714285714285,
+    "20": 0.13333333333333333,
+    "21": 0.2761904761904762,
+    "22": 0.17582417582417584,
+    "23": 0.1978021978021978,
+    "24": 0.15384615384615385,
+    "25": 0.36363636363636365,
+    "26": 0.2878787878787879,
+    "27": 0.19696969696969696,
+    "28": 0.18181818181818182,
+    "29": 0.18181818181818182,
+    "30": 0.18181818181818182,
+    "31": 0.2,
+    "32": 0.2222222222222222,
+    "33": 0.2222222222222222,
+    "34": 0.2222222222222222,
+    "35": 0.25,
+    "36": 0.25,
+    "37": 0.25,
+    "38": 0.2857142857142857,
+    "39": 0.4,
+    "40": 0.3333333333333333,
+    "41": 0.4666666666666667,
+    "42": 0.4,
+    "43": 0.4,
+    "44": 0.4,
+    "45": 0.6,
+    "46": 0.4,
+    "47": 0.6666666666666666,
+    "48": 0.5,
+    "49": 0.6666666666666666,
+    "50": 0.6666666666666666,
+    "51": 0.6666666666666666,
+    "52": 0.6666666666666666,
+    "53": 0.6666666666666666,
+    "54": 0.6666666666666666,
     "55": 1.0,
     "56": 1.0,
     "57": 1.0,
-    "58": 1.0
+    "58": 1.0,
+    "59": 1.0,
+    "60": 1.0,
+    "61": 1.0,
+    "62": 1.0,
+    "63": 1.0,
+    "64": 1.0,
+    "65": 1.0,
+    "66": 1.0,
+    "67": 1.0,
+    "68": 1.0,
+    "69": 1.0,
+    "70": 1.0,
+    "71": 1.0,
+    "72": 1.0
   },
   "gods": [
     {
       "id": "boetho_frontend_src_components_workspace_workspacescreen",
       "label": "WorkspaceScreen()",
-      "degree": 26
+      "degree": 38
     },
     {
       "id": "boetho_frontend_src_model_errortext",
       "label": "errorText()",
-      "degree": 20
+      "degree": 29
+    },
+    {
+      "id": "boetho_frontend_src_components_ui_button_button",
+      "label": "Button()",
+      "degree": 27
+    },
+    {
+      "id": "boetho_frontend_src_components_environment_editor_environmenteditor",
+      "label": "EnvironmentEditor()",
+      "degree": 19
     },
     {
       "id": "boetho_frontend_tsconfig_app_compileroptions",
@@ -847,8 +1091,8 @@
       "degree": 19
     },
     {
-      "id": "boetho_frontend_src_components_ui_button_button",
-      "label": "Button()",
+      "id": "ref_react",
+      "label": "react",
       "degree": 15
     },
     {
@@ -859,62 +1103,52 @@
     {
       "id": "boetho_backend_modules_identityaccess_app_models_user_user",
       "label": "User",
-      "degree": 14
+      "degree": 13
     },
     {
-      "id": "boetho_backend_modules_workspaces_app_models_workspace_workspace",
-      "label": "Workspace",
+      "id": "boetho_frontend_src_components_dialog_modal",
+      "label": "Modal()",
       "degree": 12
     },
     {
-      "id": "boetho_frontend_src_components_environment_editor_environmenteditor",
-      "label": "EnvironmentEditor()",
+      "id": "boetho_frontend_electron_git_workflow_getgitsnapshot",
+      "label": "getGitSnapshot()",
       "degree": 12
-    },
-    {
-      "id": "ref_react",
-      "label": "react",
-      "degree": 12
-    },
-    {
-      "id": "boetho_frontend_electron_backend_service_createbackendservice",
-      "label": "createBackendService()",
-      "degree": 11
     }
   ],
   "surprises": [
     {
-      "source": "setup()",
-      "target": "createBackendService()",
+      "source": "WorkspaceScreen()",
+      "target": "savedLogLayout()",
       "source_files": [
-        "boetho-frontend/electron/tests/backend-service.test.cjs",
-        "boetho-frontend/electron/backend-service.cjs"
+        "boetho-frontend/src/components/workspace.tsx",
+        "boetho-frontend/src/workspace-view.ts"
+      ],
+      "confidence": "INFERRED",
+      "relation": "indirect_call",
+      "why": "inferred connection - not explicitly stated in source; bridges separate communities"
+    },
+    {
+      "source": "signOut()",
+      "target": "working()",
+      "source_files": [
+        "boetho-frontend/src/components/workspace.tsx",
+        "boetho-frontend/src/workspace-view.ts"
       ],
       "confidence": "EXTRACTED",
       "relation": "calls",
-      "why": "bridges separate communities; peripheral node `setup()` unexpectedly reaches hub `createBackendService()`"
+      "why": "bridges separate communities; peripheral node `signOut()` unexpectedly reaches hub `working()`"
     },
     {
-      "source": "tailwindcss@^4.3.5",
-      "target": "tailwindcss",
+      "source": "save()",
+      "target": "revision()",
       "source_files": [
-        "boetho-frontend/package.json",
-        "boetho-backend/package.json"
+        "boetho-frontend/src/components/documents.tsx",
+        "boetho-frontend/electron/workspace-files.cjs"
       ],
-      "confidence": "EXTRACTED",
-      "relation": "declares",
-      "why": "connects across different repos/directories"
-    },
-    {
-      "source": "@tailwindcss/vite@^4.3.5",
-      "target": "@tailwindcss/vite",
-      "source_files": [
-        "boetho-frontend/package.json",
-        "boetho-backend/package.json"
-      ],
-      "confidence": "EXTRACTED",
-      "relation": "declares",
-      "why": "connects across different repos/directories"
+      "confidence": "INFERRED",
+      "relation": "indirect_call",
+      "why": "inferred connection - not explicitly stated in source; bridges separate communities"
     },
     {
       "source": "submit()",
@@ -925,55 +1159,55 @@
       ],
       "confidence": "EXTRACTED",
       "relation": "calls",
-      "why": "peripheral node `submit()` unexpectedly reaches hub `errorText()`"
+      "why": "bridges separate communities; peripheral node `submit()` unexpectedly reaches hub `errorText()`"
     },
     {
       "source": "submit()",
       "target": "errorText()",
       "source_files": [
-        "boetho-frontend/src/components/auth.tsx",
+        "boetho-frontend/src/components/environment-editor.tsx",
         "boetho-frontend/src/model.ts"
       ],
       "confidence": "EXTRACTED",
       "relation": "calls",
-      "why": "peripheral node `submit()` unexpectedly reaches hub `errorText()`"
+      "why": "bridges separate communities; peripheral node `submit()` unexpectedly reaches hub `errorText()`"
     }
   ],
   "questions": [
     {
       "type": "bridge_node",
-      "question": "Why does `electron` connect `Community 2` to `Community 15`?",
-      "why": "High betweenness centrality (0.117) - this node is a cross-community bridge."
+      "question": "Why does `electron` connect `Community 46` to `Community 2`, `Community 19`, `Community 6`?",
+      "why": "High betweenness centrality (0.104) - this node is a cross-community bridge."
     },
     {
       "type": "verify_inferred",
-      "question": "Are the 6 inferred relationships involving `WorkspaceScreen()` (e.g. with `pickWorkspace()` and `refreshGit()`) actually correct?",
-      "why": "`WorkspaceScreen()` has 6 INFERRED edges - model-reasoned connections that need verification."
+      "question": "Are the 8 inferred relationships involving `WorkspaceScreen()` (e.g. with `onKey()` and `onPointer()`) actually correct?",
+      "why": "`WorkspaceScreen()` has 8 INFERRED edges - model-reasoned connections that need verification."
     },
     {
       "type": "low_cohesion",
       "question": "Should `Community 0` be split into smaller, more focused modules?",
-      "why": "Cohesion score 0.05910364145658263 - nodes in this community are weakly interconnected."
+      "why": "Cohesion score 0.06247086247086247 - nodes in this community are weakly interconnected."
     },
     {
       "type": "bridge_node",
-      "question": "Why does `react` connect `Community 0` to `Community 18`, `Community 15`?",
-      "why": "High betweenness centrality (0.038) - this node is a cross-community bridge."
+      "question": "Why does `react` connect `Community 15` to `Community 5`, `Community 10`, `Community 19`, `Community 20`, `Community 21`, `Community 23`, `Community 27`?",
+      "why": "High betweenness centrality (0.034) - this node is a cross-community bridge."
     },
     {
       "type": "low_cohesion",
       "question": "Should `Community 1` be split into smaller, more focused modules?",
-      "why": "Cohesion score 0.05909090909090909 - nodes in this community are weakly interconnected."
+      "why": "Cohesion score 0.08130081300813008 - nodes in this community are weakly interconnected."
     },
     {
       "type": "bridge_node",
-      "question": "Why does `build` connect `Community 8` to `Community 15`?",
-      "why": "High betweenness centrality (0.028) - this node is a cross-community bridge."
+      "question": "Why does `lucide-react` connect `Community 5` to `Community 10`, `Community 15`, `Community 19`, `Community 20`, `Community 21`, `Community 23`, `Community 27`?",
+      "why": "High betweenness centrality (0.029) - this node is a cross-community bridge."
     },
     {
       "type": "low_cohesion",
       "question": "Should `Community 2` be split into smaller, more focused modules?",
-      "why": "Cohesion score 0.052597402597402594 - nodes in this community are weakly interconnected."
+      "why": "Cohesion score 0.10384615384615385 - nodes in this community are weakly interconnected."
     }
   ]
 }

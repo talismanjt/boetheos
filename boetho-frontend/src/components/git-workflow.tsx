@@ -1,0 +1,401 @@
+import {
+  ArrowDownToLine, ArrowUpFromLine, Archive, Check, ChevronRight, CircleAlert, CloudDownload, FolderGit2,
+  GitBranch as BranchIcon, GitCommitHorizontal, GitPullRequestArrow, Layers3, RefreshCw, Workflow,
+} from 'lucide-react'
+import type { FormEvent } from 'react'
+import { useEffect, useState } from 'react'
+import { errorText } from '../model'
+import type { Desktop, Workspace } from '../model'
+import { Modal } from './dialog'
+import { layoutHistory } from './git-workflow-model'
+import type { GitAction, GitSnapshot } from './git-workflow-model'
+import { Button } from './ui/button'
+import './git-workflow.css'
+
+type History = Pick<GitSnapshot, 'branches' | 'commits' | 'head' | 'historyTruncated'>
+
+const formatDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+
+function CommitHistory({ branches, commits, head, historyTruncated }: History) {
+  const { links, nodes, width, height, overflow } = layoutHistory(commits)
+  const decorations = new Map<string, string[]>()
+  for (const branch of branches) {
+    const matching = decorations.get(branch.hash) ?? []
+    if (matching.length < 3) decorations.set(branch.hash, [...matching, branch.name])
+  }
+
+  return (
+    <section className="git-card git-history" aria-labelledby="git-history-title">
+      <div className="git-section-heading">
+        <GitCommitHorizontal aria-hidden="true" />
+        <div><h2 id="git-history-title">Commit graph</h2><p>Local and remote-tracking branches</p></div>
+        <span className="git-count">{commits.length}</span>
+      </div>
+      {commits.length === 0 ? <p className="git-empty">Your first commit will appear here.</p> : (
+        <div className="git-graph-scroll">
+          <div className="git-graph" style={{ gridTemplateColumns: `${width}px minmax(0, 1fr)` }}>
+            <svg className="git-graph-lines" width={width} height={height} aria-hidden="true">
+              {links.map(({ key, d, lane }) => (
+                <path key={key} d={d} className={`git-lane git-lane-${lane % 5}`} />
+              ))}
+              {nodes.map(({ hash, x, y, lane, merge }) => (
+                <circle key={hash} cx={x} cy={y} r={hash === head ? 5.25 : merge ? 4.5 : 3.4}
+                  className={`git-node git-lane-${lane % 5}${hash === head ? ' git-head-node' : ''}`} />
+              ))}
+            </svg>
+            <ol className="git-commit-list" aria-label="Recent commits">
+              {commits.map(({ hash, shortHash, parents, author, date, subject }) => (
+                <li key={hash} className="git-commit">
+                  <span className="git-commit-subject" title={subject || undefined}>{subject || '(No subject)'}</span>
+                  <div className="git-commit-meta">
+                    <code title={hash}>{shortHash}</code>
+                    <span title={author}>{author || 'Unknown author'}</span>
+                    <time dateTime={date}>{Number.isNaN(Date.parse(date)) ? 'Unknown date' : formatDate.format(new Date(date))}</time>
+                    {parents.length > 1 && <span>Merge</span>}
+                    {head === hash && <span className="git-ref git-ref-current">HEAD</span>}
+                    {decorations.get(hash)?.map((name, index) => <span key={`${index}:${name}`} className="git-ref" title={name}>{name}</span>)}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>
+      )}
+      {(historyTruncated || overflow) && (
+        <p className="git-panel-note">
+          {historyTruncated && 'Showing the latest 60 commits. '}
+          {overflow && 'The graph draws the first 24 branch lanes; commit details remain in the list.'}
+        </p>
+      )}
+    </section>
+  )
+}
+
+type Dialog = 'create-branch' | 'switch' | 'rebase' | 'push' | 'pull' | 'publish' | 'fetch' | 'stash' | 'stash-apply' | 'commit' | 'rebase-abort'
+
+const actionCopy: Record<Dialog, { title: string; description: string; label: string }> = {
+  'create-branch': { title: 'Start a feature branch', description: 'Create a local branch from the current commit. Publish it when you’re ready to share.', label: 'Create branch' },
+  switch: { title: 'Switch branch', description: 'Check out an existing local branch in this working tree.', label: 'Switch branch' },
+  rebase: { title: 'Rebase current branch', description: 'Replay commits onto the selected base. Rebase rewrites commit IDs. Coordinate first if others use this branch.', label: 'Rebase branch' },
+  push: { title: 'Push to upstream', description: 'Send the current branch to its configured upstream. Git will reject a non-fast-forward push.', label: 'Push commits' },
+  pull: { title: 'Pull from upstream', description: 'Fetch updates and move this branch forward when its history can fast-forward. Diverged branches require a separate reconciliation.', label: 'Pull commits' },
+  publish: { title: 'Publish branch', description: 'Push the current branch to the selected remote using the same branch name, then record it as the upstream.', label: 'Publish branch' },
+  fetch: { title: 'Fetch remote updates', description: 'Refresh remote-tracking references while preserving local files and commits.', label: 'Fetch updates' },
+  stash: { title: 'Stash working changes', description: 'Save working changes locally for later. Untracked files are included only when selected.', label: 'Stash changes' },
+  'stash-apply': { title: 'Apply a stash', description: 'Restore work from this stash to the current branch. The saved stash stays available after applying.', label: 'Apply stash' },
+  commit: { title: 'Commit staged changes', description: 'Record the staged snapshot in the current branch.', label: 'Create commit' },
+  'rebase-abort': { title: 'Abort rebase', description: 'Return to the original branch state. Conflict resolutions made during this rebase will be discarded.', label: 'Abort rebase' },
+}
+
+function GitActionModal({ action, snapshot, onClose, onRun }: {
+  action: Dialog
+  snapshot: GitSnapshot
+  onClose: () => void
+  onRun: (action: GitAction) => void
+}) {
+  const copy = actionCopy[action]
+  const branchOptions = snapshot.branches.filter((branch) => branch.ref !== `refs/heads/${snapshot.branch}` &&
+    (action !== 'switch' || branch.ref.startsWith('refs/heads/')))
+  const defaultBase = ['origin/main', 'origin/master', 'main', 'master', 'origin/develop', 'develop']
+    .map((preferred) => branchOptions.find(({ name }) => name === preferred)).find(Boolean)
+  const [ref, setRef] = useState(action === 'rebase' && defaultBase ? defaultBase.ref : branchOptions[0]?.ref ?? '')
+  const [remote, setRemote] = useState(snapshot.remotes.includes('origin') ? 'origin' : snapshot.remotes[0] ?? '')
+  const [value, setValue] = useState('')
+  const [includeUntracked, setIncludeUntracked] = useState(false)
+  const [stash, setStash] = useState(snapshot.stashes[0]?.hash ?? '')
+  const chosenBranch = branchOptions.find((branch) => branch.ref === ref)
+
+  function confirm(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    switch (action) {
+      case 'commit':
+        onRun({ action, message: value })
+        break
+      case 'stash':
+        onRun({ action, message: value, includeUntracked })
+        break
+      case 'create-branch':
+        onRun({ action, ref: value.trim() })
+        break
+      case 'rebase':
+      case 'switch':
+        if (chosenBranch) onRun({ action, ref, target: chosenBranch.hash })
+        break
+      case 'push':
+      case 'pull':
+        if (snapshot.remote && snapshot.remoteRef) onRun({ action, remote: snapshot.remote, ref: snapshot.remoteRef })
+        break
+      case 'fetch':
+      case 'publish':
+        if (remote) onRun({ action, remote })
+        break
+      case 'stash-apply':
+        if (stash) onRun({ action, target: stash })
+        break
+      case 'rebase-abort':
+        onRun({ action })
+        break
+    }
+  }
+
+  return (
+    <Modal title={copy.title} description={copy.description} onClose={onClose}>
+      <form className="git-action-form" onSubmit={confirm}>
+        {action === 'create-branch' && (
+          <label>Branch name<input value={value} placeholder="feat/workspace-tools" maxLength={198} required onChange={(event) => setValue(event.target.value)} /></label>
+        )}
+        {(action === 'rebase' || action === 'switch') && (
+          <label>{action === 'rebase' ? 'Base branch' : 'Local branch'}
+            <select value={ref} required onChange={(event) => setRef(event.target.value)}>
+              {branchOptions.map((branch) => <option value={branch.ref} key={branch.ref}>{branch.name} · {branch.hash.slice(0, 7)}</option>)}
+            </select>
+          </label>
+        )}
+        {(action === 'push' || action === 'pull') && (
+          <dl className="git-action-target">
+            <div><dt>Local branch</dt><dd><code>{snapshot.branch}</code></dd></div>
+            <div><dt>Upstream</dt><dd><code>{snapshot.upstream}</code></dd></div>
+          </dl>
+        )}
+        {(action === 'fetch' || action === 'publish') && (
+          <label>Remote<select value={remote} required onChange={(event) => setRemote(event.target.value)}>
+            {snapshot.remotes.map((name) => <option key={name}>{name}</option>)}
+          </select></label>
+        )}
+        {(action === 'commit' || action === 'stash') && (
+          <label>{action === 'commit' ? 'Commit message' : 'Stash message (optional)'}
+            <textarea rows={3} value={value} placeholder={action === 'commit' ? 'feat: describe the change' : 'Work in progress'}
+              maxLength={action === 'commit' ? 1000 : 300} required={action === 'commit'} onChange={(event) => setValue(event.target.value)} />
+          </label>
+        )}
+        {action === 'stash' && (
+          <label className="git-checkbox"><input type="checkbox" checked={includeUntracked}
+            onChange={(event) => setIncludeUntracked(event.target.checked)} /> Include untracked files</label>
+        )}
+        {action === 'stash-apply' && (
+          <label>Saved stash<select value={stash} required onChange={(event) => setStash(event.target.value)}>
+            {snapshot.stashes.map(({ ref, hash, subject }) => <option key={ref} value={hash}>{ref} · {subject}</option>)}
+          </select></label>
+        )}
+        <div className="git-modal-actions">
+          <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+          <Button type="submit" disabled={action === 'stash' && !includeUntracked && snapshot.changes.every(({ code }) => code === '??')}>{copy.label}</Button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
+function ChangeList({ snapshot, blocked, onAction, onDialog }: {
+  snapshot: GitSnapshot
+  blocked: boolean
+  onAction: (action: GitAction) => void
+  onDialog: (action: Dialog) => void
+}) {
+  const [selection, setSelection] = useState<string[]>([])
+  const files = snapshot.changes.filter(({ path }) => selection.includes(path))
+  const staged = snapshot.changes.some(({ code }) => code[0] !== ' ' && code !== '??')
+  const conflicted = snapshot.changes.some(({ conflict }) => conflict)
+  const canStage = !blocked && files.length > 0 && files.length <= 200
+  const canUnstage = canStage && !snapshot.operation && !conflicted && files.some(({ code }) => code[0] !== ' ' && code !== '??')
+  const canCommit = !blocked && staged && !snapshot.operation && !conflicted && !!snapshot.branch
+
+  return (
+    <section className="git-card" aria-labelledby="git-changes-title">
+      <div className="git-section-heading">
+        <Layers3 aria-hidden="true" />
+        <div><h2 id="git-changes-title">Working tree</h2><p>{snapshot.changesTotal ? 'Select changes to stage or unstage' : 'All changes are committed'}</p></div>
+        <span className="git-count">{snapshot.changesTotal}</span>
+      </div>
+      {snapshot.changes.length > 0 && (
+        <ul className="git-change-list">
+          {snapshot.changes.map((change) => (
+            <li key={change.path}>
+              <label className="git-change">
+                <input type="checkbox" checked={selection.includes(change.path)} disabled={blocked}
+                  onChange={(event) => {
+                    const checked = event.target.checked
+                    setSelection((previous) => checked ? [...previous, change.path] : previous.filter((path) => path !== change.path))
+                  }} />
+                <code className={`git-change-code${change.conflict ? ' conflict' : ''}`} title={change.conflict ? 'Conflict' : 'Git index and working file status'}>{change.code}</code>
+                <span title={change.path}>{change.original ? `${change.original} → ${change.path}` : change.path}</span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+      {snapshot.changesTotal > snapshot.changes.length && <p className="git-panel-note">Showing the first 1,000 changed files.</p>}
+      {files.length > 200 && <p className="git-panel-note" role="status">Select up to 200 files at a time.</p>}
+      <div className="git-card-actions">
+        <Button variant="outline" size="sm" disabled={!canStage} onClick={() => onAction({ action: 'stage', files: files.map(({ path }) => path) })}>Stage</Button>
+        <Button variant="outline" size="sm" disabled={!canUnstage}
+          onClick={() => onAction({ action: 'unstage', files: files.filter(({ code }) => code[0] !== ' ' && code !== '??').map(({ path }) => path) })}>Unstage</Button>
+        <Button size="sm" disabled={!canCommit} onClick={() => onDialog('commit')}>Commit</Button>
+      </div>
+    </section>
+  )
+}
+
+function RepositoryWorkflow({ desktop, workspacePath, projectPath }: { desktop: Desktop; workspacePath: string; projectPath: string }) {
+  const [snapshot, setSnapshot] = useState<GitSnapshot>()
+  const [busy, setBusy] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [message, setMessage] = useState<{ error: boolean; text: string }>()
+  const [dialog, setDialog] = useState<Dialog>()
+
+  useEffect(() => {
+    let current = true
+    desktop.getGitSnapshot(workspacePath, projectPath).then(
+      (value) => { if (current) setSnapshot(value) },
+      (error) => { if (current) setMessage({ error: true, text: errorText(error) }) },
+    )
+    return () => { current = false }
+  }, [desktop, workspacePath, projectPath])
+
+  async function refresh(clear = true) {
+    setLoading(true)
+    if (clear) setMessage(undefined)
+    try {
+      setSnapshot(await desktop.getGitSnapshot(workspacePath, projectPath))
+    } catch (error) {
+      setSnapshot(undefined)
+      if (clear) setMessage({ error: true, text: errorText(error) })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function run(action: GitAction) {
+    if (!snapshot || busy || loading) return
+    setBusy(true)
+    setDialog(undefined)
+    setMessage(undefined)
+    try {
+      const result = await desktop.runGitAction(workspacePath, projectPath, { ...action, revision: snapshot.revision })
+      setMessage({ error: false, text: result.output || 'Git action completed.' })
+    } catch (error) {
+      setMessage({ error: true, text: errorText(error) })
+    } finally {
+      await refresh(false)
+      setBusy(false)
+    }
+  }
+
+  const blocked = busy || loading
+  const dirty = (snapshot?.changesTotal ?? 0) > 0
+  const hasConflict = snapshot?.changes.some(({ conflict }) => conflict)
+  const inOperation = !!snapshot?.operation || hasConflict
+  const canSync = !!snapshot?.head && !!snapshot.branch && !!snapshot.remote && !!snapshot.remoteRef &&
+    snapshot.remotes.includes(snapshot.remote) && !blocked && !inOperation
+  const canPublish = !!snapshot?.branch && !!snapshot.head && !snapshot.upstream && !!snapshot.remotes.length && !blocked && !inOperation
+
+  return (
+    <div className="git-workflow" aria-busy={busy || loading}>
+      <div className="git-repository-title">
+        <div><FolderGit2 aria-hidden="true" /><code title={snapshot?.root}>{snapshot?.root ?? projectPath}</code></div>
+        <Button size="sm" variant="outline" disabled={blocked} onClick={() => { void refresh() }}>
+          <RefreshCw className={blocked ? 'git-spinner' : undefined} />Refresh
+        </Button>
+      </div>
+      {message && (
+        <div className={`git-message${message.error ? ' git-error' : ''}`} role={message.error ? 'alert' : 'status'}>
+          {message.error ? <CircleAlert aria-hidden="true" /> : <Check aria-hidden="true" />}
+          <pre>{message.text}</pre>
+        </div>
+      )}
+      {!snapshot && !message && <p className="git-empty" role="status">Reading repository…</p>}
+      {snapshot && (
+        <>
+          <section className="git-card git-flow" aria-labelledby="git-flow-title">
+            <div className="git-section-heading">
+              <Workflow aria-hidden="true" />
+              <div><h2 id="git-flow-title">Branch workflow</h2><p>Working tree, local commits, and upstream</p></div>
+            </div>
+            <div className="git-flow-grid">
+              <div className="git-flow-step"><Layers3 /> <span>Working tree</span><strong>{dirty ? `${snapshot.changesTotal} changed` : 'Clean'}</strong></div>
+              <ChevronRight className="git-flow-arrow" aria-hidden="true" />
+              <div className="git-flow-step git-flow-active"><BranchIcon /> <span>Local branch</span><strong title={snapshot.branch ?? undefined}>{snapshot.branch ?? 'Detached HEAD'}</strong></div>
+              <ChevronRight className="git-flow-arrow" aria-hidden="true" />
+              <div className="git-flow-step"><GitPullRequestArrow /> <span>Upstream</span><strong title={snapshot.upstream ?? undefined}>{snapshot.upstream ?? 'Untracked'}</strong></div>
+            </div>
+            <dl className="git-summary">
+              <div><dt>Feature</dt><dd title={snapshot.featureName ?? undefined}>{snapshot.featureName ?? '—'}</dd></div>
+              <div><dt>Branch slug</dt><dd><code title={snapshot.branchSlug ?? undefined}>{snapshot.branchSlug ?? '—'}</code></dd></div>
+              <div><dt>Author</dt><dd title={snapshot.author ?? undefined}>{snapshot.author ?? 'Git identity unset'}</dd></div>
+              <div><dt>Relative to upstream</dt><dd>{snapshot.ahead === null ? '—' : `${snapshot.ahead} ahead · ${snapshot.behind} behind`}</dd></div>
+            </dl>
+          </section>
+          {inOperation && (
+            <div className="git-message git-error" role="status">
+              <CircleAlert aria-hidden="true" />
+              <div>
+                <strong>{snapshot.operation ? `${snapshot.operation[0].toUpperCase()}${snapshot.operation.slice(1)} in progress` : 'Git conflicts need attention'}</strong>
+                <p>{snapshot.operation === 'rebase'
+                  ? 'Resolve the affected files in your editor, then stage them in Working tree and continue the rebase.'
+                  : 'Resolve and stage the affected files, and use Git to finish the operation.'}</p>
+                {snapshot.operation === 'rebase' && (
+                  <div className="git-inline-actions">
+                    <Button size="sm" disabled={blocked || hasConflict} onClick={() => { void run({ action: 'rebase-continue' }) }}>Continue rebase</Button>
+                    <Button size="sm" variant="outline" disabled={blocked} onClick={() => setDialog('rebase-abort')}>Abort rebase</Button>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+          <div className="git-workflow-grid">
+            <CommitHistory {...snapshot} />
+            <aside className="git-tools" aria-label="Repository tools">
+              <section className="git-card" aria-labelledby="git-tools-title">
+                <div className="git-section-heading"><BranchIcon aria-hidden="true" /><div><h2 id="git-tools-title">Repository actions</h2><p>{snapshot.branches.length} branch references</p></div></div>
+                <div className="git-action-buttons">
+                  <Button size="sm" variant="outline" disabled={blocked || !snapshot.remotes.length} onClick={() => setDialog('fetch')}><CloudDownload /> Fetch</Button>
+                  <Button size="sm" variant="outline" disabled={!canSync || dirty} onClick={() => setDialog('pull')}><ArrowDownToLine /> Pull</Button>
+                  {snapshot.upstream
+                    ? <Button size="sm" variant="outline" disabled={!canSync} onClick={() => setDialog('push')}><ArrowUpFromLine /> Push</Button>
+                    : <Button size="sm" variant="outline" disabled={!canPublish} onClick={() => setDialog('publish')}><ArrowUpFromLine /> Publish</Button>}
+                  <Button size="sm" variant="outline" disabled={blocked || inOperation || !snapshot.head} onClick={() => setDialog('create-branch')}>New branch</Button>
+                  <Button size="sm" variant="outline" disabled={blocked || inOperation || dirty || !snapshot.branches.some(({ ref }) => ref.startsWith('refs/heads/') && ref !== `refs/heads/${snapshot.branch}`)} onClick={() => setDialog('switch')}>Switch branch</Button>
+                  <Button size="sm" variant="outline" disabled={blocked || inOperation || dirty || !snapshot.branch || !snapshot.branches.some(({ ref }) => ref !== `refs/heads/${snapshot.branch}`)} onClick={() => setDialog('rebase')}>Rebase</Button>
+                  <Button size="sm" variant="outline" disabled={blocked || inOperation || !dirty || !snapshot.head} onClick={() => setDialog('stash')}><Archive /> Stash</Button>
+                  <Button size="sm" variant="outline" disabled={blocked || inOperation || dirty || !snapshot.stashes.length} onClick={() => setDialog('stash-apply')}>Apply stash ({snapshot.stashes.length})</Button>
+                </div>
+                {dirty && <p className="git-panel-note">Commit or stash your changes to pull, switch branches, rebase, or apply a stash.</p>}
+                {snapshot.branches.length > 0 && (
+                  <details className="git-branches">
+                    <summary>Branch references</summary>
+                    <ul>{snapshot.branches.map(({ ref, name, hash }) => (
+                      <li key={ref} title={ref}><span>{name}</span><code>{hash.slice(0, 7)}</code></li>
+                    ))}</ul>
+                    {snapshot.branchesTruncated && <p className="git-panel-note">Showing up to 250 references of each type.</p>}
+                  </details>
+                )}
+              </section>
+              <ChangeList key={snapshot.revision} snapshot={snapshot} blocked={blocked} onAction={(action) => { void run(action) }} onDialog={setDialog} />
+            </aside>
+          </div>
+        </>
+      )}
+      {dialog && snapshot && <GitActionModal action={dialog} snapshot={snapshot} onClose={() => setDialog(undefined)} onRun={(action) => { void run(action) }} />}
+    </div>
+  )
+}
+
+export function GitWorkflow({ desktop, workspace }: { desktop: Desktop; workspace: Workspace | undefined }) {
+  const [selected, setSelected] = useState<string>()
+  if (!workspace) return <p className="git-empty">Open a workspace to inspect its Git repositories.</p>
+  const projects = new Map([[workspace.path, 'Workspace folder']])
+  for (const application of workspace.applications) {
+    if (!projects.has(application.path)) projects.set(application.path, application.name)
+  }
+  const projectPath = selected && projects.has(selected) ? selected : workspace.path
+  return (
+    <div className="git-page">
+      {projects.size > 1 && <div className="git-page-header">
+        <label>Repository folder<select value={projectPath} onChange={(event) => setSelected(event.target.value)}>
+          {Array.from(projects, ([path, name]) => <option key={path} value={path}>{name}</option>)}
+        </select></label>
+      </div>}
+      <RepositoryWorkflow key={`${workspace.path}\0${projectPath}`} desktop={desktop} workspacePath={workspace.path} projectPath={projectPath} />
+    </div>
+  )
+}

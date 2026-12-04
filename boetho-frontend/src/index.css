@@ -331,3 +331,29 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
+
+.sidebar-control { display: flex; justify-content: space-between; align-items: center; min-width: 0; }
+.sidebar-control button { width: 31px; height: 31px; color: var(--muted-foreground); }
+.profile-control { position: relative; }
+.profile-dropdown {
+  position: absolute; z-index: 11; top: calc(100% + 10px); right: 0; width: 226px;
+  display: grid; gap: 3px; padding: 5px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--card); box-shadow: var(--shadow);
+}
+.profile-identity { display: grid; padding: 7px 9px 9px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.profile-identity span { color: var(--muted-foreground); font-size: 12px; }
+.profile-dropdown button { justify-content: flex-start; width: 100%; }
+.app-shell.sidebar-collapsed { grid-template-columns: 61px minmax(0, 1fr); }
+.sidebar-collapsed .sidebar { padding-right: 8px; padding-left: 8px; }
+.sidebar-collapsed .sidebar-control { justify-content: center; }
+.sidebar-collapsed .sidebar-label, .sidebar-collapsed .nav-link span,
+.sidebar-collapsed .workspace-empty span, .sidebar-collapsed .sidebar-footer span:last-child { display: none; }
+.sidebar-collapsed .workspace-picker, .sidebar-collapsed .workspace-empty,
+.sidebar-collapsed .nav-link, .sidebar-collapsed .sidebar-footer { position: relative; justify-content: center; padding: 0; }
+.sidebar-collapsed .workspace-picker select { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
+.sidebar-collapsed .workspace-picker:focus-within { outline: 2px solid var(--ring); outline-offset: 2px; }
+@media (max-width: 610px) {
+  .app-shell.sidebar-collapsed { grid-template-columns: 51px minmax(0, 1fr); }
+  .sidebar-collapsed .sidebar nav { display: grid; }
+  .sidebar-collapsed .sidebar-workspace { grid-template-columns: minmax(0, 1fr); }
+}

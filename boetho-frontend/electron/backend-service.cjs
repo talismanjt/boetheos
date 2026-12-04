@@ -1,13 +1,43 @@
 const fs = require('node:fs/promises')
 const path = require('node:path')
+const { tmpdir } = require('node:os')
+const { createHmac, randomBytes, timingSafeEqual } = require('node:crypto')
+const { createServer } = require('node:net')
+const { setTimeout: delay } = require('node:timers/promises')
 const runner = require('./processes.cjs')
 
 const serviceId = 1
-const active = new Set(['starting', 'running'])
+const connectionHeader = 'X-Boetheos-Desktop-Key'
+const challengeHeader = 'X-Boetheos-Desktop-Challenge'
+const healthPath = '/__boetheos_desktop_health'
+const launchAttempts = 5
+const startupTimeout = 12_000
+
+// Kept outside the Laravel source so a configured backend from an older
+// installer can use the current desktop connection protocol.
+const router = `<?php
+$key = getenv('BOETHEOS_DESKTOP_KEY', true);
+$route = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+if ($route === '${healthPath}' && $_SERVER['REQUEST_METHOD'] === 'GET') {
+    $challenge = $_SERVER['HTTP_X_BOETHEOS_DESKTOP_CHALLENGE'] ?? '';
+    if ($key && preg_match('/^[a-f0-9]{64}$/D', $challenge)) {
+        header('Content-Type: text/plain');
+        header('Cache-Control: no-store');
+        echo hash_hmac('sha256', $challenge, $key);
+        return;
+    }
+}
+if (!$key || !hash_equals($key, $_SERVER['HTTP_X_BOETHEOS_DESKTOP_KEY'] ?? '')) {
+    http_response_code(404);
+    return;
+}
+unset($_SERVER['HTTP_X_BOETHEOS_DESKTOP_KEY']);
+require getcwd().'/public/index.php';
+`
 
 async function inspectFolder(folder) {
   if (typeof folder !== 'string' || !path.isAbsolute(folder)) {
-    throw new Error('Choose the Boetho Laravel backend folder.')
+    throw new Error('Choose the Boetheos Laravel backend folder.')
   }
 
   try {
@@ -16,40 +46,54 @@ async function inspectFolder(folder) {
     const manifest = await fs.stat(composer)
     if (manifest.isFile() && manifest.size <= 1024 * 1024) {
       const { name } = JSON.parse(await fs.readFile(composer, 'utf8'))
-      if (name === 'boetho/backend' && (await fs.stat(path.join(directory, 'artisan'))).isFile()) {
+      if (['boetho/backend', 'boetheos/backend'].includes(name) && await hasFile(directory, 'artisan')) {
         return directory
       }
     }
   } catch {
-    // A missing or unreadable manifest means the folder cannot be launched.
+    // An unreadable manifest means the folder cannot be launched.
   }
-  throw new Error('Choose the Boetho Laravel folder containing composer.json and artisan.')
+  throw new Error('Choose the Boetheos Laravel folder containing composer.json and artisan.')
 }
 
 async function hasFile(directory, name) {
   return fs.stat(path.join(directory, name)).then((file) => file.isFile(), () => false)
 }
 
-async function isBoethoAuthResponse(response) {
-  if (!response.body) return false
-  if (response.status !== 401 || !response.headers.get('content-type')?.includes('application/json')) {
-    void response.body.cancel().catch(() => {})
-    return false
+async function findBackendFolder(candidates) {
+  for (const folder of candidates) {
+    const match = await inspectFolder(folder).catch(() => null)
+    if (match) return match
   }
+  return null
+}
 
+function choosePort() {
+  return new Promise((resolve, reject) => {
+    const listener = createServer()
+    listener.once('error', reject)
+    listener.listen(0, '127.0.0.1', () => {
+      const { port } = listener.address()
+      listener.close((error) => error ? reject(error) : resolve(port))
+    })
+  })
+}
+
+async function proof(response, expected) {
+  if (!response.body) return false
   const body = response.body.getReader()
-  const chunks = []
-  let length = 0
+  let result = ''
   try {
+    if (!response.ok) return false
     while (true) {
       const { done, value } = await body.read()
-      if (done) return JSON.parse(Buffer.concat(chunks, length).toString('utf8')).message === 'Unauthenticated.'
-      length += value.byteLength
-      if (length > 1024) return false
-      chunks.push(value)
+      if (done) {
+        return /^[a-f0-9]{64}$/.test(result) &&
+          timingSafeEqual(Buffer.from(result), Buffer.from(expected))
+      }
+      result += Buffer.from(value).toString('utf8')
+      if (result.length > 64) return false
     }
-  } catch {
-    return false
   } finally {
     void body.cancel().catch(() => {})
   }
@@ -57,118 +101,170 @@ async function isBoethoAuthResponse(response) {
 
 function createBackendService({
   processes = runner.makeRunner(),
-  port = 8090,
   fetch = globalThis.fetch,
+  allocate = choosePort,
+  reserved = runner.isPortReserved,
   probe = runner.probe,
 } = {}) {
-  const url = `http://127.0.0.1:${port}`
-  let folder = null
-  let lastProbe
-  let pending = Promise.resolve()
+  let run = null
+  let shutdown = null
 
-  function runSerially(operation) {
-    const next = pending.then(operation)
-    pending = next.catch(() => {})
-    return next
-  }
-
-  async function checkReachability() {
-    if (!(await probe(port, '127.0.0.1'))) {
-      return { occupied: await probe(port, '::1'), ready: false }
-    }
-
-    const options = {
-      headers: { Accept: 'application/json' },
-      redirect: 'error',
-      signal: AbortSignal.timeout(1000),
-    }
-    try {
-      const [health, auth] = await Promise.all([
-        fetch(`${url}/up`, options),
-        fetch(`${url}/api/auth/me`, options),
-      ])
-      void health.body?.cancel().catch(() => {})
-      const expectedAuth = await isBoethoAuthResponse(auth)
-      return { occupied: true, ready: health.ok && expectedAuth }
-    } catch {
-      return { occupied: true, ready: false }
-    }
-  }
-
-  function check() {
-    const now = Date.now()
-    if (!lastProbe || now >= lastProbe.until) {
-      lastProbe = { until: now + 1000, result: checkReachability() }
-    }
-    return lastProbe.result
-  }
-
-  async function status() {
-    const endpoint = await check()
+  function status() {
+    if (!run) return { state: 'stopped', folder: null }
     const processState = processes.getStatus()[serviceId]
-    if (active.has(processState?.status)) {
-      if (endpoint.ready) return { state: 'running', folder }
-      return {
-        state: 'starting',
-        folder,
-        message: processState.message ?? (endpoint.occupied
-          ? 'Laravel is listening. Waiting for Boetho health checks; review the logs if this continues.'
-          : 'Waiting for Laravel to listen on its local port.'),
-      }
+    if (run.state === 'running' && processState?.status !== 'running') {
+      run.state = 'failed'
+      run.message = processState?.message || 'The local Laravel API exited. Review its logs and relaunch Boetheos.'
     }
-    if (endpoint.ready) return { state: 'external', folder }
-    if (endpoint.occupied) {
-      return {
-        state: 'conflict',
-        folder,
-        message: `Port ${port} is occupied, and the listener did not pass Boetho’s health checks.`,
-      }
-    }
-    if (processState?.status === 'failed' || processState?.status === 'conflict') {
-      return { state: processState.status, folder, message: processState.message }
-    }
-    return { state: 'stopped', folder }
+    return { state: run.state, folder: run.folder, message: run.message }
   }
 
-  function start(selectedFolder) {
-    return runSerially(async () => {
-      lastProbe = undefined
-      const current = await status()
-      if (['running', 'starting', 'external'].includes(current.state)) return current
-      if (current.state === 'conflict' && (await check()).occupied) return current
+  function origin(current) {
+    return `http://127.0.0.1:${current.port}`
+  }
 
-      folder = await inspectFolder(selectedFolder)
-      if (!(await hasFile(folder, 'vendor/autoload.php'))) {
-        throw new Error('Run composer install in the selected backend folder before starting Laravel.')
-      }
-      if (!(await hasFile(folder, '.env'))) {
-        throw new Error('Create and configure .env in the backend folder before starting Laravel.')
-      }
+  async function verify(current) {
+    const challenge = randomBytes(32).toString('hex')
+    const expected = createHmac('sha256', current.secret).update(challenge).digest('hex')
+    try {
+      const response = await fetch(origin(current) + healthPath, {
+        headers: { [challengeHeader]: challenge },
+        redirect: 'error',
+        signal: AbortSignal.any([current.abort.signal, AbortSignal.timeout(1600)]),
+      })
+      return await proof(response, expected)
+    } catch {
+      return false
+    }
+  }
 
-      await processes.start({
-        id: serviceId,
-        path: folder,
-        command: `php artisan serve --host=127.0.0.1 --port=${port} --no-ansi --no-interaction`,
-        port,
-      }, folder)
-      lastProbe = undefined
+  async function boot(current, excludedPorts) {
+    current.folder = await inspectFolder(current.folder)
+    if (!(await hasFile(current.folder, 'vendor/autoload.php'))) {
+      throw new Error('Run composer install in the Laravel backend folder before opening Boetheos.')
+    }
+    if (!(await hasFile(current.folder, 'public/index.php'))) {
+      throw new Error('The Laravel backend is missing public/index.php.')
+    }
+    if (!(await hasFile(current.folder, '.env'))) {
+      throw new Error('Create and configure .env in the Laravel backend folder.')
+    }
+
+    current.abort.signal.throwIfAborted()
+    current.directory = await fs.mkdtemp(path.join(tmpdir(), 'boetheos-api-'))
+    const routerPath = path.join(current.directory, 'router.php')
+    await fs.writeFile(routerPath, router, { flag: 'wx', mode: 0o600 })
+    for (let attempt = 0; attempt < launchAttempts; attempt++) {
+      current.abort.signal.throwIfAborted()
+      const port = await allocate()
+      if (excludedPorts.has(port) || reserved(port) || await probe(port, '::1')) continue
+      current.port = port
+      current.abort.signal.throwIfAborted()
+      await processes.startExecutable({
+        id: serviceId, path: current.folder,
+        command: 'PHP local API', port,
+      }, current.folder, {
+        file: 'php',
+        args: ['-S', `127.0.0.1:${port}`, '-t', 'public', routerPath],
+        env: { BOETHEOS_DESKTOP_KEY: current.secret, PHP_CLI_SERVER_WORKERS: undefined },
+      })
+
+      const deadline = Date.now() + startupTimeout
+      while (Date.now() < deadline) {
+        current.abort.signal.throwIfAborted()
+        const processState = processes.getStatus()[serviceId]
+        if (processState?.status === 'conflict') break
+        if (processState?.status === 'failed') {
+          const addressInUse = processes.getLogs(serviceId).some(({ message }) =>
+            /address already in use|failed to listen|only one usage of each socket address/i.test(message))
+          if (addressInUse) break
+          if (/spawn php ENOENT/i.test(processState.message ?? '')) {
+            throw new Error('Install PHP CLI, add it to your PATH, and relaunch Boetheos.')
+          }
+          throw new Error(processState.message ?? 'PHP failed to start. Review the backend logs.')
+        }
+        if (processState?.status === 'stopped') throw new Error('PHP exited before the Laravel API became ready.')
+        if (processState?.status === 'running' && await verify(current)) {
+          const response = await fetch(origin(current) + '/up', {
+            headers: { [connectionHeader]: current.secret },
+            redirect: 'error',
+            signal: AbortSignal.any([current.abort.signal, AbortSignal.timeout(4000)]),
+          })
+          void response.body?.cancel().catch(() => {})
+          if (!response.ok) throw new Error('Laravel did not pass its health check. Review the backend logs.')
+          current.state = 'running'
+          return
+        }
+        await delay(180, undefined, { signal: current.abort.signal })
+      }
+      const canRetry = processes.getStatus()[serviceId]?.status !== 'running'
+      await processes.stop(serviceId)
+      if (!canRetry) throw new Error('The local Laravel API did not confirm its identity. Review the backend logs.')
+    }
+    throw new Error('Could not find a free port for the local Laravel API. Relaunch Boetheos to retry.')
+  }
+
+  async function cleanup(current) {
+    await processes.stop(serviceId)
+    if (current.directory) await fs.rm(current.directory, { recursive: true, force: true })
+  }
+
+  async function start(folder, reservedPorts = []) {
+    if (shutdown) {
+      await shutdown
+      return start(folder, reservedPorts)
+    }
+    if (run?.folder === folder && ['starting', 'running'].includes(status().state)) {
+      await run.started
       return status()
+    }
+    if (run) {
+      await stop()
+      return start(folder, reservedPorts)
+    }
+    if (!folder) return status()
+    const current = {
+      folder, state: 'starting', port: null, directory: null,
+      abort: new AbortController(), secret: randomBytes(32).toString('hex'),
+    }
+    run = current
+    current.started = boot(current, new Set(reservedPorts)).catch(async (error) => {
+      current.state = 'failed'
+      current.message = error.message
+      await cleanup(current).catch(() => {})
     })
+    await current.started
+    return status()
   }
 
-  function stop() {
-    return runSerially(async () => {
-      if (active.has(processes.getStatus()[serviceId]?.status)) await processes.stop(serviceId)
-      lastProbe = undefined
-      return status()
-    })
+  async function stop() {
+    if (shutdown) return shutdown
+    if (!run) return status()
+    const current = run
+    run = null
+    current.abort.abort()
+    shutdown = current.started.then(() => cleanup(current)).then(status)
+    try {
+      return await shutdown
+    } finally {
+      shutdown = null
+    }
   }
 
-  function logs() {
-    return processes.getLogs(serviceId)
+  async function endpoint() {
+    const current = run
+    if (!current) throw new Error('Choose the Laravel backend folder to start Boetheos.')
+    await current.started
+    if (run !== current || status().state !== 'running') {
+      throw new Error(current.message ?? 'The local Laravel API is starting. Try again shortly.')
+    }
+    if (!(await verify(current)) || run !== current || status().state !== 'running') {
+      throw new Error('Boetheos could not verify its local Laravel API. Review the backend logs.')
+    }
+    return { origin: origin(current), headers: { [connectionHeader]: current.secret } }
   }
 
-  return { start, stop, status, logs }
+  return { start, stop, status, endpoint, logs: () => processes.getLogs(serviceId), port: () => run?.port }
 }
 
-module.exports = { createBackendService, inspectFolder }
+module.exports = { createBackendService, findBackendFolder, inspectFolder }

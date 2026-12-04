@@ -9,10 +9,15 @@ contextBridge.exposeInMainWorld('boetho', {
   saveEnv: (workspacePath, projectPath, text, revision) =>
     invoke('save-env', workspacePath, projectPath, text, revision),
   selectBackendFolder: () => invoke('select-backend-folder'),
-  startBackend: (folder) => invoke('start-backend', folder),
-  stopBackend: () => invoke('stop-backend'),
   getBackendStatus: () => invoke('backend-status'),
   getBackendLogs: () => invoke('backend-logs'),
+  getWorkspaceTree: (path, compact) => invoke('workspace-tree', path, compact),
+  listDocuments: (path) => invoke('list-documents', path),
+  readDocument: (source, path, relative) => invoke('read-document', source, path, relative),
+  saveDocument: (source, path, relative, content, revision) =>
+    invoke('save-document', source, path, relative, content, revision),
+  getGitSnapshot: (workspacePath, projectPath) => invoke('git-snapshot', workspacePath, projectPath),
+  runGitAction: (workspacePath, projectPath, request) => invoke('git-action', workspacePath, projectPath, request),
   start: (application, workspacePath) => invoke('start', application, workspacePath),
   stop: (id) => invoke('stop', id),
   getStatus: () => invoke('status'),

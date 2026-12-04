@@ -67,7 +67,7 @@ export function AuthScreen({
       <main className="auth-content">
         <div className="auth-mobile-brand"><Brand /></div>
         <section className="auth-form-panel" aria-labelledby="auth-heading">
-          <h2 id="auth-heading">{isRegistering ? 'Create an account' : 'Sign in to Boetho'}</h2>
+          <h2 id="auth-heading">{isRegistering ? 'Create an account' : 'Sign in to Boetheos'}</h2>
           <p>{isRegistering ? 'Set up your account to save your workspaces.' : 'Sign in to open your development workspaces.'}</p>
           <form className="form-grid" onSubmit={submit}>
             {isRegistering && <label>Name<input name="name" autoComplete="name" maxLength={120} required /></label>}
@@ -94,12 +94,12 @@ export function AuthScreen({
             </Button>
           </form>
           <div className="auth-switch">
-            {isRegistering ? 'Already have an account?' : 'New to Boetho?'}
+            {isRegistering ? 'Already have an account?' : 'New to Boetheos?'}
             <button type="button" disabled={isBusy} onClick={() => { setRegistering(!isRegistering); setError('') }}>
               {isRegistering ? 'Sign in' : 'Create an account'}
             </button>
           </div>
-          <Button type="button" variant="ghost" onClick={onOpenBackend}>Manage Boetho backend</Button>
+          <Button type="button" variant="ghost" onClick={onOpenBackend}>API diagnostics</Button>
         </section>
       </main>
     </div>

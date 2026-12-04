@@ -1,4 +1,27 @@
-# Boetho releases
+# Boetheos releases
+
+
+## 0.3.0 Beta
+
+Boetho is now **Boetheos**. The desktop starts its own Laravel API on an available loopback port, runs or stops a workspace in one action, and adds row selection, form-first environment editing, four- and six-pane logs, Architecture, Documents, and Git Workflow.
+
+| Platform | Download |
+| --- | --- |
+| macOS Apple Silicon | [Boetheos 0.3.0 disk image](https://github.com/talismanjt/boetheos/releases/download/v0.3.0/Boetheos-0.3.0-arm64.dmg) |
+| Windows x64 | [Boetheos 0.3.0 Setup](https://github.com/talismanjt/boetheos/releases/download/v0.3.0/Boetheos-Setup-0.3.0-x64.exe) |
+
+| Documents | Git Workflow |
+| --- | --- |
+| ![Markdown library and preview](evidence/documents-0.3.png) | ![Git history and working tree](evidence/git-workflow-0.3.png) |
+
+[Install and upgrade](install.md) · [Workspace guide](workspace-guide.md) · [Enterprise sprint gates](enterprise-sprint.md)
+
+The Apple Silicon disk image passed checksum and strict signature verification. A native test from the mounted image verified fresh PostgreSQL setup, automatic Laravel startup and shutdown, account registration, workspace scoping, Markdown saves, and Git history. The Windows NSIS installer and its embedded x64 application archive passed integrity checks. Native Windows testing remains open.
+
+| Download | SHA-256 |
+| --- | --- |
+| macOS ARM64 | `d3d9fd217b2c31ee663eee80eb48a7e2bc0f633473ae52c8bafec1252c19764f` |
+| Windows x64 | `441afb6bd943973cd2fa208c70ef700838d69498523d481034d5eea36fbea25f` |
 
 ## 0.2.1 Beta
 
