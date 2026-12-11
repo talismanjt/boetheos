@@ -37,14 +37,17 @@ test('Markdown saves exact text once and preserves external changes', async (t) 
   const { root } = await fixture(t)
   const file = path.join(root, 'docs', 'guide.md')
   const first = await readDocument(root, 'docs/guide.md')
+  const drafts = ['# Formatted\r\n\r\n**Beta**\r\n', '# Alternate\r\n\r\n**Draft**\r\n']
   const updates = await Promise.allSettled([
-    saveDocument(root, 'docs/guide.md', '# Formatted\r\n\r\n**Beta**\r\n', first.revision),
-    saveDocument(root, 'docs/guide.md', 'Stale', first.revision),
+    saveDocument(root, 'docs/guide.md', drafts[0], first.revision),
+    saveDocument(root, 'docs/guide.md', drafts[1], first.revision),
   ])
-  assert.equal(updates[0].status, 'fulfilled')
-  assert.equal(updates[1].status, 'rejected')
-  assert.equal(await fs.readFile(file, 'utf8'), '# Formatted\r\n\r\n**Beta**\r\n')
+  const winner = updates.findIndex(({ status }) => status === 'fulfilled')
+  assert.notEqual(winner, -1)
+  assert.equal(updates[1 - winner].status, 'rejected')
+  assert.match(updates[1 - winner].reason.message, /changed on disk/)
+  assert.equal(await fs.readFile(file, 'utf8'), drafts[winner])
   await fs.writeFile(file, 'Written elsewhere')
-  await assert.rejects(saveDocument(root, 'docs/guide.md', 'Stale', updates[0].value.revision), /changed on disk/)
+  await assert.rejects(saveDocument(root, 'docs/guide.md', 'Stale', updates[winner].value.revision), /changed on disk/)
   assert.equal(await fs.readFile(file, 'utf8'), 'Written elsewhere')
 })

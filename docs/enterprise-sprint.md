@@ -40,3 +40,36 @@ The owner of the workspace controls the installed sources, dependencies, environ
 - The API binds to loopback, verifies that its listener still belongs to the app, and uses a run-specific key.
 - PostgreSQL checks account ownership and serializes project port assignments. Electron also guards the live ports it owns.
 - Git operations use reviewed repo state and explicit choices for actions that change it. Testing uses temporary repositories and local remotes.
+
+## Boetheos Playbook
+
+The next NEXUS-Sprint slice adds an in-app manual for local developers. On sign-in, **Boetheos Playbook** opens to first-launch setup. In a workspace, the book icon beside the theme switch and profile opens to the first-workspace walkthrough. The manual is bundled for offline use. **Documents** now opens the selected project's Markdown library. Previously edited product guide copies stay on disk in the versioned `guides` directory under Boetheos user data.
+
+| Phase | Evidence and decision |
+| --- | --- |
+| 1 · Requirements and architecture | The requested entry point, standalone manual, and workspace Markdown workflow are the acceptance scope. The playbook uses bundled content. Workspace files remain behind the existing Electron ownership and revision checks. |
+| 2 · Foundation | The existing Radix dialog toolkit and theme tokens support keyboard and responsive interaction. Baseline lint passed, along with 29 Electron tests and 14 Laravel tests with 109 assertions. |
+| 3 · Build | Eight chapters cover first launch, workspace import, processes and logs, environment files, architecture, Markdown, Git, and troubleshooting. The production renderer built successfully. |
+| 4 · Hardening | Independent renderer QA passed keyboard open and close, chapter navigation, focus restoration, and Markdown draft preservation in three scenarios. Automated axe scans reported zero WCAG 2.1 A/AA findings in those scenarios. The signed local Apple Silicon package passed native checks with disposable PostgreSQL, including account creation, workspace import, saving the exact Markdown draft to disk after opening the Playbook, and blocking a document request outside the authorized workspace. [Dark theme evidence](evidence/playbook-dark.png) · [Light theme at 640px](evidence/playbook-light.png) |
+| 5 · Rollout | Local feature validation only. Native Windows verification and formal enterprise approvals remain open. |
+
+The Orchestrator coordinated scope and independent renderer verification. UX Architecture checked entry points and keyboard behavior. Technical Writing checked instructions against the current UI. Local QA used synthetic workspace data.
+
+## Workspace operations and branch switching
+
+**Mode** NEXUS-Sprint · **Candidate** Boetheos 0.6.0 · **Verified** December 11, 2026 (Asia/Manila)
+
+Overview has separate Summary, Services, Live logs, and Folder preview views. The Summary reports six live KPIs and charts service counts by process status and command type. Services are searchable and paginated, and each row can start or stop its service, open a native terminal in its folder, or go to its repository in Git Workflow. App settings saves the terminal choice on the device.
+
+Git Workflow distinguishes the previewed branch from the checked-out branch and provides vertical and horizontal commit layouts. After confirmation, Electron validates the working tree and selected branch, stops active services in that repository, changes the checkout, and starts the same services again. If checkout fails, Electron attempts to restore the services it stopped. If startup fails, the app reports the affected service and the actual checkout. A branch switch does not overwrite ignored local files.
+
+| Phase or gate | Evidence and decision |
+| --- | --- |
+| Requirements and architecture | Planning, UX, and backend review agreed on the acceptance scenarios and the existing Electron trust boundary. Terminal IPC accepts a saved service ID and supported profile, with no user-supplied shell command. Git validates the exact local ref and repository revision before stopping services. |
+| Foundation | Production build, TypeScript, lint, and whitespace checks passed. Parallel Markdown saves now verify that one exact draft is written and the competing draft is rejected, regardless of which request reaches the write first. |
+| Build and functional verification | On macOS, a disposable repository switched from `main` to `feature/overview`; the running service emitted the feature branch output, and the stopped service stayed stopped. Node integration tests also verified a new PID, isolation of other repositories, and recovery after checkout failure. macOS Terminal opened in the service folder, verified from its shell process's working directory. |
+| Browser and accessibility | Four native Chromium views passed automated axe WCAG 2.1 A/AA scans. Independent Chromium checks with 60 fixture services covered keyboard navigation, heading focus, pagination, search, and light theme at 640px and 1200px. Full manual accessibility conformance remains open. |
+| Regression and coverage | 34 of 34 desktop tests and 16 Laravel tests with 116 assertions passed. The changed Git, process, and terminal modules recorded 93.92%, 92.98%, and 91.67% line coverage. Renderer and main/preload coverage were not measured by Node's unit suite. |
+| Security verification | Five native negative checks denied unknown service IDs, unowned terminal and Git folders, a non-allowlisted terminal profile, and an out-of-contract API route. Additional unit checks cover Git dirty and stale state, ignored files, and a service deletion raced with startup. Dependency audits reported zero critical findings, with ten moderate npm findings and six medium and one low Composer advisory. Formal security and compliance sign-off remains open. |
+| Performance and load | The local SQLite and Electron API fixture completed 90 of 90 requests. P95 was 7.5 ms serially and 58.1 ms across batches of ten. The independent 60-commit layout computation stayed below 0.37 ms P95 in both orientations. The 10× measured enterprise traffic gate remains open. |
+| Rollout | Enterprise release remains on hold pending native Windows evidence, formal security/compliance and stakeholder approvals, distribution signing, and a monitored canary with rollback ownership. |

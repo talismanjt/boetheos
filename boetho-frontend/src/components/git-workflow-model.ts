@@ -49,19 +49,28 @@ export type { GitAction }
 
 const laneWidth = 14
 const rowHeight = 64
+const columnWidth = 168
 const maxLanes = 24
 
-export function layoutHistory(commits: GitCommit[]) {
+export type GitOrientation = 'vertical' | 'horizontal'
+
+export function layoutHistory(commits: GitCommit[], orientation: GitOrientation = 'vertical') {
   const positions = new Map<string, { x: number; y: number; lane: number }>()
   const lanes: Array<string | undefined> = []
   const visible = new Set(commits.map(({ hash }) => hash))
   let overflow = false
 
+  const horizontal = orientation === 'horizontal'
+  const step = horizontal ? columnWidth : rowHeight
+  function point(lane: number, position: number) {
+    return horizontal ? `${position},${lane}` : `${lane},${position}`
+  }
+
   commits.forEach(({ hash, parents }, row) => {
     let lane = lanes.indexOf(hash)
     if (lane < 0) lane = lanes.indexOf(undefined)
     if (lane < 0) lane = lanes.length
-    positions.set(hash, { x: laneWidth * lane + 9, y: rowHeight * row + rowHeight / 2, lane })
+    positions.set(hash, { x: laneWidth * lane + 13, y: step * row + step / 2, lane })
     lanes[lane] = undefined
     for (const parent of parents) {
       if (!visible.has(parent) || lanes.includes(parent)) continue
@@ -77,15 +86,18 @@ export function layoutHistory(commits: GitCommit[]) {
     return parents.flatMap((parent) => {
       const to = positions.get(parent)
       if (!to || to.lane >= maxLanes) return []
-      const turn = Math.min(from.y + rowHeight / 2, (from.y + to.y) / 2)
-      const d = `M${from.x},${from.y}V${turn - 8} Q${from.x},${turn} ${(from.x + to.x) / 2},${turn} T${to.x},${turn + 8} V${to.y}`
+      const turn = Math.min(from.y + step / 2, (from.y + to.y) / 2)
+      const d = `M${point(from.x, from.y)} L${point(from.x, turn - 8)} Q${point(from.x, turn)} ${point((from.x + to.x) / 2, turn)} T${point(to.x, turn + 8)} L${point(to.x, to.y)}`
       return [{ key: `${hash}:${parent}`, d, lane: to.lane }]
     })
   })
   const nodes = commits.flatMap(({ hash, parents }) => {
     const point = positions.get(hash)
-    return point && point.lane < maxLanes ? [{ hash, ...point, merge: parents.length > 1 }] : []
+    if (!point || point.lane >= maxLanes) return []
+    const { x, y, lane } = point
+    return [{ hash, x: horizontal ? y : x, y: horizontal ? x : y, lane, merge: parents.length > 1 }]
   })
-  const width = Math.max(26, ...nodes.map(({ x }) => x + 10))
-  return { links, nodes, width, height: commits.length * rowHeight, overflow }
+  const across = Math.max(32, ...nodes.map(({ x, y }) => (horizontal ? y : x) + 13))
+  const along = commits.length * step
+  return { links, nodes, width: horizontal ? along : across, height: horizontal ? across : along, step, overflow }
 }

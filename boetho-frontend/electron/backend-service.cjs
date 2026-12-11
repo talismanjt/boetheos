@@ -7,6 +7,7 @@ const { setTimeout: delay } = require('node:timers/promises')
 const runner = require('./processes.cjs')
 
 const serviceId = 1
+const migrationId = 2
 const connectionHeader = 'X-Boetheos-Desktop-Key'
 const challengeHeader = 'X-Boetheos-Desktop-Challenge'
 const healthPath = '/__boetheos_desktop_health'
@@ -32,6 +33,7 @@ if (!$key || !hash_equals($key, $_SERVER['HTTP_X_BOETHEOS_DESKTOP_KEY'] ?? '')) 
     return;
 }
 unset($_SERVER['HTTP_X_BOETHEOS_DESKTOP_KEY']);
+$_SERVER['BOETHEOS_DESKTOP_VERIFIED'] = '1';
 require getcwd().'/public/index.php';
 `
 
@@ -105,6 +107,7 @@ function createBackendService({
   allocate = choosePort,
   reserved = runner.isPortReserved,
   probe = runner.probe,
+  localDatabase,
 } = {}) {
   let run = null
   let shutdown = null
@@ -138,6 +141,33 @@ function createBackendService({
     }
   }
 
+  function environment(current) {
+    return {
+      BOETHEOS_DESKTOP_KEY: current.secret,
+      BOETHEOS_LOCAL_DB: localDatabase,
+      PHP_CLI_SERVER_WORKERS: undefined,
+    }
+  }
+
+  async function migrate(current) {
+    await processes.startExecutable({ id: migrationId, path: current.folder, command: 'PHP database migration', port: null },
+      current.folder, {
+        file: 'php', args: ['artisan', 'migrate', '--force', '--no-interaction'], env: environment(current),
+      })
+    const deadline = Date.now() + 30_000
+    while (Date.now() < deadline) {
+      current.abort.signal.throwIfAborted()
+      const state = processes.getStatus()[migrationId]
+      if (state?.status === 'stopped') return
+      if (state?.status === 'failed') {
+        if (/spawn php ENOENT/i.test(state.message ?? '')) throw new Error('Install PHP CLI and relaunch Boetheos.')
+        throw new Error('Boetheos could not prepare the workspace database. Review the migration logs in API diagnostics.')
+      }
+      await delay(100, undefined, { signal: current.abort.signal })
+    }
+    throw new Error('The workspace database migration timed out. Review API diagnostics.')
+  }
+
   async function boot(current, excludedPorts) {
     current.folder = await inspectFolder(current.folder)
     if (!(await hasFile(current.folder, 'vendor/autoload.php'))) {
@@ -151,6 +181,7 @@ function createBackendService({
     }
 
     current.abort.signal.throwIfAborted()
+    if (localDatabase) await migrate(current)
     current.directory = await fs.mkdtemp(path.join(tmpdir(), 'boetheos-api-'))
     const routerPath = path.join(current.directory, 'router.php')
     await fs.writeFile(routerPath, router, { flag: 'wx', mode: 0o600 })
@@ -166,7 +197,7 @@ function createBackendService({
       }, current.folder, {
         file: 'php',
         args: ['-S', `127.0.0.1:${port}`, '-t', 'public', routerPath],
-        env: { BOETHEOS_DESKTOP_KEY: current.secret, PHP_CLI_SERVER_WORKERS: undefined },
+        env: environment(current),
       })
 
       const deadline = Date.now() + startupTimeout
@@ -205,7 +236,7 @@ function createBackendService({
   }
 
   async function cleanup(current) {
-    await processes.stop(serviceId)
+    await Promise.all([processes.stop(serviceId), processes.stop(migrationId)])
     if (current.directory) await fs.rm(current.directory, { recursive: true, force: true })
   }
 
@@ -264,7 +295,11 @@ function createBackendService({
     return { origin: origin(current), headers: { [connectionHeader]: current.secret } }
   }
 
-  return { start, stop, status, endpoint, logs: () => processes.getLogs(serviceId), port: () => run?.port }
+  return {
+    start, stop, status, endpoint,
+    logs: () => [...processes.getLogs(migrationId), ...processes.getLogs(serviceId)].slice(-500),
+    port: () => run?.port,
+  }
 }
 
 module.exports = { createBackendService, findBackendFolder, inspectFolder }

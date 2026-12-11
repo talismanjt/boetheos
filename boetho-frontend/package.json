@@ -1,7 +1,7 @@
 {
   "name": "boetho",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.6.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -64,6 +64,7 @@
       "electron/preload.cjs",
       "electron/processes.cjs",
       "electron/workspaces.cjs",
+      "electron/terminal.cjs",
       "electron/backend-service.cjs",
       "electron/env-files.cjs",
       "electron/workspace-files.cjs",
@@ -91,19 +92,6 @@
       {
         "from": ".staged-backend",
         "to": "backend"
-      },
-      {
-        "from": "../docs",
-        "to": "guides",
-        "filter": [
-          "workspace-guide.md",
-          "install.md",
-          "architecture.md",
-          "enterprise-sprint.md",
-          "releases.md",
-          "release-0.2.0.md",
-          "nexus-sprint.md"
-        ]
       }
     ]
   },

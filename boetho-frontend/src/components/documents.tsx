@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react'
-import { BookOpen, Columns2, Eye, FileText, Pencil, RefreshCw, Save } from 'lucide-react'
+import { Columns2, Eye, FileText, Pencil, RefreshCw, Save } from 'lucide-react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import type { Desktop, DocumentSource, FileEntry, Workspace } from '../model'
+import type { Desktop, FileEntry, Workspace } from '../model'
 import { errorText } from '../model'
 import { Button } from './ui/button'
 import './workspace-catalog.css'
 
-type Selected = { source: DocumentSource; path: string }
 type Mode = 'preview' | 'edit' | 'split'
 
 function title(file: FileEntry) {
@@ -19,8 +18,8 @@ export function Documents({ desktop, workspace, onDirtyChange }: {
   workspace?: Workspace
   onDirtyChange: (dirty: boolean) => void
 }) {
-  const [files, setFiles] = useState<Record<DocumentSource, FileEntry[]>>({ guide: [], workspace: [] })
-  const [selected, setSelected] = useState<Selected>()
+  const [files, setFiles] = useState<FileEntry[]>()
+  const [selected, setSelected] = useState<string>()
   const [mode, setMode] = useState<Mode>('preview')
   const [content, setContent] = useState('')
   const [original, setOriginal] = useState('')
@@ -39,21 +38,22 @@ export function Documents({ desktop, workspace, onDirtyChange }: {
   }, [dirty, onDirtyChange])
 
   useEffect(() => {
+    if (!root) return
     let active = true
     void desktop.listDocuments(root).then((listing) => {
       if (!active) return
-      setFiles({ guide: listing.guide, workspace: listing.workspace })
+      setFiles(listing.entries)
       setTruncated(listing.truncated)
-      const first = listing.guide[0]
-      setSelected((current) => current ?? (first ? { source: 'guide', path: first.path } : undefined))
+      const first = listing.entries.find((entry) => /^readme\.(md|markdown)$/i.test(entry.path)) ?? listing.entries[0]
+      setSelected((current) => listing.entries.some((entry) => entry.path === current) ? current : first?.path)
     }).catch((error: unknown) => { if (active) setNotice({ text: errorText(error), error: true }) })
     return () => { active = false }
   }, [desktop, root, reload])
 
   useEffect(() => {
-    if (!selected) return
+    if (!root || !selected) return
     let active = true
-    void desktop.readDocument(selected.source, root, selected.path).then((document) => {
+    void desktop.readDocument(root, selected).then((document) => {
       if (!active) return
       setContent(document.content)
       setOriginal(document.content)
@@ -70,8 +70,8 @@ export function Documents({ desktop, workspace, onDirtyChange }: {
     setReload((current) => current + 1)
   }
 
-  function choose(next: Selected) {
-    if (saving || (selected?.source === next.source && selected.path === next.path)) return
+  function choose(next: string) {
+    if (saving || selected === next) return
     if (dirty && !window.confirm('Discard unsaved Markdown changes?')) return
     setLoaded(false)
     setNotice(undefined)
@@ -80,11 +80,11 @@ export function Documents({ desktop, workspace, onDirtyChange }: {
   }
 
   async function save() {
-    if (!selected || !dirty || !loaded || saving) return
+    if (!root || !selected || !dirty || !loaded || saving) return
     setSaving(true)
     setNotice(undefined)
     try {
-      const saved = await desktop.saveDocument(selected.source, root, selected.path, content, revision)
+      const saved = await desktop.saveDocument(root, selected, content, revision)
       setRevision(saved.revision)
       setOriginal(content)
       setNotice({ text: 'Saved to disk.' })
@@ -97,7 +97,7 @@ export function Documents({ desktop, workspace, onDirtyChange }: {
 
   function followLink(href?: string) {
     if (!href || !selected || /^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith('/') || href.startsWith('#')) return
-    const relative = selected.path.split('/').slice(0, -1)
+    const relative = selected.split('/').slice(0, -1)
     for (const segment of href.split('#')[0].split('/')) {
       if (segment === '..') relative.pop()
       else if (segment && segment !== '.') {
@@ -105,31 +105,30 @@ export function Documents({ desktop, workspace, onDirtyChange }: {
       }
     }
     const next = relative.join('/')
-    if (files[selected.source].some((entry) => entry.path === next)) choose({ source: selected.source, path: next })
+    if (files?.some((entry) => entry.path === next)) choose(next)
   }
 
   return (
     <div className="documents-layout">
-      <nav className="panel documents-nav" aria-label="Markdown documents">
-        <div className="panel-heading catalog-heading"><h2><BookOpen /> Library</h2></div>
-        {(['guide', 'workspace'] as const).map((source) => (
-          <section key={source} aria-label={source === 'guide' ? 'Product guides' : 'Workspace documents'}>
-            <h3>{source === 'guide' ? 'Product guides' : 'Workspace Markdown'}</h3>
-            {files[source].map((file) => (
-              <button type="button" key={file.path} title={file.path} disabled={saving}
-                aria-current={selected?.source === source && selected.path === file.path ? 'page' : undefined}
-                onClick={() => choose({ source, path: file.path })}>
-                <FileText /><span>{title(file)}{source === 'workspace' && file.path.includes('/') && <small>{file.path}</small>}</span>
-              </button>
-            ))}
-            {source === 'workspace' && files.workspace.length === 0 && <p>{workspace ? 'No Markdown files found.' : 'Select a workspace to browse its docs.'}</p>}
-            {source === 'workspace' && truncated && <p>Showing a limited scan of this workspace.</p>}
-          </section>
-        ))}
+      <nav className="panel documents-nav" id="markdown-library" aria-label="Markdown documents">
+        <div className="panel-heading catalog-heading"><h2><FileText /> Workspace Markdown</h2></div>
+        <section aria-label="Workspace documents">
+          {files?.map((file) => (
+            <button type="button" key={file.path} title={file.path} disabled={saving}
+              aria-current={selected === file.path ? 'page' : undefined}
+              onClick={() => choose(file.path)}>
+              <FileText /><span>{title(file)}{file.path.includes('/') && <small>{file.path}</small>}</span>
+            </button>
+          ))}
+          {!root && <p>Select a workspace to browse its docs.</p>}
+          {root && !files && !notice && <p role="status">Finding Markdown files…</p>}
+          {files?.length === 0 && <p>No Markdown files found.</p>}
+          {truncated && <p>Showing a limited scan of this workspace.</p>}
+        </section>
       </nav>
-      <section className="panel documents-reader" aria-label="Document">
+      <section className="panel documents-reader" id="markdown-document" aria-label="Document">
         <div className="documents-toolbar">
-          <span className="mono" title={selected?.path}>{selected?.path ?? 'Select a document'}{dirty && ' •'}</span>
+          <span className="mono" title={selected}>{selected ?? 'Select a document'}{dirty && ' •'}</span>
           <div className="documents-actions">
             {([
               ['preview', Eye, 'Read'], ['edit', Pencil, 'Edit'], ['split', Columns2, 'Split'],
@@ -142,7 +141,7 @@ export function Documents({ desktop, workspace, onDirtyChange }: {
           </div>
         </div>
         {notice && <p className={'catalog-footnote' + (notice.error ? ' documents-error' : '')} role={notice.error ? 'alert' : 'status'}>{notice.text}</p>}
-        {!loaded && !notice && <p className="catalog-empty">{selected ? 'Reading Markdown…' : 'Choose a document from the library.'}</p>}
+        {!loaded && !notice && <p className="catalog-empty">{selected ? 'Reading Markdown…' : 'Choose a workspace Markdown file.'}</p>}
         {loaded && (
           <div className={'documents-content documents-' + mode}>
             {mode !== 'preview' && <textarea aria-label="Markdown source" value={content} readOnly={saving} spellCheck={false} onChange={(event) => setContent(event.target.value)} />}

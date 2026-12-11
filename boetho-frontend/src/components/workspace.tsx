@@ -1,50 +1,66 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { BookOpen, FolderTree, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { WorkspaceArchitecture, WorkspaceCatalog } from './workspace-catalog'
 import {
-  CirclePause, CirclePlay, FileCog, Folder, FolderOpen, GitBranch, LayoutDashboard,
-  LogOut, Moon, Play, Plus, Server, Settings, Square, SquareTerminal, Sun, Trash2,
+  ArrowLeft, FileText, Folder, FolderOpen, FolderPlus, FolderTree,
+  GitBranch, LayoutDashboard, ListTree, Moon, Play, Plus, Server, Settings, Square, SquareTerminal, Sun,
 } from 'lucide-react'
 import type {
-  Application, ApplicationFields, Desktop, GitStatus, ProcessStatus, Session, Workspace,
+  Application, ApplicationFields, Desktop, Discovery, GitStatus, ProcessStatus, Workspace,
 } from '../model'
 import { errorText } from '../model'
 import { ApplicationEditor } from './application-editor'
 import { ApplicationTable } from './application-table'
+import { AppSettings } from './app-settings'
 import { Brand } from './brand'
 import { EnvironmentEditor } from './environment-editor'
 import { Modal } from './dialog'
+import { Playbook } from './playbook'
+import { ModuleHome } from './module-home'
+import { moduleCards } from './module-registry'
+import type { ModuleId } from './module-registry'
 import { LogPanel } from './log-panel'
-import { sameDiscovery, savedLogLayout, working } from '../workspace-view'
+import { sameDiscovery, savedLogLayout, savedWorkspaceId, working, workspaceSelectionKey } from '../workspace-view'
 import type { LogLayout } from '../workspace-view'
 import { Button } from './ui/button'
+import { WorkspaceScanDialog } from './workspace-scan-dialog'
+import type { WorkspaceScan } from './workspace-scan-dialog'
+import { WorkspaceSettings } from './workspace-settings'
+import { WorkspaceOverview } from './workspace-overview'
 import '../workspace-tools.css'
+import './workspace-shell.css'
 
 const Documents = lazy(() => import('./documents').then((module) => ({ default: module.Documents })))
 const GitWorkflow = lazy(() => import('./git-workflow').then((module) => ({ default: module.GitWorkflow })))
 
-const navigation = [
-  { key: 'overview', label: 'Overview', icon: LayoutDashboard },
-  { key: 'applications', label: 'Applications', icon: Server },
-  { key: 'logs', label: 'Logs', icon: SquareTerminal },
-  { key: 'architecture', label: 'Architecture', icon: FolderTree },
-  { key: 'documents', label: 'Documents', icon: BookOpen },
-  { key: 'git', label: 'Git Workflow', icon: GitBranch },
-] as const
-
-type Page = typeof navigation[number]['key'] | 'settings'
+type Page = ModuleId | 'home' | 'settings'
 type Editor = { application?: Application; fields: ApplicationFields }
-type Removal = { kind: 'workspace'; workspace: Workspace } | { kind: 'application'; application: Application }
 
-const pageTitle: Record<Page, [string, string]> = {
-  overview: ['Overview', 'Manage your local applications from one workspace.'],
-  applications: ['Applications', 'Configure the development servers in this workspace.'],
-  logs: ['Logs', 'Follow application output and diagnose startup issues.'],
-  settings: ['Settings', 'Manage your appearance, workspaces, and account.'],
-  architecture: ['Architecture', 'Browse the folder structure and configured services.'],
-  documents: ['Documents', 'Read and edit product guides and workspace Markdown.'],
-  git: ['Git Workflow', 'Inspect branches, commits, and working tree changes.'],
+const moduleSections = {
+  overview: [
+    { id: 'workspace-summary', label: 'Summary', icon: LayoutDashboard },
+    { id: 'apps-heading', label: 'Services', icon: Server },
+    { id: 'logs-heading', label: 'Live logs', icon: SquareTerminal },
+    { id: 'folder-preview', label: 'Folder preview', icon: FolderTree },
+  ] as const,
+  applications: [{ id: 'apps-heading', label: 'Service list', icon: Server }],
+  logs: [{ id: 'logs-heading', label: 'Live output', icon: SquareTerminal }],
+  architecture: [
+    { id: 'workspace-services', label: 'Service map', icon: Server, needsWorkspace: true },
+    { id: 'folder-structure', label: 'Folder structure', icon: FolderTree },
+  ],
+  documents: [
+    { id: 'markdown-library', label: 'File library', icon: ListTree },
+    { id: 'markdown-document', label: 'Editor and preview', icon: FileText },
+  ],
+  git: [
+    { id: 'git-module-content', label: 'Repository', icon: GitBranch },
+    { id: 'git-history-title', label: 'Commit graph', icon: ListTree, needsWorkspace: true },
+    { id: 'git-changes-title', label: 'Working tree', icon: FileText, needsWorkspace: true },
+    { id: 'git-tools-title', label: 'Repository actions', icon: Settings, needsWorkspace: true },
+  ],
 }
+
+type OverviewSection = typeof moduleSections.overview[number]['id']
 
 function gitLabel(result: GitStatus) {
   if (result.status === 'unavailable') return 'Git check unavailable'
@@ -56,43 +72,47 @@ function gitLabel(result: GitStatus) {
 
 export function WorkspaceScreen({
   desktop,
-  session,
   theme,
   onThemeChange,
-  onSignOut,
   onOpenBackend,
 }: {
   desktop: Desktop
-  session: Session
   theme: 'dark' | 'light'
   onThemeChange: () => void
-  onSignOut: () => void
   onOpenBackend: () => void
 }) {
-  const [page, setPage] = useState<Page>('overview')
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('boetho.sidebar') === 'collapsed')
-  const [profileOpen, setProfileOpen] = useState(false)
+  const [page, setPage] = useState<Page>('home')
+  const [section, setSection] = useState<string>()
+  const [overviewSection, setOverviewSection] = useState<OverviewSection>('workspace-summary')
+  const overviewFocus = useRef(false)
+  const settingsReturn = useRef<Exclude<Page, 'settings'>>('home')
+  const lastModule = useRef<ModuleId>(undefined)
+  const focusAfterNavigation = useRef(false)
+  const moduleHeading = useRef<HTMLHeadingElement>(null)
+  const [gitProjectPath, setGitProjectPath] = useState<string>()
   const [unsavedDocument, setUnsavedDocument] = useState(false)
-  const profile = useRef<HTMLDivElement>(null)
-  const profileButton = useRef<HTMLButtonElement>(null)
   const [workspaces, setWorkspaces] = useState<Workspace[]>([])
-  const [activeId, setActiveId] = useState<number>(() => Number(localStorage.getItem('boetho.workspace.' + session.user.id)))
+  const [activeId, setActiveId] = useState<number>()
   const [selection, setSelection] = useState<number>()
   const [logLayout, setLogLayout] = useState(savedLogLayout)
   const [checkedIds, setCheckedIds] = useState<Set<number>>(() => new Set())
   const [setupCommand, setSetupCommand] = useState<'start' | 'stop'>('start')
   const [status, setStatus] = useState<Record<string, ProcessStatus>>({})
   const [discoveries, setDiscoveries] = useState<Record<number, ApplicationFields[]>>({})
+  const [scan, setScan] = useState<WorkspaceScan>()
   const [updates, setUpdates] = useState<Record<number, GitStatus>>({})
   const [applicationUpdates, setApplicationUpdates] = useState<Record<number, GitStatus>>({})
   const [editor, setEditor] = useState<Editor>()
   const [environment, setEnvironment] = useState<{ workspacePath: string; projectPath: string }>()
-  const [removal, setRemoval] = useState<Removal>()
+  const [removal, setRemoval] = useState<Application>()
+  const [settingsWorkspaceId, setSettingsWorkspaceId] = useState<number>()
   const [pending, setPending] = useState<Record<string, boolean>>({})
   const [notice, setNotice] = useState<{ text: string; error?: boolean }>()
   const [loaded, setLoaded] = useState(false)
 
   const workspace = workspaces.find((entry) => entry.id === activeId) ?? workspaces[0]
+  const settingsWorkspace = workspaces.find((entry) => entry.id === settingsWorkspaceId)
+  const currentModule = moduleCards.find((item) => item.id === page)
   const apps = workspace?.applications ?? []
   const selectedApp = apps.find((item) => item.id === selection) ?? apps.find((item) => working(status[item.id])) ?? apps[0]
   const candidates = (discoveries[workspace?.id] ?? []).filter((candidate) =>
@@ -101,46 +121,72 @@ export function WorkspaceScreen({
   const checkedApps = apps.filter((app) => checkedIds.has(app.id))
   const setupActive = apps.some((app) => working(status[app.id]))
   const setupBusy = pending.setup || pending.batch || apps.some((app) => pending['process-' + app.id])
-  const isWatching = apps.some((item) => working(status[item.id]) || pending['process-' + item.id])
-  const runningCount = apps.filter((item) => status[item.id]?.status === 'running').length
-  const stoppedCount = apps.filter((item) => !status[item.id] || status[item.id]?.status === 'stopped').length
   const git = workspace && updates[workspace.id]
 
-  function selectWorkspace(id: number) {
+  function selectWorkspace(id?: number) {
     setActiveId(id)
+    setSelection(undefined)
+    setGitProjectPath(undefined)
     setCheckedIds(new Set())
-    localStorage.setItem('boetho.workspace.' + session.user.id, String(id))
+    setSection(undefined)
+    if (id) localStorage.setItem(workspaceSelectionKey, String(id))
+    else localStorage.removeItem(workspaceSelectionKey)
   }
 
   function openPage(next: Page) {
-    if (next !== page && unsavedDocument && !window.confirm('Discard unsaved Markdown changes?')) return
+    if (next === page) {
+      moduleHeading.current?.focus()
+      return
+    }
+    if (unsavedDocument && !window.confirm('Discard unsaved Markdown changes?')) return
+    if (next === 'settings' && page !== 'settings') settingsReturn.current = page
+    if (page === 'home' && next !== 'home' && next !== 'settings') lastModule.current = next
+    focusAfterNavigation.current = true
+    setSection(undefined)
     setPage(next)
-    setProfileOpen(false)
   }
 
-  function toggleSidebar() {
-    setCollapsed(!collapsed)
-    localStorage.setItem('boetho.sidebar', collapsed ? 'expanded' : 'collapsed')
+  function openServiceGit(application: Application) {
+    setGitProjectPath(application.path)
+    openPage('git')
   }
 
-  useEffect(() => {
-    if (!profileOpen) return
-    function onPointer(event: PointerEvent) {
-      if (event.target instanceof Node && !profile.current?.contains(event.target)) setProfileOpen(false)
+  useLayoutEffect(() => {
+    if (!focusAfterNavigation.current) return
+    focusAfterNavigation.current = false
+    window.scrollTo(0, 0)
+    if (page !== 'home') moduleHeading.current?.focus({ preventScroll: true })
+    else if (lastModule.current) document.getElementById('module-card-' + lastModule.current)?.focus()
+    else document.getElementById('module-home-heading')?.focus({ preventScroll: true })
+  }, [page])
+
+  function openOverviewSection(next: OverviewSection) {
+    if (overviewSection === next) return
+    overviewFocus.current = true
+    setOverviewSection(next)
+  }
+
+  useLayoutEffect(() => {
+    if (!overviewFocus.current) return
+    overviewFocus.current = false
+    const title = document.getElementById(overviewSection)
+    if (title) {
+      title.tabIndex = -1
+      title.focus()
     }
-    function onKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        setProfileOpen(false)
-        profileButton.current?.focus()
-      }
+  }, [overviewSection])
+
+  function jumpToSection(id: string) {
+    const target = document.getElementById(id)
+    if (!target) {
+      moduleHeading.current?.focus()
+      return
     }
-    window.addEventListener('pointerdown', onPointer)
-    window.addEventListener('keydown', onKey)
-    return () => {
-      window.removeEventListener('pointerdown', onPointer)
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [profileOpen])
+    setSection(id)
+    target.tabIndex = -1
+    target.focus({ preventScroll: true })
+    target.scrollIntoView({ block: 'start' })
+  }
 
   function chooseLogLayout(layout: LogLayout) {
     setLogLayout(layout)
@@ -165,19 +211,27 @@ export function WorkspaceScreen({
     }
   }
 
-  async function reload() {
-    const result = await desktop.request<{ workspaces: Workspace[] }>('/api/workspaces', { token: session.token })
-    setWorkspaces(result.workspaces)
+  const applyLoadedWorkspaces = useCallback((items: Workspace[]) => {
+    const initialId = savedWorkspaceId(items)
+    if (initialId !== undefined) localStorage.setItem(workspaceSelectionKey, String(initialId))
+    setActiveId(initialId)
+    setWorkspaces(items)
     setLoaded(true)
+  }, [])
+
+  async function reload() {
+    await desktop.restartBackend?.()
+    const result = await desktop.request<{ workspaces: Workspace[] }>('/api/workspaces')
+    applyLoadedWorkspaces(result.workspaces)
   }
 
   useEffect(() => {
     let active = true
-    void desktop.request<{ workspaces: Workspace[] }>('/api/workspaces', { token: session.token })
-      .then((result) => { if (active) { setWorkspaces(result.workspaces); setLoaded(true) } })
+    void desktop.request<{ workspaces: Workspace[] }>('/api/workspaces')
+      .then((result) => { if (active) applyLoadedWorkspaces(result.workspaces) })
       .catch((error: unknown) => { if (active) setNotice({ text: errorText(error), error: true }) })
     return () => { active = false }
-  }, [desktop, session.token])
+  }, [desktop, applyLoadedWorkspaces])
 
   useEffect(() => {
     let active = true
@@ -187,7 +241,11 @@ export function WorkspaceScreen({
       reading = true
       try {
         const result = await desktop.getStatus()
-        if (active) setStatus(result)
+        if (active) setStatus((current) => {
+          const entries = Object.entries(result)
+          return entries.length === Object.keys(current).length && entries.every(([id, next]) =>
+            current[id]?.status === next.status && current[id].message === next.message) ? current : result
+        })
       } catch {
         // The last known state is kept while the bridge recovers.
       } finally {
@@ -201,25 +259,33 @@ export function WorkspaceScreen({
 
   async function pickWorkspace() {
     if (unsavedDocument && !window.confirm('Discard unsaved Markdown changes?')) return
-    const result = await desktop.selectWorkspace()
-    if (!result) return
+    const folder = await desktop.selectWorkspace()
+    if (folder) void scanFolder(folder)
+  }
 
-    const existing = workspaces.find((item) => item.path === result.path)
-    const saved = existing ?? (await desktop.request<{ workspace: Workspace }>('/api/workspaces', {
-      method: 'POST',
-      body: { name: result.name, path: result.path },
-      token: session.token,
-    })).workspace
-
-    if (!existing) {
-      setWorkspaces((current) => [...current, { ...saved, applications: saved.applications ?? [] }])
+  async function scanFolder(path: string) {
+    const attempt = { path, status: 'scanning' } as const
+    setScan(attempt)
+    try {
+      const result = await desktop.scanWorkspace(path)
+      setScan((current) => current === attempt ? { path: result.path, status: 'ready', result } : current)
+    } catch (failure) {
+      setScan((current) => current === attempt ? { path, status: 'failed', error: errorText(failure) } : current)
     }
+  }
+
+  async function saveWorkspace(result: Discovery, applications: ApplicationFields[]) {
+    const { workspace: saved } = await desktop.request<{ workspace: Workspace }>('/api/workspaces', {
+      method: 'POST',
+      body: { name: result.name, path: result.path, applications },
+    })
+    setWorkspaces((current) => current.some((item) => item.id === saved.id)
+      ? current.map((item) => item.id === saved.id ? saved : item)
+      : [...current, saved])
     selectWorkspace(saved.id)
     setDiscoveries((current) => ({ ...current, [saved.id]: result.applications }))
-    setPage('overview')
-    const missing = result.applications.length === 0 ? 'No supported startup scripts found. You can add an application manually.' : ''
-    const text = [missing, result.warning].filter(Boolean).join(' ')
-    if (text) setNotice({ text })
+    setScan(undefined)
+    setNotice({ text: applications.length ? 'Workspace and selected services saved.' : 'Workspace opened.' })
   }
 
   async function saveApplication(fields: ApplicationFields) {
@@ -234,7 +300,6 @@ export function WorkspaceScreen({
     const result = await desktop.request<{ application: Application }>(path, {
       method: application ? 'PATCH' : 'POST',
       body: { ...fields, path: projectPath },
-      token: session.token,
     })
     setWorkspaces((current) => current.map((item) => {
       if (item.id !== workspace.id) return item
@@ -250,15 +315,31 @@ export function WorkspaceScreen({
 
   async function remove() {
     if (!removal) return
-    const item = removal
-    const path = item.kind === 'workspace'
-      ? '/api/workspaces/' + item.workspace.id
-      : '/api/applications/' + item.application.id
-    await desktop.request(path, { method: 'DELETE', token: session.token })
-    setWorkspaces((current) => item.kind === 'workspace'
-      ? current.filter((entry) => entry.id !== item.workspace.id)
-      : current.map((entry) => ({ ...entry, applications: entry.applications.filter((app) => app.id !== item.application.id) })))
+    await desktop.request('/api/applications/' + removal.id, { method: 'DELETE' })
+    setWorkspaces((current) => current.map((entry) => ({ ...entry, applications: entry.applications.filter((app) => app.id !== removal.id) })))
     setRemoval(undefined)
+  }
+
+  async function renameWorkspace(target: Workspace, name: string) {
+    const { workspace: saved } = await desktop.request<{ workspace: Workspace }>('/api/workspaces/' + target.id, {
+      method: 'PATCH', body: { name },
+    })
+    setWorkspaces((current) => current.map((entry) => entry.id === saved.id ? { ...entry, name: saved.name } : entry))
+  }
+
+  async function deleteWorkspace(target: Workspace) {
+    if (unsavedDocument && !window.confirm('Discard unsaved Markdown changes?')) return false
+    await desktop.request('/api/workspaces/' + target.id, { method: 'DELETE' })
+    const remaining = workspaces.filter((entry) => entry.id !== target.id)
+    setWorkspaces(remaining)
+    setSettingsWorkspaceId(undefined)
+    if (workspace?.id === target.id) selectWorkspace(remaining[0]?.id)
+    if (!remaining.length && page !== 'home') {
+      focusAfterNavigation.current = true
+      setPage('home')
+    }
+    setNotice({ text: `${target.name} was deleted. Its services have stopped.` })
+    return true
   }
 
   async function changeProcesses(scope: Application[], start: boolean) {
@@ -297,14 +378,6 @@ export function WorkspaceScreen({
     setNotice({ text: `${application.name}: ${gitLabel(result)}${result.message ? '. ' + result.message : ''}` })
   }
 
-  async function signOut() {
-    const latest = await desktop.getStatus()
-    const activeApps = workspaces.flatMap((item) => item.applications).filter((item) => working(latest[item.id]))
-    await Promise.all(activeApps.map((item) => desktop.stop(item.id)))
-    await desktop.request('/api/auth/logout', { method: 'POST', token: session.token })
-    onSignOut()
-  }
-
   function processAction(app: Application) {
     if (!workspace) return
     const key = 'process-' + app.id
@@ -321,101 +394,114 @@ export function WorkspaceScreen({
 
   const workspaceButton = (
     <Button variant={workspace ? 'outline' : 'default'} disabled={!loaded || pending.folder} onClick={() => void runAction('folder', pickWorkspace)}>
-      <FolderOpen /> {pending.folder ? 'Opening…' : 'Select Folder'}
+      <FolderPlus /> {pending.folder ? 'Opening…' : 'Add workspace'}
     </Button>
   )
 
   const gitSummary = git ? gitLabel(git) : 'Compare upstream'
 
   return (
-    <div className={'app-shell' + (collapsed ? ' sidebar-collapsed' : '')}>
+    <div className={`app-shell module-shell ${page === 'home' ? 'module-shell-home' : 'module-shell-detail'}`}>
+      <button className="module-skip" type="button" onClick={() => document.getElementById('main-content')?.focus()}>Skip to content</button>
       <header className="topbar">
         <Brand />
         <div className="topbar-actions">
           <Button variant="ghost" size="icon" aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} title={theme === 'dark' ? 'Light theme' : 'Dark theme'} onClick={onThemeChange}>
             {theme === 'dark' ? <Sun /> : <Moon />}
           </Button>
-          <div className="profile-control" ref={profile}>
-            <button ref={profileButton} className="avatar" type="button" onClick={() => setProfileOpen(!profileOpen)} aria-label="Profile" aria-expanded={profileOpen} aria-controls="profile-panel" title={session.user.name}>
-              {session.user.name.trim().slice(0, 1).toUpperCase() || 'B'}
-            </button>
-            {profileOpen && <div className="profile-dropdown" id="profile-panel">
-              <div className="profile-identity"><strong>{session.user.name}</strong><span>{session.user.email}</span></div>
-              <Button variant="ghost" onClick={() => openPage('settings')}><Settings /> Settings</Button>
-              <Button variant="ghost" onClick={() => { setProfileOpen(false); onOpenBackend() }}><Server /> API diagnostics</Button>
-              <Button variant="ghost" disabled={!loaded || pending.signout || pending.setup || pending.batch || workspaces.some((item) => item.applications.some((app) => pending['process-' + app.id]))} onClick={() => {
-                if (unsavedDocument && !window.confirm('Discard unsaved Markdown changes?')) return
-                setProfileOpen(false)
-                void runAction('signout', signOut)
-              }}><LogOut /> Sign out</Button>
-            </div>}
-          </div>
+          <Playbook />
+          <Button variant="ghost" size="icon" aria-label="App settings" title="App settings"
+            aria-current={page === 'settings' ? 'page' : undefined} onClick={() => openPage('settings')}><Settings /></Button>
+          <Button variant="ghost" size="icon" aria-label="API diagnostics" title="API diagnostics" onClick={onOpenBackend}><Server /></Button>
         </div>
       </header>
-      <aside className="sidebar" aria-label="Workspace navigation">
-        <div className="sidebar-workspace">
-          <div className="sidebar-control">
-            <span className="sidebar-label">Workspace</span>
-            <Button variant="ghost" size="icon" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={toggleSidebar}>
-              {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
-            </Button>
+      <div className="module-workspace-bar" role="group" aria-label="Workspace controls">
+        <div className="module-workspace-selection">
+          <label className="sidebar-label" htmlFor="module-workspace-picker">Workspace</label>
+          <div className="workspace-picker" title={workspace?.path}>
+            <Folder size={15} aria-hidden="true" />
+            <select id="module-workspace-picker" aria-label="Current workspace" value={workspace?.id ?? ''} disabled={!workspace} onChange={(event) => {
+              if (!unsavedDocument || window.confirm('Discard unsaved Markdown changes?')) selectWorkspace(Number(event.target.value))
+            }}>
+              {!workspace && <option value="">{loaded ? 'No workspace selected' : 'Loading workspaces…'}</option>}
+              {workspaces.map((item) => <option key={item.id} value={item.id}>
+                {workspaces.some((other) => other.id !== item.id && other.name === item.name) ? `${item.name} · ${item.path}` : item.name}
+              </option>)}
+            </select>
           </div>
-          {workspace ? (
-            <div className="workspace-picker">
-              <Folder size={15} aria-hidden="true" />
-              <select aria-label="Current workspace" title={workspace.name} value={workspace.id} onChange={(event) => {
-                if (!unsavedDocument || window.confirm('Discard unsaved Markdown changes?')) selectWorkspace(Number(event.target.value))
-              }}>
-                {workspaces.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-              </select>
-            </div>
-          ) : (
-            <button className="workspace-empty" type="button" aria-label="Select a folder" title="Select a folder" disabled={!loaded || pending.folder} onClick={() => void runAction('folder', pickWorkspace)}>
-              <FolderOpen size={15} /><span>Select a folder</span>
-            </button>
-          )}
+          <Button variant="outline" size="icon" className="module-workspace-settings" aria-label="Workspace settings" title="Workspace settings"
+            disabled={!workspace} onClick={() => setSettingsWorkspaceId(workspace?.id)}><Settings /></Button>
         </div>
-        <nav>
-          {navigation.map(({ key, label, icon: Icon }) => (
-            <button key={key} type="button" className={page === key ? 'nav-link nav-active' : 'nav-link'} aria-current={page === key ? 'page' : undefined} aria-label={label} title={label} onClick={() => openPage(key)}>
+        {workspaceButton}
+      </div>
+      {page === 'settings' && <aside className="sidebar module-sidebar" aria-label="Settings sidebar">
+        <Button className="module-back" variant="ghost" onClick={() => openPage(settingsReturn.current)}><ArrowLeft /> Back</Button>
+      </aside>}
+      {currentModule && page !== 'home' && page !== 'settings' && <aside className="sidebar module-sidebar" aria-label={`${currentModule.label} sidebar`}>
+        <Button className="module-back" variant="ghost" onClick={() => openPage('home')}><ArrowLeft /> Back to Home</Button>
+        <nav aria-label={`${currentModule.label} sections`}>
+          {page === 'overview' ? moduleSections.overview.map(({ id, label, icon: Icon }) => (
+            <button key={id} type="button" className={'nav-link' + (overviewSection === id ? ' nav-active' : '')}
+              aria-current={overviewSection === id ? 'page' : undefined} onClick={() => openOverviewSection(id)}>
               <Icon size={17} /><span>{label}</span>
             </button>
-          ))}
+          )) : moduleSections[page].filter((item) => workspace || !('needsWorkspace' in item)).map(({ id, label, icon: Icon }, index) => {
+            const active = section ? section === id : index === 0
+            return (
+              <button key={id} type="button" className={'nav-link' + (active ? ' nav-active' : '')}
+                aria-current={active ? 'location' : undefined} onClick={() => jumpToSection(id)}>
+                <Icon size={17} /><span>{label}</span>
+              </button>
+            )
+          })}
         </nav>
-        <div className="sidebar-footer"><span /><span>Local desktop</span></div>
-      </aside>
-      <main className="workspace-content" id="main-content">
-        <div className="page-heading">
-          <div><h1>{pageTitle[page][0]}</h1><p>{pageTitle[page][1]}</p></div>
+        {page === 'logs' && apps.length > 0 && <nav className="module-service-list" aria-label="Log sources">
+          <span className="sidebar-label" aria-hidden="true">Services</span>
+          {apps.map((app) => {
+            const active = logLayout === 1 && selectedApp?.id === app.id
+            return <button key={app.id} type="button" className={'nav-link' + (active ? ' nav-active' : '')}
+              aria-current={active ? 'true' : undefined} onClick={() => {
+                setSelection(app.id)
+                chooseLogLayout(1)
+                jumpToSection('logs-heading')
+              }}><Server size={16} /><span>{app.name}</span></button>
+          })}
+        </nav>}
+      </aside>}
+      <main className="workspace-content" id="main-content" tabIndex={-1}>
+        {currentModule && <div className="page-heading">
+          <div><h1 ref={moduleHeading} tabIndex={-1}>{currentModule.label}</h1><p>{currentModule.description}</p></div>
           {(page === 'overview' || page === 'applications') && (
             <div className="page-actions">
-              {workspaceButton}
               {workspace && (
                 <Button variant={setupActive ? 'outline' : 'default'} disabled={!apps.length || setupBusy} onClick={toggleSetup}>
                   {setupActive ? <Square /> : <Play />}
                   {pending.setup ? (setupCommand === 'start' ? 'Starting setup…' : 'Stopping setup…') : setupActive ? 'Stop Setup' : 'Start Setup'}
                 </Button>
               )}
+              {page === 'overview' && <Button variant="outline" onClick={() => openPage('settings')}><Settings /> App settings</Button>}
             </div>
           )}
-        </div>
+        </div>}
 
         {notice && <div className={notice.error ? 'notice notice-error' : 'notice'} role={notice.error ? 'alert' : 'status'}>{notice.text}</div>}
         {!loaded && <div className="notice" role="status">{notice?.error ? <Button variant="outline" size="sm" onClick={() => void runAction('reload', reload)} disabled={pending.reload}>Retry connection</Button> : 'Loading workspaces…'}</div>}
 
-        {page === 'overview' && (
-          <div className="metrics" aria-label="Workspace statistics">
-            <div className="metric"><div>Applications <Server /></div><strong>{apps.length}</strong></div>
-            <div className="metric metric-running"><div>Running <CirclePlay /></div><strong>{runningCount}</strong></div>
-            <div className="metric metric-stopped"><div>Stopped <CirclePause /></div><strong>{stoppedCount}</strong></div>
-          </div>
-        )}
+        {page === 'home' && <ModuleHome workspace={workspace} loaded={loaded} onOpen={(module) => {
+          if (module === 'git') setGitProjectPath(undefined)
+          openPage(module)
+        }} />}
 
-        {(page === 'overview' || page === 'applications') && (
+        {page === 'settings' && <AppSettings desktop={desktop} headingRef={moduleHeading} theme={theme} onThemeChange={onThemeChange} />}
+
+        {page === 'overview' && overviewSection === 'workspace-summary' && <WorkspaceOverview
+          applications={apps} workspace={workspace} status={status} loaded={loaded} onShowServices={() => openOverviewSection('apps-heading')} />}
+
+        {((page === 'overview' && overviewSection === 'apps-heading') || page === 'applications') && (
           <section className="panel applications-panel" aria-labelledby="apps-heading">
             <div className="panel-heading apps-heading">
               <div>
-                <h2 id="apps-heading">Applications</h2>
+                <h2 id="apps-heading">Services</h2>
                 {workspace && <p className="workspace-path mono" title={workspace.path}>{workspace.path}</p>}
               </div>
               {workspace && (
@@ -423,19 +509,23 @@ export function WorkspaceScreen({
                   <Button variant="ghost" size="sm" title={git?.message || 'Compare the last fetched upstream. Fetch in Git Workflow to refresh it.'} onClick={() => void runAction('git', refreshGit)} disabled={pending.git}>
                     <GitBranch /> {pending.git ? 'Checking…' : gitSummary}
                   </Button>
-                  <Button variant="outline" size="sm" onClick={() => startEdit()} disabled={setupBusy}><Plus /> Add app</Button>
+                  <Button variant="outline" size="sm" onClick={() => { void scanFolder(workspace.path) }} disabled={setupBusy || pending.folder}>
+                    <FolderOpen /> Scan folder
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={() => startEdit()} disabled={setupBusy}><Plus /> Add service</Button>
                 </div>
               )}
             </div>
             {candidates.length > 0 && workspace && (
               <div className="discovery">
                 <FolderOpen size={17} />
-                <span>{candidates.length} {candidates.length === 1 ? 'application' : 'applications'} found in this folder</span>
+                <span>{candidates.length} more {candidates.length === 1 ? 'service' : 'services'} found in this folder</span>
                 <Button variant="outline" size="sm" onClick={() => startEdit(undefined, candidates[0])} disabled={setupBusy}>Review</Button>
               </div>
             )}
             {apps.length > 0 && workspace ? (
               <ApplicationTable
+                key={workspace.id}
                 applications={apps}
                 status={status}
                 pending={pending}
@@ -448,58 +538,60 @@ export function WorkspaceScreen({
                   else next.delete(id)
                   return next
                 })}
-                onCheckAll={(selected) => setCheckedIds(new Set(selected ? apps.map((app) => app.id) : []))}
+                onCheckPage={(ids, selected) => setCheckedIds((prior) => {
+                  const next = new Set(prior)
+                  for (const id of ids) {
+                    if (selected) next.add(id)
+                    else next.delete(id)
+                  }
+                  return next
+                })}
+                onClear={() => setCheckedIds(new Set())}
                 onBatch={(start) => void runAction('batch', () => changeProcesses(checkedApps, start))}
                 onViewLogs={(app) => {
                   setSelection(app.id)
                   chooseLogLayout(1)
-                  if (page === 'applications') setPage('logs')
+                  if (page === 'applications') openPage('logs')
+                  else openOverviewSection('logs-heading')
                 }}
                 onRun={processAction}
                 onOpen={(port) => void runAction('open-' + port, () => desktop.open(port))}
+                onTerminal={(app) => void runAction('terminal-' + app.id, () => desktop.openTerminal(workspace.path, app.id))}
                 onGit={(app) => void runAction('git-' + app.id, () => refreshApplicationGit(app))}
+                onSwitchBranch={openServiceGit}
                 onEnvironment={(app) => setEnvironment({ workspacePath: workspace.path, projectPath: app.path })}
                 onEdit={startEdit}
-                onRemove={(app) => setRemoval({ kind: 'application', application: app })}
+                onRemove={setRemoval}
               />
             ) : (
               <div className="empty-state">
                 <div className="empty-icon"><Server size={22} /></div>
-                <h3>{workspace ? 'No applications configured' : 'Choose a workspace folder'}</h3>
-                <p>{workspace ? 'Review the apps Boetheos found or enter a startup command manually.' : 'Select a project folder to discover its development applications.'}</p>
-                {workspace ? <Button variant="outline" size="sm" onClick={() => startEdit()}><Plus /> Add application</Button> : workspaceButton}
+                <h3>{workspace ? 'No services configured' : 'Choose a workspace folder'}</h3>
+                <p>{workspace ? 'Scan the folder to find services or enter a startup command manually.' : 'Select a project folder to discover its development services.'}</p>
               </div>
             )}
           </section>
         )}
 
-        {(page === 'overview' || page === 'logs') && (
-          <LogPanel key={`logs-${workspace?.id ?? 'empty'}`} desktop={desktop} applications={apps} selectedId={selectedApp?.id} onSelect={setSelection} status={status} expanded={page === 'logs'} layout={logLayout} onLayout={chooseLogLayout} />
+        {((page === 'overview' && overviewSection === 'logs-heading') || page === 'logs') && (
+          <LogPanel key={`logs-${workspace?.id ?? 'empty'}`} desktop={desktop} applications={apps} selectedId={selectedApp?.id} onSelect={setSelection} status={status} expanded layout={logLayout} onLayout={chooseLogLayout} />
         )}
 
-        {page === 'overview' && <WorkspaceCatalog key={'catalog-' + workspace?.id} desktop={desktop} workspace={workspace} compact onExplore={() => openPage('architecture')} />}
+        {page === 'overview' && overviewSection === 'folder-preview' && <WorkspaceCatalog key={'catalog-' + workspace?.id} desktop={desktop} workspace={workspace} compact onExplore={() => openPage('architecture')} />}
         {page === 'architecture' && <WorkspaceArchitecture desktop={desktop} workspace={workspace} />}
         {page === 'documents' && <Suspense fallback={<p role="status">Opening Documents…</p>}><Documents key={workspace?.id} desktop={desktop} workspace={workspace} onDirtyChange={setUnsavedDocument} /></Suspense>}
-        {page === 'git' && <Suspense fallback={<p role="status">Opening Git Workflow…</p>}><GitWorkflow key={workspace?.id} desktop={desktop} workspace={workspace} /></Suspense>}
-        {page === 'settings' && (
-          <section className="panel settings-panel" aria-label="Settings">
-            <div className="settings-row">
-              <div><h2>Appearance</h2><p>Use the {theme === 'dark' ? 'light' : 'dark'} Boetheos theme.</p></div>
-              <Button variant="outline" onClick={onThemeChange}>{theme === 'dark' ? <Sun /> : <Moon />}{theme === 'dark' ? 'Light' : 'Dark'}</Button>
-            </div>
-            {workspace && <div className="settings-row">
-              <div><h2>Current workspace</h2><p className="mono">{workspace.path}</p></div>
-              <div className="panel-actions">
-                <Button variant="outline" onClick={() => setEnvironment({ workspacePath: workspace.path, projectPath: workspace.path })}><FileCog /> Edit .env</Button>
-                <Button variant="outline" disabled={isWatching || pending.setup} onClick={() => setRemoval({ kind: 'workspace', workspace })}><Trash2 /> Remove workspace</Button>
-              </div>
-            </div>}
-          </section>
-        )}
+        {page === 'git' && <div id="git-module-content"><Suspense fallback={<p role="status">Opening Git Workflow…</p>}><GitWorkflow key={JSON.stringify([workspace?.id, gitProjectPath])} desktop={desktop} workspace={workspace} initialProject={gitProjectPath} /></Suspense></div>}
       </main>
+      {scan && <WorkspaceScanDialog scan={scan} existing={workspaces.find((item) => item.path === scan.path)}
+        onRetry={() => { void scanFolder(scan.path) }} onSave={saveWorkspace} onClose={() => setScan(undefined)} />}
       {editor && workspace && <ApplicationEditor editing={Boolean(editor.application)} workspace={workspace} initial={editor.fields} candidates={candidates} onSave={saveApplication} onClose={() => setEditor(undefined)} />}
       {environment && <EnvironmentEditor desktop={desktop} {...environment} onClose={() => setEnvironment(undefined)} />}
-      {removal && <Modal title={'Remove ' + removal.kind + '?'} description={'Boetheos will remove this ' + removal.kind + ' from your saved list. Your project files stay on disk.'} onClose={() => { if (!pending.remove) setRemoval(undefined) }}>
+      {settingsWorkspace && <WorkspaceSettings key={settingsWorkspace.id} workspace={settingsWorkspace} onClose={() => setSettingsWorkspaceId(undefined)}
+        onRename={renameWorkspace} onDelete={deleteWorkspace} onEnvironment={() => {
+          setSettingsWorkspaceId(undefined)
+          setEnvironment({ workspacePath: settingsWorkspace.path, projectPath: settingsWorkspace.path })
+        }} />}
+      {removal && <Modal title="Remove service?" description="Boetheos will remove this service from your saved list. Your project files stay on disk." onClose={() => { if (!pending.remove) setRemoval(undefined) }}>
         {notice?.error && <p className="form-error" role="alert">{notice.text}</p>}
         <div className="modal-actions">
           <Button variant="outline" disabled={pending.remove} onClick={() => setRemoval(undefined)}>Cancel</Button>

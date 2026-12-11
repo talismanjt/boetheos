@@ -1,6 +1,6 @@
 {
     "name": "boetho/workspaces",
-    "description": "Per-account workspaces and application settings",
+    "description": "Local workspaces and application settings",
     "autoload": {
         "psr-4": {
             "Modules\\Workspaces\\": "app/",

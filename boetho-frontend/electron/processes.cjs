@@ -70,8 +70,17 @@ function signalGroup(record, name) {
   try {
     process.kill(-record.child.pid, name)
   } catch (error) {
-    if (error.code !== 'ESRCH') writeLog(record, 'system', error.message)
+    if (error.code !== 'ESRCH') throw error
   }
+}
+
+async function waitForProcessClose(record) {
+  await Promise.race([
+    record.closed,
+    delay(4_000, undefined, { ref: false }).then(() => {
+      throw new Error('The service process tree is still closing.')
+    }),
+  ])
 }
 
 async function waitUntilReady(record, port) {
@@ -110,7 +119,7 @@ function makeRunner() {
     if (port != null) validatePort(port)
     if (activeStates.has(records.get(id)?.status)) return
     const reserved = port != null && isPortReserved(port)
-    const record = { status: 'starting', port, logs: [], child: null, exit: null, message: undefined }
+    const record = { status: 'starting', port, logs: [], child: null, closed: null, message: undefined }
     records.set(id, record)
     if (reserved) {
       record.status = 'conflict'
@@ -145,32 +154,42 @@ function makeRunner() {
         stdio: ['ignore', 'pipe', 'pipe'],
       })
       record.child = child
+      record.cwd = cwd
       writeLog(record, 'system', `$ ${command}`)
       for (const [stream, input] of [['stdout', child.stdout], ['stderr', child.stderr]]) {
         createInterface({ input, crlfDelay: Infinity }).on('line', (line) => writeLog(record, stream, line))
       }
-      record.exit = new Promise((resolve) => {
-        child.once('error', (error) => {
-          if (record.status === 'stopping') record.status = 'stopped'
-          else fail(record, error.message)
-          resolve()
-        })
-        child.once('exit', (code, terminationSignal) => {
-          if (record.status === 'stopping' || code === 0) {
-            record.status = 'stopped'
-            record.message = undefined
-            writeLog(record, 'system', 'Process stopped.')
-          } else {
-            fail(record, `Process exited (${terminationSignal ?? code}). Check the application logs.`)
+      record.closed = new Promise((resolve) => child.once('close', resolve))
+      child.once('exit', (code, terminationSignal) => {
+        if (record.status === 'stopping') return
+        // A descendant may survive the parent and ignore a graceful signal.
+        if (!windows) {
+          try {
+            signalGroup(record, 'SIGKILL')
+          } catch (error) {
+            record.message = error.message
+            writeLog(record, 'system', error.message)
+            return
           }
-          // Clear descendants if the program's parent exited ahead of them.
-          if (!windows) signalGroup(record, 'SIGTERM')
-          resolve()
+        }
+        if (code === 0) {
+          record.status = 'stopped'
+          record.message = undefined
+          writeLog(record, 'system', 'Process stopped.')
+        } else {
+          fail(record, `Process exited (${terminationSignal ?? code}). Check the application logs.`)
+        }
+      })
+      await new Promise((resolve, reject) => {
+        child.once('spawn', resolve)
+        child.once('error', (error) => {
+          if (record.status !== 'stopping') fail(record, error.message)
+          reject(error)
         })
       })
       void waitUntilReady(record, port)
     } catch (error) {
-      if (record.status !== 'stopped') fail(record, error.message)
+      if (!['stopped', 'failed'].includes(record.status)) fail(record, error.message)
       throw error
     }
   }
@@ -187,29 +206,23 @@ function makeRunner() {
     return Array.from(records.values()).some((item) => item.port === port && activeStates.has(item.status))
   }
 
+  function isActive(id) {
+    return activeStates.has(records.get(id)?.status)
+  }
+
   async function terminate(record) {
     if (windows) {
       const taskkill = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe')
-      try {
-        await exec(taskkill, ['/pid', String(record.child.pid), '/t', '/f'], {
-          windowsHide: true, timeout: 8000,
-        })
-      } catch (error) {
-        if (record.status === 'stopping') {
-          record.status = 'running'
-          record.message = 'Windows could not stop this process tree. Retry Stop or close it from Task Manager.'
-          writeLog(record, 'system', record.message)
-          throw new Error(record.message, { cause: error })
-        }
-      }
-      await record.exit
-      return
+      await exec(taskkill, ['/pid', String(record.child.pid), '/t', '/f'], {
+        windowsHide: true, timeout: 8000,
+      })
+    } else {
+      signalGroup(record, 'SIGTERM')
+      await Promise.race([record.closed, delay(2_000, undefined, { ref: false })])
+      // The shell may have exited while a descendant is still using the process group.
+      signalGroup(record, 'SIGKILL')
     }
-    signalGroup(record, 'SIGTERM')
-    await Promise.race([record.exit, delay(2000)])
-    // The shell may have exited while a descendant is still using the process group.
-    signalGroup(record, 'SIGKILL')
-    await record.exit
+    await waitForProcessClose(record)
   }
 
   async function stop(id) {
@@ -221,7 +234,16 @@ function makeRunner() {
       return
     }
     record.status = 'stopping'
-    record.stopping = terminate(record)
+    record.stopping = terminate(record).then(() => {
+      record.status = 'stopped'
+      record.message = undefined
+      writeLog(record, 'system', 'Process stopped.')
+    }).catch((error) => {
+      record.status = 'running'
+      record.message = 'Could not stop the service process tree. Try stopping it again.'
+      writeLog(record, 'system', error.message)
+      throw new Error(record.message, { cause: error })
+    })
     return record.stopping
   }
 
@@ -240,7 +262,138 @@ function makeRunner() {
     return records.get(id)?.logs ?? []
   }
 
-  return { start, startExecutable, stop, stopAll, getStatus, getLogs, isPortReserved }
+  function getWorkingDirectory(id) {
+    return records.get(id)?.cwd
+  }
+
+  return { start, startExecutable, stop, stopAll, getStatus, getLogs, getWorkingDirectory, isPortReserved, isActive }
 }
 
-module.exports = { ...makeRunner(), makeRunner, validatePort, probe }
+function makeWorkspaceLifecycle({ stop, isActive, getWorkingDirectory, getStatus }) {
+  const removing = new Set()
+  const removingServices = new Set()
+  const runs = new Map()
+  const stops = new Map()
+  let switching
+  const workspaceKey = (workspace) => JSON.stringify([workspace.id, workspace.path])
+
+  async function start(workspace, application, launch) {
+    if (switching) throw new Error('Wait for the Git branch switch to finish before starting services.')
+    if (removingServices.has(application.id)) throw new Error('This service is being removed.')
+    const key = workspaceKey(workspace)
+    if (removing.has(key)) throw new Error('This workspace is being removed.')
+
+    const current = runs.get(application.id)
+    if (current && current.key !== key && (removing.has(current.key) || current.starting || isActive(application.id))) {
+      throw new Error('Stop the running service before starting this one.')
+    }
+    if (current?.starting) return current.starting
+    if (stops.has(application.id)) throw new Error('Wait for this service to stop before starting it.')
+    if (current?.key === key && isActive(application.id)) return
+
+    const run = { key, name: application.name, launch, starting: Promise.resolve().then(launch) }
+    runs.set(application.id, run)
+    try {
+      return await run.starting
+    } finally {
+      run.starting = undefined
+    }
+  }
+
+  async function stopService(id) {
+    if (switching) throw new Error('Wait for the Git branch switch to finish before stopping services.')
+    if (stops.has(id)) return stops.get(id)
+    const pending = Promise.resolve(runs.get(id)?.starting).catch(() => {}).then(() => stop(id))
+    stops.set(id, pending)
+    try {
+      return await pending
+    } finally {
+      stops.delete(id)
+    }
+  }
+
+  async function switchRepository(belongsToRepository, apply) {
+    if (switching || removing.size || removingServices.size) throw new Error('Wait for the other workspace operation before switching branches.')
+    switching = Promise.resolve().then(async () => {
+      await Promise.allSettled([...stops.values(), ...Array.from(runs.values(), (run) => run.starting)])
+      const services = []
+      for (const [id, run] of runs) {
+        if (!isActive(id)) continue
+        const directory = getWorkingDirectory(id)
+        if (await belongsToRepository(directory) && isActive(id)) services.push([id, run, directory])
+      }
+      const results = await Promise.allSettled(services.map(([id]) => stop(id)))
+      const stopped = services.filter((_, index) => results[index].status === 'fulfilled')
+      const stopFailures = services.filter((_, index) => results[index].status === 'rejected')
+
+      let result
+      let failure
+      try {
+        if (stopFailures.length) throw new Error(`Could not stop ${stopFailures.map(([, run]) => run.name).join(', ')}.`)
+        result = await apply()
+      } catch (error) {
+        failure = error
+      }
+
+      const restarts = await Promise.allSettled(stopped.map(async ([, run, directory]) => run.launch(directory)))
+      const status = getStatus()
+      const restartFailures = stopped.filter(([id], index) => restarts[index].status === 'rejected' ||
+        !['starting', 'running'].includes(status[id]?.status)).map(([, run]) => run.name)
+      const requested = stopped.length - restartFailures.length
+      const serviceOutput = [
+        requested ? `Startup requested for ${requested} previously active ${requested === 1 ? 'service' : 'services'}.` : '',
+        restartFailures.length ? `Could not restart: ${restartFailures.join(', ')}. Check Services and Live logs.` : '',
+      ].filter(Boolean).join('\n')
+      if (failure) throw new Error([failure.message, serviceOutput].filter(Boolean).join('\n'), { cause: failure })
+      if (restartFailures.length) throw new Error([result.output, serviceOutput].filter(Boolean).join('\n'))
+      return { output: [result.output, serviceOutput].filter(Boolean).join('\n') }
+    })
+    try {
+      return await switching
+    } finally {
+      switching = undefined
+    }
+  }
+
+  async function remove(resolveWorkspace, commit) {
+    const workspace = await resolveWorkspace()
+    if (!workspace) throw new Error('This workspace is unavailable.')
+    if (switching) throw new Error('Wait for the Git branch switch to finish before removing this workspace.')
+    const key = workspaceKey(workspace)
+    if (removing.has(key)) throw new Error('This workspace is already being removed.')
+    removing.add(key)
+    try {
+      const services = Array.from(runs).filter(([, run]) => run.key === key)
+      await Promise.allSettled(services.map(([, run]) => run.starting))
+      const results = await Promise.allSettled(services.map(([id]) => stop(id)))
+      const failures = services.filter((_, index) => results[index].status === 'rejected')
+      if (failures.length) {
+        throw new Error(`Could not stop ${failures.map(([, run]) => run.name).join(', ')}. Stop these services and try again.`)
+      }
+      const result = await commit()
+      for (const [id, run] of services) {
+        if (runs.get(id) === run) runs.delete(id)
+      }
+      return result
+    } finally {
+      removing.delete(key)
+    }
+  }
+
+  async function removeService(id, commit) {
+    if (switching || removingServices.has(id)) throw new Error('Wait for the other workspace operation before removing this service.')
+    removingServices.add(id)
+    try {
+      await stopService(id)
+      const result = await commit()
+      runs.delete(id)
+      return result
+    } finally {
+      removingServices.delete(id)
+    }
+  }
+
+  return { start, stop: stopService, remove, removeService, switchRepository, waitForSwitch: () => switching }
+}
+
+module.exports = { ...makeRunner(), makeRunner, makeWorkspaceLifecycle, validatePort, probe, portOpen }

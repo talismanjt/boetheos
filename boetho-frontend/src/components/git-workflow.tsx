@@ -1,14 +1,14 @@
 import {
   ArrowDownToLine, ArrowUpFromLine, Archive, Check, ChevronRight, CircleAlert, CloudDownload, FolderGit2,
-  GitBranch as BranchIcon, GitCommitHorizontal, GitPullRequestArrow, Layers3, RefreshCw, Workflow,
+  GitBranch as BranchIcon, GitCommitHorizontal, GitCommitVertical, GitPullRequestArrow, Layers3, RefreshCw, Workflow,
 } from 'lucide-react'
 import type { FormEvent } from 'react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { errorText } from '../model'
 import type { Desktop, Workspace } from '../model'
 import { Modal } from './dialog'
 import { layoutHistory } from './git-workflow-model'
-import type { GitAction, GitSnapshot } from './git-workflow-model'
+import type { GitAction, GitBranch, GitOrientation, GitSnapshot } from './git-workflow-model'
 import { Button } from './ui/button'
 import './git-workflow.css'
 
@@ -16,51 +16,87 @@ type History = Pick<GitSnapshot, 'branches' | 'commits' | 'head' | 'historyTrunc
 
 const formatDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
 
-function CommitHistory({ branches, commits, head, historyTruncated }: History) {
-  const { links, nodes, width, height, overflow } = layoutHistory(commits)
+function CommitHistory({ branches, commits, head, historyTruncated, selectedHash, onSelect }: History & {
+  selectedHash: string | null
+  onSelect: (hash: string) => void
+}) {
+  const [orientation, setOrientation] = useState<GitOrientation>('vertical')
+  const scroll = useRef<HTMLDivElement>(null)
+  const selectedButton = useRef<HTMLButtonElement>(null)
+  const { links, nodes, width, height, step, overflow } = layoutHistory(commits, orientation)
+  const horizontal = orientation === 'horizontal'
+  const selected = commits.find(({ hash }) => hash === selectedHash)
   const decorations = new Map<string, string[]>()
   for (const branch of branches) {
     const matching = decorations.get(branch.hash) ?? []
     if (matching.length < 3) decorations.set(branch.hash, [...matching, branch.name])
   }
 
+  useEffect(() => {
+    if (!scroll.current || !selectedButton.current) return
+    const viewport = scroll.current.getBoundingClientRect()
+    const button = selectedButton.current.getBoundingClientRect()
+    if (horizontal) {
+      if (button.left < viewport.left) scroll.current.scrollLeft += button.left - viewport.left
+      else if (button.right > viewport.right) scroll.current.scrollLeft += button.right - viewport.right
+    } else if (button.top < viewport.top) scroll.current.scrollTop += button.top - viewport.top
+    else if (button.bottom > viewport.bottom) scroll.current.scrollTop += button.bottom - viewport.bottom
+  }, [selectedHash, horizontal])
+
   return (
     <section className="git-card git-history" aria-labelledby="git-history-title">
       <div className="git-section-heading">
         <GitCommitHorizontal aria-hidden="true" />
-        <div><h2 id="git-history-title">Commit graph</h2><p>Local and remote-tracking branches</p></div>
-        <span className="git-count">{commits.length}</span>
+        <div><h2 id="git-history-title">Commit graph</h2><p>{commits.length} {commits.length === 1 ? 'commit' : 'commits'} · Local and remote-tracking branches</p></div>
+        {commits.length > 0 && <div className="git-orientation" role="group" aria-label="Commit graph layout">
+          <Button size="sm" variant="outline" aria-pressed={!horizontal} onClick={() => setOrientation('vertical')}>
+            <GitCommitVertical aria-hidden="true" /> Vertical
+          </Button>
+          <Button size="sm" variant="outline" aria-pressed={horizontal} onClick={() => setOrientation('horizontal')}>
+            <GitCommitHorizontal aria-hidden="true" /> Horizontal
+          </Button>
+        </div>}
       </div>
       {commits.length === 0 ? <p className="git-empty">Your first commit will appear here.</p> : (
-        <div className="git-graph-scroll">
-          <div className="git-graph" style={{ gridTemplateColumns: `${width}px minmax(0, 1fr)` }}>
+        <div ref={scroll} className="git-graph-scroll" tabIndex={0} aria-label="Scrollable commit graph" role="region">
+          <div className={`git-graph${horizontal ? ' git-graph-horizontal' : ''}`}
+            style={horizontal ? { width } : { gridTemplateColumns: `${width}px minmax(12rem, 1fr)` }}>
             <svg className="git-graph-lines" width={width} height={height} aria-hidden="true">
               {links.map(({ key, d, lane }) => (
                 <path key={key} d={d} className={`git-lane git-lane-${lane % 5}`} />
               ))}
               {nodes.map(({ hash, x, y, lane, merge }) => (
                 <circle key={hash} cx={x} cy={y} r={hash === head ? 5.25 : merge ? 4.5 : 3.4}
-                  className={`git-node git-lane-${lane % 5}${hash === head ? ' git-head-node' : ''}`} />
+                  className={`git-node git-lane-${lane % 5}${hash === head ? ' git-head-node' : ''}${hash === selectedHash ? ' git-selected-node' : ''}`} />
               ))}
             </svg>
-            <ol className="git-commit-list" aria-label="Recent commits">
+            <ol className="git-commit-list" aria-label="Recent commits" style={horizontal ? { gridAutoColumns: step } : undefined}>
               {commits.map(({ hash, shortHash, parents, author, date, subject }) => (
                 <li key={hash} className="git-commit">
-                  <span className="git-commit-subject" title={subject || undefined}>{subject || '(No subject)'}</span>
-                  <div className="git-commit-meta">
-                    <code title={hash}>{shortHash}</code>
-                    <span title={author}>{author || 'Unknown author'}</span>
-                    <time dateTime={date}>{Number.isNaN(Date.parse(date)) ? 'Unknown date' : formatDate.format(new Date(date))}</time>
-                    {parents.length > 1 && <span>Merge</span>}
-                    {head === hash && <span className="git-ref git-ref-current">HEAD</span>}
-                    {decorations.get(hash)?.map((name, index) => <span key={`${index}:${name}`} className="git-ref" title={name}>{name}</span>)}
-                  </div>
+                  <button ref={hash === selectedHash ? selectedButton : undefined} type="button" className="git-commit-button"
+                    aria-pressed={hash === selectedHash} onClick={() => onSelect(hash)}>
+                    <span className="git-commit-subject" title={subject || undefined}>{subject || '(No subject)'}</span>
+                    <span className="git-commit-meta">
+                      <code title={hash}>{shortHash}</code>
+                      {head === hash && <span className="git-ref git-ref-current">HEAD</span>}
+                      {parents.length > 1 && <span>Merge</span>}
+                      {decorations.get(hash)?.map((name, index) => <span key={`${index}:${name}`} className="git-ref" title={name}>{name}</span>)}
+                      {!horizontal && <span title={author}>{author || 'Unknown author'}</span>}
+                      {!horizontal && <time dateTime={date}>{Number.isNaN(Date.parse(date)) ? 'Unknown date' : formatDate.format(new Date(date))}</time>}
+                    </span>
+                  </button>
                 </li>
               ))}
             </ol>
           </div>
         </div>
       )}
+      {selected && <div className="git-commit-detail" aria-label="Selected commit">
+        <strong>{selected.subject || '(No subject)'}</strong>
+        <span><code title={selected.hash}>{selected.shortHash}</code> · {selected.author || 'Unknown author'} · {Number.isNaN(Date.parse(selected.date)) ? 'Unknown date' : formatDate.format(new Date(selected.date))}</span>
+        <span>{selected.parents.length ? `Parent${selected.parents.length === 1 ? '' : 's'} ${selected.parents.map((parent) => parent.slice(0, 7)).join(', ')}` : 'Root commit'}</span>
+      </div>}
+      {selectedHash && !selected && commits.length > 0 && <p className="git-panel-note">The selected branch tip is outside the visible commit history.</p>}
       {(historyTruncated || overflow) && (
         <p className="git-panel-note">
           {historyTruncated && 'Showing the latest 60 commits. '}
@@ -75,7 +111,7 @@ type Dialog = 'create-branch' | 'switch' | 'rebase' | 'push' | 'pull' | 'publish
 
 const actionCopy: Record<Dialog, { title: string; description: string; label: string }> = {
   'create-branch': { title: 'Start a feature branch', description: 'Create a local branch from the current commit. Publish it when you’re ready to share.', label: 'Create branch' },
-  switch: { title: 'Switch branch', description: 'Check out an existing local branch in this working tree.', label: 'Switch branch' },
+  switch: { title: 'Switch branch', description: 'Boetheos stops active services in this repository, checks out the selected branch, then starts those services again.', label: 'Switch branch' },
   rebase: { title: 'Rebase current branch', description: 'Replay commits onto the selected base. Rebase rewrites commit IDs. Coordinate first if others use this branch.', label: 'Rebase branch' },
   push: { title: 'Push to upstream', description: 'Send the current branch to its configured upstream. Git will reject a non-fast-forward push.', label: 'Push commits' },
   pull: { title: 'Pull from upstream', description: 'Fetch updates and move this branch forward when its history can fast-forward. Diverged branches require a separate reconciliation.', label: 'Pull commits' },
@@ -87,15 +123,15 @@ const actionCopy: Record<Dialog, { title: string; description: string; label: st
   'rebase-abort': { title: 'Abort rebase', description: 'Return to the original branch state. Conflict resolutions made during this rebase will be discarded.', label: 'Abort rebase' },
 }
 
-function GitActionModal({ action, snapshot, onClose, onRun }: {
+function GitActionModal({ action, snapshot, switchTarget, onClose, onRun }: {
   action: Dialog
   snapshot: GitSnapshot
+  switchTarget?: GitBranch
   onClose: () => void
   onRun: (action: GitAction) => void
 }) {
   const copy = actionCopy[action]
-  const branchOptions = snapshot.branches.filter((branch) => branch.ref !== `refs/heads/${snapshot.branch}` &&
-    (action !== 'switch' || branch.ref.startsWith('refs/heads/')))
+  const branchOptions = snapshot.branches.filter((branch) => branch.ref !== `refs/heads/${snapshot.branch}`)
   const defaultBase = ['origin/main', 'origin/master', 'main', 'master', 'origin/develop', 'develop']
     .map((preferred) => branchOptions.find(({ name }) => name === preferred)).find(Boolean)
   const [ref, setRef] = useState(action === 'rebase' && defaultBase ? defaultBase.ref : branchOptions[0]?.ref ?? '')
@@ -118,8 +154,10 @@ function GitActionModal({ action, snapshot, onClose, onRun }: {
         onRun({ action, ref: value.trim() })
         break
       case 'rebase':
-      case 'switch':
         if (chosenBranch) onRun({ action, ref, target: chosenBranch.hash })
+        break
+      case 'switch':
+        if (switchTarget) onRun({ action, ref: switchTarget.ref, target: switchTarget.hash })
         break
       case 'push':
       case 'pull':
@@ -144,12 +182,18 @@ function GitActionModal({ action, snapshot, onClose, onRun }: {
         {action === 'create-branch' && (
           <label>Branch name<input value={value} placeholder="feat/workspace-tools" maxLength={198} required onChange={(event) => setValue(event.target.value)} /></label>
         )}
-        {(action === 'rebase' || action === 'switch') && (
-          <label>{action === 'rebase' ? 'Base branch' : 'Local branch'}
+        {action === 'rebase' && (
+          <label>Base branch
             <select value={ref} required onChange={(event) => setRef(event.target.value)}>
               {branchOptions.map((branch) => <option value={branch.ref} key={branch.ref}>{branch.name} · {branch.hash.slice(0, 7)}</option>)}
             </select>
           </label>
+        )}
+        {action === 'switch' && switchTarget && (
+          <dl className="git-action-target">
+            <div><dt>Current branch</dt><dd><code>{snapshot.branch ?? 'Detached HEAD'}</code></dd></div>
+            <div><dt>Switch to</dt><dd><code>{switchTarget.name} · {switchTarget.hash.slice(0, 7)}</code></dd></div>
+          </dl>
         )}
         {(action === 'push' || action === 'pull') && (
           <dl className="git-action-target">
@@ -179,7 +223,8 @@ function GitActionModal({ action, snapshot, onClose, onRun }: {
         )}
         <div className="git-modal-actions">
           <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-          <Button type="submit" disabled={action === 'stash' && !includeUntracked && snapshot.changes.every(({ code }) => code === '??')}>{copy.label}</Button>
+          <Button type="submit" disabled={(action === 'stash' && !includeUntracked && snapshot.changes.every(({ code }) => code === '??')) ||
+            (action === 'switch' && !switchTarget)}>{copy.label}</Button>
         </div>
       </form>
     </Modal>
@@ -238,10 +283,12 @@ function ChangeList({ snapshot, blocked, onAction, onDialog }: {
 
 function RepositoryWorkflow({ desktop, workspacePath, projectPath }: { desktop: Desktop; workspacePath: string; projectPath: string }) {
   const [snapshot, setSnapshot] = useState<GitSnapshot>()
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState<GitAction['action']>()
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState<{ error: boolean; text: string }>()
   const [dialog, setDialog] = useState<Dialog>()
+  const [previewRef, setPreviewRef] = useState<string>()
+  const [commitHash, setCommitHash] = useState<string>()
 
   useEffect(() => {
     let current = true
@@ -259,7 +306,8 @@ function RepositoryWorkflow({ desktop, workspacePath, projectPath }: { desktop: 
       setSnapshot(await desktop.getGitSnapshot(workspacePath, projectPath))
     } catch (error) {
       setSnapshot(undefined)
-      if (clear) setMessage({ error: true, text: errorText(error) })
+      const detail = `Could not read the current repository state. ${errorText(error)}`
+      setMessage((previous) => ({ error: true, text: previous ? `${previous.text}\n${detail}` : detail }))
     } finally {
       setLoading(false)
     }
@@ -267,36 +315,79 @@ function RepositoryWorkflow({ desktop, workspacePath, projectPath }: { desktop: 
 
   async function run(action: GitAction) {
     if (!snapshot || busy || loading) return
-    setBusy(true)
+    setBusy(action.action)
     setDialog(undefined)
     setMessage(undefined)
     try {
       const result = await desktop.runGitAction(workspacePath, projectPath, { ...action, revision: snapshot.revision })
       setMessage({ error: false, text: result.output || 'Git action completed.' })
+      if (action.action === 'switch' || action.action === 'create-branch') {
+        setPreviewRef(undefined)
+        setCommitHash(undefined)
+      }
     } catch (error) {
       setMessage({ error: true, text: errorText(error) })
     } finally {
       await refresh(false)
-      setBusy(false)
+      setBusy(undefined)
     }
   }
 
-  const blocked = busy || loading
+  const blocked = !!busy || loading
   const dirty = (snapshot?.changesTotal ?? 0) > 0
   const hasConflict = snapshot?.changes.some(({ conflict }) => conflict)
   const inOperation = !!snapshot?.operation || hasConflict
   const canSync = !!snapshot?.head && !!snapshot.branch && !!snapshot.remote && !!snapshot.remoteRef &&
     snapshot.remotes.includes(snapshot.remote) && !blocked && !inOperation
   const canPublish = !!snapshot?.branch && !!snapshot.head && !snapshot.upstream && !!snapshot.remotes.length && !blocked && !inOperation
+  const currentRef = snapshot?.branch && `refs/heads/${snapshot.branch}`
+  const localBranches = snapshot?.branches.filter(({ ref }) => ref.startsWith('refs/heads/')) ?? []
+  const remoteBranches = snapshot?.branches.filter(({ ref }) => ref.startsWith('refs/remotes/')) ?? []
+  const previewBranch = snapshot?.branches.find(({ ref }) => ref === previewRef)
+  const selectValue = previewBranch?.ref ?? localBranches.find(({ ref }) => ref === currentRef)?.ref ?? ''
+  const switchTarget = localBranches.find(({ ref }) => ref === selectValue && ref !== currentRef)
+  const canSwitch = Boolean(switchTarget) && !blocked && !dirty && !inOperation
+  const previewedCommit = commitHash ?? previewBranch?.hash ?? snapshot?.head ?? null
 
   return (
-    <div className="git-workflow" aria-busy={busy || loading}>
-      <div className="git-repository-title">
-        <div><FolderGit2 aria-hidden="true" /><code title={snapshot?.root}>{snapshot?.root ?? projectPath}</code></div>
-        <Button size="sm" variant="outline" disabled={blocked} onClick={() => { void refresh() }}>
-          <RefreshCw className={blocked ? 'git-spinner' : undefined} />Refresh
-        </Button>
-      </div>
+    <div className="git-workflow">
+      <section className="git-card git-repository" aria-label="Repository and branch selection">
+        <div className="git-repository-title">
+          <div><FolderGit2 aria-hidden="true" /><code title={snapshot?.root ?? projectPath}>{snapshot?.root ?? projectPath}</code></div>
+          <Button size="sm" variant="outline" disabled={blocked} onClick={() => { void refresh() }}>
+            <RefreshCw className={blocked ? 'git-spinner' : undefined} />Refresh
+          </Button>
+        </div>
+        {snapshot && <div className="git-branch-toolbar">
+          <div className="git-branch-current">
+            <span>Checked out</span>
+            <strong title={snapshot.branch ?? undefined}><BranchIcon aria-hidden="true" />{snapshot.branch ?? 'Detached HEAD'}</strong>
+          </div>
+          <label>Preview branch<select value={selectValue} disabled={blocked || !snapshot.branches.length} onChange={(event) => {
+            setPreviewRef(event.target.value || undefined)
+            setCommitHash(undefined)
+          }}>
+            {!localBranches.some(({ ref }) => ref === currentRef) && <option value="">{snapshot.branches.length ? 'Choose a branch' : 'No branches available'}</option>}
+            {localBranches.length > 0 && <optgroup label="Local branches">
+              {localBranches.map(({ ref, name }) => <option key={ref} value={ref}>{name}{ref === currentRef ? ' (current)' : ''}</option>)}
+            </optgroup>}
+            {remoteBranches.length > 0 && <optgroup label="Remote-tracking branches">
+              {remoteBranches.map(({ ref, name }) => <option key={ref} value={ref}>{name}</option>)}
+            </optgroup>}
+          </select></label>
+          <Button size="sm" aria-disabled={!canSwitch} onClick={() => { if (canSwitch) setDialog('switch') }}>
+            <BranchIcon aria-hidden="true" /> Switch branch
+          </Button>
+        </div>}
+        {snapshot && (busy === 'switch' || dirty || inOperation || previewBranch?.ref.startsWith('refs/remotes/') || snapshot.branchesTruncated) &&
+          <p className="git-panel-note git-branch-note" role={busy === 'switch' ? 'status' : undefined}>
+            {busy === 'switch' ? 'Switching branches and restarting affected services…'
+              : inOperation ? 'Finish the current Git operation before switching branches.'
+              : dirty ? 'Commit or stash your working changes before switching branches.'
+              : previewBranch?.ref.startsWith('refs/remotes/') ? 'Choose a local branch to switch.'
+              : 'Showing up to 250 branch references of each type.'}
+          </p>}
+      </section>
       {message && (
         <div className={`git-message${message.error ? ' git-error' : ''}`} role={message.error ? 'alert' : 'status'}>
           {message.error ? <CircleAlert aria-hidden="true" /> : <Check aria-hidden="true" />}
@@ -306,6 +397,24 @@ function RepositoryWorkflow({ desktop, workspacePath, projectPath }: { desktop: 
       {!snapshot && !message && <p className="git-empty" role="status">Reading repository…</p>}
       {snapshot && (
         <>
+          {inOperation && (
+            <div className="git-message git-error" role="status">
+              <CircleAlert aria-hidden="true" />
+              <div>
+                <strong>{snapshot.operation ? `${snapshot.operation[0].toUpperCase()}${snapshot.operation.slice(1)} in progress` : 'Git conflicts need attention'}</strong>
+                <p>{snapshot.operation === 'rebase'
+                  ? 'Resolve the affected files in your editor, then stage them in Working tree and continue the rebase.'
+                  : 'Resolve and stage the affected files, and use Git to finish the operation.'}</p>
+                {snapshot.operation === 'rebase' && (
+                  <div className="git-inline-actions">
+                    <Button size="sm" disabled={blocked || hasConflict} onClick={() => { void run({ action: 'rebase-continue' }) }}>Continue rebase</Button>
+                    <Button size="sm" variant="outline" disabled={blocked} onClick={() => setDialog('rebase-abort')}>Abort rebase</Button>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+          <CommitHistory {...snapshot} selectedHash={previewedCommit} onSelect={setCommitHash} />
           <section className="git-card git-flow" aria-labelledby="git-flow-title">
             <div className="git-section-heading">
               <Workflow aria-hidden="true" />
@@ -325,26 +434,9 @@ function RepositoryWorkflow({ desktop, workspacePath, projectPath }: { desktop: 
               <div><dt>Relative to upstream</dt><dd>{snapshot.ahead === null ? '—' : `${snapshot.ahead} ahead · ${snapshot.behind} behind`}</dd></div>
             </dl>
           </section>
-          {inOperation && (
-            <div className="git-message git-error" role="status">
-              <CircleAlert aria-hidden="true" />
-              <div>
-                <strong>{snapshot.operation ? `${snapshot.operation[0].toUpperCase()}${snapshot.operation.slice(1)} in progress` : 'Git conflicts need attention'}</strong>
-                <p>{snapshot.operation === 'rebase'
-                  ? 'Resolve the affected files in your editor, then stage them in Working tree and continue the rebase.'
-                  : 'Resolve and stage the affected files, and use Git to finish the operation.'}</p>
-                {snapshot.operation === 'rebase' && (
-                  <div className="git-inline-actions">
-                    <Button size="sm" disabled={blocked || hasConflict} onClick={() => { void run({ action: 'rebase-continue' }) }}>Continue rebase</Button>
-                    <Button size="sm" variant="outline" disabled={blocked} onClick={() => setDialog('rebase-abort')}>Abort rebase</Button>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
           <div className="git-workflow-grid">
-            <CommitHistory {...snapshot} />
-            <aside className="git-tools" aria-label="Repository tools">
+            <ChangeList key={snapshot.revision} snapshot={snapshot} blocked={blocked} onAction={(action) => { void run(action) }} onDialog={setDialog} />
+            <aside aria-label="Repository tools">
               <section className="git-card" aria-labelledby="git-tools-title">
                 <div className="git-section-heading"><BranchIcon aria-hidden="true" /><div><h2 id="git-tools-title">Repository actions</h2><p>{snapshot.branches.length} branch references</p></div></div>
                 <div className="git-action-buttons">
@@ -354,12 +446,11 @@ function RepositoryWorkflow({ desktop, workspacePath, projectPath }: { desktop: 
                     ? <Button size="sm" variant="outline" disabled={!canSync} onClick={() => setDialog('push')}><ArrowUpFromLine /> Push</Button>
                     : <Button size="sm" variant="outline" disabled={!canPublish} onClick={() => setDialog('publish')}><ArrowUpFromLine /> Publish</Button>}
                   <Button size="sm" variant="outline" disabled={blocked || inOperation || !snapshot.head} onClick={() => setDialog('create-branch')}>New branch</Button>
-                  <Button size="sm" variant="outline" disabled={blocked || inOperation || dirty || !snapshot.branches.some(({ ref }) => ref.startsWith('refs/heads/') && ref !== `refs/heads/${snapshot.branch}`)} onClick={() => setDialog('switch')}>Switch branch</Button>
                   <Button size="sm" variant="outline" disabled={blocked || inOperation || dirty || !snapshot.branch || !snapshot.branches.some(({ ref }) => ref !== `refs/heads/${snapshot.branch}`)} onClick={() => setDialog('rebase')}>Rebase</Button>
                   <Button size="sm" variant="outline" disabled={blocked || inOperation || !dirty || !snapshot.head} onClick={() => setDialog('stash')}><Archive /> Stash</Button>
                   <Button size="sm" variant="outline" disabled={blocked || inOperation || dirty || !snapshot.stashes.length} onClick={() => setDialog('stash-apply')}>Apply stash ({snapshot.stashes.length})</Button>
                 </div>
-                {dirty && <p className="git-panel-note">Commit or stash your changes to pull, switch branches, rebase, or apply a stash.</p>}
+                {dirty && <p className="git-panel-note">Commit or stash your changes to pull, rebase, or apply a stash.</p>}
                 {snapshot.branches.length > 0 && (
                   <details className="git-branches">
                     <summary>Branch references</summary>
@@ -370,18 +461,18 @@ function RepositoryWorkflow({ desktop, workspacePath, projectPath }: { desktop: 
                   </details>
                 )}
               </section>
-              <ChangeList key={snapshot.revision} snapshot={snapshot} blocked={blocked} onAction={(action) => { void run(action) }} onDialog={setDialog} />
             </aside>
           </div>
         </>
       )}
-      {dialog && snapshot && <GitActionModal action={dialog} snapshot={snapshot} onClose={() => setDialog(undefined)} onRun={(action) => { void run(action) }} />}
+      {dialog && snapshot && <GitActionModal action={dialog} snapshot={snapshot} switchTarget={switchTarget}
+        onClose={() => setDialog(undefined)} onRun={(action) => { void run(action) }} />}
     </div>
   )
 }
 
-export function GitWorkflow({ desktop, workspace }: { desktop: Desktop; workspace: Workspace | undefined }) {
-  const [selected, setSelected] = useState<string>()
+export function GitWorkflow({ desktop, workspace, initialProject }: { desktop: Desktop; workspace: Workspace | undefined; initialProject?: string }) {
+  const [selected, setSelected] = useState(initialProject)
   if (!workspace) return <p className="git-empty">Open a workspace to inspect its Git repositories.</p>
   const projects = new Map([[workspace.path, 'Workspace folder']])
   for (const application of workspace.applications) {

@@ -60,6 +60,15 @@ async function repository(workspacePath, projectPath) {
   return inside(workspacePath, root)
 }
 
+async function belongsToRepository(root, directory) {
+  if (!directory) return false
+  const relative = path.relative(root, directory)
+  if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) return false
+  const { stdout } = await git(directory, ['rev-parse', '--show-toplevel'])
+  const serviceRoot = await fs.realpath(stdout.replace(/\r?\n$/, ''))
+  return lockKey(serviceRoot) === lockKey(root)
+}
+
 function splitRows(stdout, size) {
   const parts = stdout.split('\0')
   const rows = []
@@ -259,7 +268,7 @@ async function actionArgs(root, state, request) {
     }
     case 'switch':
       await exactRef(root, ref, target, 'refs/heads/')
-      return ['switch', '--no-guess', '--', ref.slice('refs/heads/'.length)]
+      return ['switch', '--no-guess', '--no-overwrite-ignore', '--', ref.slice('refs/heads/'.length)]
     case 'create-branch':
       if (!state.head) throw new Error('Create an initial commit before starting a feature branch.')
       if (!refPattern.test(ref ?? '')) throw new Error('Use a branch name like feat/workspace-tools.')
@@ -301,7 +310,20 @@ async function actionArgs(root, state, request) {
   }
 }
 
-async function runGitAction(workspacePath, projectPath, request) {
+function actionError(error) {
+  if (error.killed) return new Error('The Git command timed out. Refresh to inspect the repository before retrying.')
+  if (error.stderr || error.stdout) {
+    return new Error(safeOutput([error.stderr, error.stdout].filter(Boolean).join('\n')) || 'The Git command failed.')
+  }
+  return error
+}
+
+async function gitActionOutput(root, args) {
+  const { stdout, stderr } = await git(root, args, 60_000)
+  return { output: safeOutput([stdout, stderr].filter(Boolean).join('\n')) }
+}
+
+async function runGitAction(workspacePath, projectPath, request, switchServices) {
   if (!request || typeof request !== 'object') throw new Error('Choose a Git action.')
   const root = await repository(workspacePath, projectPath)
   const key = lockKey(root)
@@ -311,14 +333,27 @@ async function runGitAction(workspacePath, projectPath, request) {
     const state = await gitState(root)
     if (request.revision !== state.revision) throw new Error('Repository state changed. Refresh and review before retrying.')
     const args = await actionArgs(root, state, request)
-    const { stdout, stderr } = await git(root, args, 60_000)
-    return { output: safeOutput([stdout, stderr].filter(Boolean).join('\n')) }
-  } catch (error) {
-    if (error.killed) throw new Error('The Git command timed out. Refresh to inspect the repository before retrying.')
-    if (error.stderr || error.stdout) {
-      throw new Error(safeOutput([error.stderr, error.stdout].filter(Boolean).join('\n')) || 'The Git command failed.')
+    if (request.action !== 'switch') return await gitActionOutput(root, args)
+    if (request.ref === `refs/heads/${state.branch}`) return { output: `Already on ${state.branch}.` }
+    if (!switchServices) return await gitActionOutput(root, args)
+    try {
+      return await switchServices((directory) => belongsToRepository(root, directory), async () => {
+        // Service shutdown takes time. Check again for changes made outside Boetheos.
+        const current = await gitState(root)
+        if (state.revision !== current.revision) throw new Error('Repository state changed during shutdown. Refresh and review before retrying.')
+        try {
+          return await gitActionOutput(root, await actionArgs(root, current, request))
+        } catch (error) {
+          throw actionError(error)
+        }
+      })
+    } catch (error) {
+      const branch = await gitOptional(root, ['symbolic-ref', '--short', '-q', 'HEAD']).catch(() => null)
+      const current = branch === null ? '' : `\nCurrent checkout: ${branch || 'detached HEAD'}.`
+      throw new Error(actionError(error).message + current, { cause: error })
     }
-    throw error
+  } catch (error) {
+    throw actionError(error)
   } finally {
     active.delete(key)
   }
