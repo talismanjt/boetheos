@@ -13,9 +13,9 @@ I built Boetheos because starting a project often meant opening four terminals: 
 ![Six live service logs side by side in Boetheos](docs/evidence/live-logs-0.3.png)
 
 <details>
-<summary>Watch the 14-second tour · Logs, Architecture, Documents, and Git</summary>
+<summary>Watch the 14-second tour · Live logs, Git history, stashes, and terminal settings</summary>
 
-![Boetheos cycling through live logs, the project tree, Markdown documents, and Git history](docs/evidence/workspace-tour.gif)
+![Live logs and Git history, followed by the v0.7.0 stash dialog and terminal picker](docs/evidence/workspace-tour.gif)
 
 </details>
 
@@ -49,6 +49,15 @@ The v0.7.0 installers include Laravel and its PHP dependencies. Follow the [inst
 See [architecture and scalability](docs/architecture.md) for ownership boundaries and the [Enterprise Feature Development sprint](docs/enterprise-sprint.md) for verification and rollout gates.
 
 ## Screenshots
+
+### New in v0.7.0 Beta
+
+| [Restore a Git stash](docs/evidence/stash-pop-0.7.png) | [Choose your terminal](docs/evidence/terminal-picker-0.7.png) |
+| --- | --- |
+| ![Pop a named stash onto the current branch](docs/evidence/stash-pop-0.7.png) | ![Terminal app selection in App settings](docs/evidence/terminal-picker-0.7.png) |
+| **Apply** keeps the stash. **Pop** removes it after a successful restore. | Open a service folder in your preferred macOS or Windows terminal. |
+
+### Workspace views from v0.3.0
 
 | [Markdown documents](docs/evidence/documents-0.3.png) | [Environment variables](docs/evidence/env-editor-0.3.png) |
 | --- | --- |

@@ -6,10 +6,14 @@
 
 **App settings → Choose terminal app** opens the native picker for a macOS `.app` or Windows `.exe`. Service rows open the chosen app with the service folder, and you can restore the built-in terminal from Settings.
 
-| Local beta installer | SHA-256 |
+![Boetheos workspace tour featuring Git stashes and terminal settings](evidence/workspace-tour.gif)
+
+[Git stash preview](evidence/stash-pop-0.7.png) · [Terminal picker preview](evidence/terminal-picker-0.7.png) · [GitHub Releases](https://github.com/talismanjt/boetheos/releases)
+
+| Beta installer | SHA-256 |
 | --- | --- |
-| [macOS Apple Silicon disk image](../boetho-frontend/release/0.7.0/Boetheos-0.7.0-arm64.dmg) | `625cb12e0787c688560a1e6ad22b81e7240de91dc27d0c0a788cf086b585b0df` |
-| [Windows x64 installer](../boetho-frontend/release/0.7.0/windows/Boetheos-Setup-0.7.0-x64.exe) | `dd13cc243eed4d98ba89666177fdce509509114498b3919d7d8e86dac6e35feb` |
+| `Boetheos-0.7.0-arm64.dmg` | `625cb12e0787c688560a1e6ad22b81e7240de91dc27d0c0a788cf086b585b0df` |
+| `Boetheos-Setup-0.7.0-x64.exe` | `dd13cc243eed4d98ba89666177fdce509509114498b3919d7d8e86dac6e35feb` |
 
 [Workspace guide](workspace-guide.md) · [Installation](install.md) · [Enterprise gate evidence](enterprise-sprint.md#git-stashes-and-terminal-picker)
 
