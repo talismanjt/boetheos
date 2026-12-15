@@ -29,12 +29,12 @@ I built Boetheos because starting a project often meant opening four terminals: 
 
 ## Downloads
 
-[Get the v0.7.0 Beta source](https://github.com/talismanjt/boetheos/tree/v0.7.0) or check [GitHub Releases](https://github.com/talismanjt/boetheos/releases) for installers. The older v0.3.0 packages below require PostgreSQL.
+[Boetheos v0.7.0 Beta](https://github.com/talismanjt/boetheos/releases/tag/v0.7.0) · [Source code](https://github.com/talismanjt/boetheos/tree/v0.7.0)
 
 | Platform | Package |
 | --- | --- |
-| macOS Apple Silicon | [Download Boetheos 0.3.0 for macOS](https://github.com/talismanjt/boetheos/releases/download/v0.3.0/Boetheos-0.3.0-arm64.dmg) |
-| Windows x64 | [Download Boetheos 0.3.0 for Windows](https://github.com/talismanjt/boetheos/releases/download/v0.3.0/Boetheos-Setup-0.3.0-x64.exe) |
+| macOS Apple Silicon | [Download Boetheos 0.7.0 for macOS](https://github.com/talismanjt/boetheos/releases/download/v0.7.0/Boetheos-0.7.0-arm64.dmg) |
+| Windows x64 | [Download Boetheos 0.7.0 for Windows](https://github.com/talismanjt/boetheos/releases/download/v0.7.0/Boetheos-Setup-0.7.0-x64.exe) |
 
 The v0.7.0 installers include Laravel and its PHP dependencies. Follow the [installation guide](docs/install.md) to configure PHP once. Boetheos opens directly to Home and starts its private local API. A fresh desktop install stores workspaces in SQLite.
 

@@ -4,12 +4,12 @@ Boetheos includes a native Electron client and its Laravel application. Install 
 
 ## Download
 
-Check [GitHub Releases](https://github.com/talismanjt/boetheos/releases) for v0.7.0 Beta. The older installers below require PostgreSQL rather than SQLite.
+[Boetheos v0.7.0 Beta](https://github.com/talismanjt/boetheos/releases/tag/v0.7.0) · [Source code](https://github.com/talismanjt/boetheos/tree/v0.7.0)
 
 | Platform | Package |
 | --- | --- |
-| macOS, Apple Silicon | [Boetheos 0.3.0 disk image](https://github.com/talismanjt/boetheos/releases/download/v0.3.0/Boetheos-0.3.0-arm64.dmg) |
-| Windows, x64 | [Boetheos 0.3.0 installer](https://github.com/talismanjt/boetheos/releases/download/v0.3.0/Boetheos-Setup-0.3.0-x64.exe) |
+| macOS, Apple Silicon | [Boetheos 0.7.0 disk image](https://github.com/talismanjt/boetheos/releases/download/v0.7.0/Boetheos-0.7.0-arm64.dmg) |
+| Windows, x64 | [Boetheos 0.7.0 installer](https://github.com/talismanjt/boetheos/releases/download/v0.7.0/Boetheos-Setup-0.7.0-x64.exe) |
 
 On macOS, open the disk image and drag **Boetheos** to **Applications**. On Windows, run the installer and open **Boetheos** from Start. The internal beta uses an ad-hoc macOS signature and an unsigned Windows installer. Follow your organization's approval process for these builds.
 
