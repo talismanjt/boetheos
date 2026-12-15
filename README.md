@@ -2,9 +2,30 @@
 
 <h1 align="center">Boetheos</h1>
 
-<p align="center">Start your local stack, follow its logs, and manage the workspace from one desktop window.</p>
+<p align="center">An <a href="LICENSE">open-source</a> desktop app for running local development projects on macOS and Windows.</p>
 
-<p align="center"><strong>Beta · v0.3.0</strong> &nbsp;·&nbsp; <a href="docs/workspace-guide.md">Workspace guide</a> &nbsp;·&nbsp; <a href="docs/install.md">Installation</a> &nbsp;·&nbsp; <a href="docs/releases.md">Release notes</a></p>
+<p align="center"><strong><a href="#downloads">Download v0.3.0 Beta</a></strong> &nbsp;·&nbsp; <a href="#screenshots">Screenshots</a> &nbsp;·&nbsp; <a href="#contributing">Contributing</a></p>
+
+<p align="center"><a href="docs/workspace-guide.md">Workspace guide</a> &nbsp;·&nbsp; <a href="docs/install.md">Installation</a> &nbsp;·&nbsp; <a href="docs/releases.md">Release notes</a></p>
+
+I built Boetheos because starting a project often meant opening four terminals: one for the frontend, one for the Laravel API, one for a queue worker, and one for Reverb. Now I can start them together and see what each one is doing.
+
+![Six live service logs side by side in Boetheos](docs/evidence/live-logs-0.3.png)
+
+<details>
+<summary>Watch the 14-second tour · Logs, Architecture, Documents, and Git</summary>
+
+![Boetheos cycling through live logs, the project tree, Markdown documents, and Git history](docs/evidence/workspace-tour.gif)
+
+</details>
+
+## What you can do
+
+- **Run a project.** Pick a folder, review the detected services and ports, then start or stop the whole stack or just the services you need.
+- **Trace a request.** Watch up to six log streams side by side. For example, trigger a notification in the frontend and follow it from the API to the Laravel queue worker.
+- **Change environment variables.** Edit `.env` or `.env.local` in a form with values hidden by default, or switch to the text editor for multiline settings.
+- **Check Git history.** Follow the commit graph, check the working tree, or stash and restore unfinished changes.
+- **Explore the project.** Browse the folder tree, edit Markdown, or open your preferred terminal in a service’s directory.
 
 ## Downloads
 
@@ -13,18 +34,27 @@
 | macOS Apple Silicon | [Download Boetheos 0.3.0 for macOS](https://github.com/talismanjt/boetheos/releases/download/v0.3.0/Boetheos-0.3.0-arm64.dmg) |
 | Windows x64 | [Download Boetheos 0.3.0 for Windows](https://github.com/talismanjt/boetheos/releases/download/v0.3.0/Boetheos-Setup-0.3.0-x64.exe) |
 
-The installers include Laravel and its PHP dependencies. Follow the [installation guide](docs/install.md) to configure PHP and PostgreSQL once. Boetheos then starts Laravel automatically whenever you open the app.
+Before first launch, [configure PHP 8.5 and PostgreSQL](docs/install.md#first-launch). The installers include Laravel and its PHP dependencies.
 
 ## Your first workspace
 
-1. Select your project folder and review detected frontends, Laravel apps, queue workers, and Reverb services.
-2. Save the services and choose **Start Setup**. Use **Stop Setup** for the entire workspace, or select rows to start or stop a batch.
-3. Use **Logs** to watch one, four, or six live streams. Use any service row to edit its `.env`.
-4. Open **Architecture** for the folder tree, **Documents** for Markdown, and **Git Workflow** for branch history and actions.
+1. Install your project’s dependencies. Choose **Select Folder** and review the detected commands and ports.
+2. Save the services and choose **Start Setup**. Check **Overview** to see which services are running.
+3. Open **Logs** and choose a terminal layout to follow the output. Use **Stop Setup** when you’re done.
 
-See [architecture and scalability](docs/architecture.md) for ownership boundaries and the [Enterprise Feature Development sprint](docs/enterprise-sprint.md) for verification and rollout gates.
+## Screenshots
 
-## Develop Boetheos
+| [Markdown documents](docs/evidence/documents-0.3.png) | [Environment variables](docs/evidence/env-editor-0.3.png) |
+| --- | --- |
+| ![Workspace Markdown viewer](docs/evidence/documents-0.3.png) | ![Environment editor with the APP_MODE value masked](docs/evidence/env-editor-0.3.png) |
+| **[Git history](docs/evidence/git-workflow-0.3.png)** | **[Project structure](docs/evidence/architecture-0.3.png)** |
+| ![Branch details, commit graph, and working tree](docs/evidence/git-workflow-0.3.png) | ![Project folders alongside configured services](docs/evidence/architecture-0.3.png) |
+
+## Contributing
+
+Boetheos is released under the [MIT License](LICENSE). Bug reports, documentation fixes, and pull requests are welcome. For a bug report, include your operating system, Boetheos version, and steps to reproduce the issue. Remove secrets from any logs or screenshots.
+
+### Run from source
 
 Prepare the backend and PostgreSQL using the [installation guide](docs/install.md), then run the desktop client from the source checkout.
 
