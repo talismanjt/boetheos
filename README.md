@@ -4,9 +4,9 @@
 
 <p align="center">An <a href="LICENSE">open-source</a> desktop app for running local development projects on macOS and Windows.</p>
 
-<p align="center"><strong><a href="#downloads">Download v0.3.0 Beta</a></strong> &nbsp;·&nbsp; <a href="#screenshots">Screenshots</a> &nbsp;·&nbsp; <a href="#contributing">Contributing</a></p>
+<p align="center"><strong><a href="#downloads">Downloads</a></strong> &nbsp;·&nbsp; <a href="#screenshots">Screenshots</a> &nbsp;·&nbsp; <a href="#contributing">Contributing</a></p>
 
-<p align="center"><a href="docs/workspace-guide.md">Workspace guide</a> &nbsp;·&nbsp; <a href="docs/install.md">Installation</a> &nbsp;·&nbsp; <a href="docs/releases.md">Release notes</a></p>
+<p align="center"><strong>v0.7.0 Beta</strong> &nbsp;·&nbsp; <a href="docs/workspace-guide.md">Workspace guide</a> &nbsp;·&nbsp; <a href="docs/install.md">Installation</a> &nbsp;·&nbsp; <a href="docs/releases.md">Release notes</a></p>
 
 I built Boetheos because starting a project often meant opening four terminals: one for the frontend, one for the Laravel API, one for a queue worker, and one for Reverb. Now I can start them together and see what each one is doing.
 
@@ -29,18 +29,24 @@ I built Boetheos because starting a project often meant opening four terminals: 
 
 ## Downloads
 
+[Get the v0.7.0 Beta source](https://github.com/talismanjt/boetheos/tree/v0.7.0) or check [GitHub Releases](https://github.com/talismanjt/boetheos/releases) for installers. The older v0.3.0 packages below require PostgreSQL.
+
 | Platform | Package |
 | --- | --- |
 | macOS Apple Silicon | [Download Boetheos 0.3.0 for macOS](https://github.com/talismanjt/boetheos/releases/download/v0.3.0/Boetheos-0.3.0-arm64.dmg) |
 | Windows x64 | [Download Boetheos 0.3.0 for Windows](https://github.com/talismanjt/boetheos/releases/download/v0.3.0/Boetheos-Setup-0.3.0-x64.exe) |
 
-Before first launch, [configure PHP 8.5 and PostgreSQL](docs/install.md#first-launch). The installers include Laravel and its PHP dependencies.
+The v0.7.0 installers include Laravel and its PHP dependencies. Follow the [installation guide](docs/install.md) to configure PHP once. Boetheos opens directly to Home and starts its private local API. A fresh desktop install stores workspaces in SQLite.
 
 ## Your first workspace
 
-1. Install your project’s dependencies. Choose **Select Folder** and review the detected commands and ports.
-2. Save the services and choose **Start Setup**. Check **Overview** to see which services are running.
-3. Open **Logs** and choose a terminal layout to follow the output. Use **Stop Setup** when you’re done.
+1. Install your project’s dependencies. Choose **Add workspace**, select the project folder, and check the suggested commands and ports.
+2. Save the services and choose **Start Setup**. Use **Stop Setup** for the entire workspace, or select rows to start or stop a batch.
+3. Use **Logs** to watch one, two, four, or six live streams. Edit `.env` or open a terminal from any service row. Choose the terminal app in **App settings**.
+4. Open **Architecture** for the folder tree, **Documents** for Markdown, and **Git Workflow** for branch history, branch switches, and stash actions.
+5. Open the book icon in the toolbar for the **Boetheos Playbook**, with setup instructions, everyday workflows, and troubleshooting.
+
+See [architecture and scalability](docs/architecture.md) for ownership boundaries and the [Enterprise Feature Development sprint](docs/enterprise-sprint.md) for verification and rollout gates.
 
 ## Screenshots
 
@@ -56,7 +62,7 @@ Boetheos is released under the [MIT License](LICENSE). Bug reports, documentatio
 
 ### Run from source
 
-Prepare the backend and PostgreSQL using the [installation guide](docs/install.md), then run the desktop client from the source checkout.
+Prepare the backend using the [installation guide](docs/install.md), then run the desktop client from the source checkout.
 
 ```bash
 cd boetho-frontend

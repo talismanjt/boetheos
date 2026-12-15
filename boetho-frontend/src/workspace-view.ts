@@ -1,4 +1,4 @@
-import type { ApplicationFields, ProcessStatus } from './model'
+import type { ApplicationFields, ProcessStatus, Workspace } from './model'
 
 export const logLayouts = [1, 2, 4, 6] as const
 export type LogLayout = typeof logLayouts[number]
@@ -6,6 +6,24 @@ export type LogLayout = typeof logLayouts[number]
 export function savedLogLayout(): LogLayout {
   const value = Number(localStorage.getItem('boetho.logLayout'))
   return logLayouts.find((count) => count === value) ?? 1
+}
+
+export const workspaceSelectionKey = 'boetho.workspace'
+
+export function savedWorkspaceId(workspaces: Workspace[], storage: Storage = localStorage): number | undefined {
+  const ids = new Set(workspaces.map(({ id }) => id))
+  const current = Number(storage.getItem(workspaceSelectionKey))
+  if (ids.has(current)) return current
+
+  const legacy = new Set<number>()
+  for (let index = 0; index < storage.length; index++) {
+    const key = storage.key(index)
+    if (!key || !/^boetho\.workspace\.\d+$/.test(key)) continue
+    const id = Number(storage.getItem(key))
+    if (ids.has(id)) legacy.add(id)
+    if (legacy.size > 1) return undefined
+  }
+  return legacy.values().next().value
 }
 
 export function working(status?: ProcessStatus) {
@@ -25,6 +43,6 @@ export function commandWithPort(command: string, previous: number | null, next: 
 
 export function sameDiscovery(application: ApplicationFields, discovered: ApplicationFields) {
   if (application.path !== discovered.path) return false
-  return application.name === discovered.name
+  return application.command === discovered.command
     || commandWithPort(application.command, application.port, discovered.port) === discovered.command
 }

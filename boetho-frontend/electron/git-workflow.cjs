@@ -10,6 +10,7 @@ const active = new Set()
 const commitLimit = 60
 const refLimit = 250
 const pathLimit = 1_000
+const stashLimit = 50
 const refPattern = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,197}$/
 const hashPattern = /^[a-f0-9]{40}(?:[a-f0-9]{24})?$/
 const conflicts = new Set(['DD', 'AU', 'UD', 'UA', 'DU', 'AA', 'UU'])
@@ -60,6 +61,15 @@ async function repository(workspacePath, projectPath) {
   return inside(workspacePath, root)
 }
 
+async function belongsToRepository(root, directory) {
+  if (!directory) return false
+  const relative = path.relative(root, directory)
+  if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) return false
+  const { stdout } = await git(directory, ['rev-parse', '--show-toplevel'])
+  const serviceRoot = await fs.realpath(stdout.replace(/\r?\n$/, ''))
+  return lockKey(serviceRoot) === lockKey(root)
+}
+
 function splitRows(stdout, size) {
   const parts = stdout.split('\0')
   const rows = []
@@ -77,12 +87,12 @@ async function gitOptional(root, args) {
 }
 
 async function gitState(root) {
-  const [status, head, branch, index, stashTip, gitDir] = await Promise.all([
+  const [status, head, branch, index, stashLog, gitDir] = await Promise.all([
     git(root, ['status', '--porcelain=v1', '-z', '--untracked-files=all', '--ignore-submodules=all']),
     gitOptional(root, ['rev-parse', '--verify', 'HEAD']),
     gitOptional(root, ['symbolic-ref', '--short', '-q', 'HEAD']),
     git(root, ['diff', '--cached', '--raw', '--no-abbrev', '-z', '--no-ext-diff', '--no-textconv', '--']),
-    gitOptional(root, ['rev-parse', '--verify', 'refs/stash']),
+    git(root, ['stash', 'list', `-${stashLimit + 1}`, '-z', '--format=%gd%x00%H%x00%gs']),
     git(root, ['rev-parse', '--absolute-git-dir']),
   ])
   const operationCandidates = [
@@ -108,8 +118,12 @@ async function gitState(root) {
     changes.push({ code, path: relativePath, original, conflict: conflicts.has(code) })
   }
   const revision = createHash('sha256')
-    .update(JSON.stringify([head, branch, stashTip, operation, status.stdout, index.stdout])).digest('hex')
-  return { head: head || null, branch: branch || null, operation, changes, revision }
+    .update(JSON.stringify([head, branch, stashLog.stdout, operation, status.stdout, index.stdout])).digest('hex')
+  const stashes = splitRows(stashLog.stdout, 3).map(([ref, hash, subject]) => ({ ref, hash, subject }))
+  return {
+    head: head || null, branch: branch || null, operation, changes, revision,
+    stashes: stashes.slice(0, stashLimit), stashesTruncated: stashes.length > stashLimit,
+  }
 }
 
 async function readRefs(root, kind, limit) {
@@ -160,13 +174,12 @@ async function getGitTrackingStatus(workspacePath, projectPath) {
 async function getGitSnapshot(workspacePath, projectPath) {
   const root = await repository(workspacePath, projectPath)
   const state = await gitState(root)
-  const [local, remote, tracking, remotes, history, stashes, divergence, author] = await Promise.all([
+  const [local, remote, tracking, remotes, history, divergence, author] = await Promise.all([
     readRefs(root, 'local', refLimit),
     readRefs(root, 'remote', refLimit),
     readTracking(root, state.branch),
     git(root, ['remote']),
     gitOptional(root, ['log', '--encoding=UTF-8', '--branches', '--remotes', '--topo-order', `-${commitLimit + 1}`, '-z', '--format=%H%x00%P%x00%h%x00%an%x00%aI%x00%s', ...(state.head ? ['HEAD'] : []), '--']),
-    git(root, ['stash', 'list', '-50', '-z', '--format=%gd%x00%H%x00%gs']),
     state.head ? readDivergence(root) : null,
     gitOptional(root, ['config', '--get', 'user.name']),
   ])
@@ -184,7 +197,6 @@ async function getGitSnapshot(workspacePath, projectPath) {
     branches: [...local.refs, ...remote.refs].map(({ ref, name, hash }) => ({ ref, name, hash })),
     branchesTruncated: local.truncated || remote.truncated,
     commits: commits.slice(0, commitLimit), historyTruncated: commits.length > commitLimit,
-    stashes: splitRows(stashes.stdout, 3).map(([ref, hash, subject]) => ({ ref, hash, subject })),
   }
 }
 
@@ -227,7 +239,7 @@ async function actionArgs(root, state, request) {
   if (state.changes.some((change) => change.conflict) && !['stage', 'fetch'].includes(action)) {
     throw new Error('Resolve the conflicting files and stage the resolutions first.')
   }
-  if (['switch', 'pull', 'rebase', 'stash-apply'].includes(action) && state.changes.length) {
+  if (['switch', 'pull', 'rebase', 'stash-apply', 'stash-pop'].includes(action) && state.changes.length) {
     throw new Error('Commit or stash the working tree changes before this action.')
   }
   if (['publish', 'push', 'pull', 'rebase'].includes(action) && !state.branch) {
@@ -259,7 +271,7 @@ async function actionArgs(root, state, request) {
     }
     case 'switch':
       await exactRef(root, ref, target, 'refs/heads/')
-      return ['switch', '--no-guess', '--', ref.slice('refs/heads/'.length)]
+      return ['switch', '--no-guess', '--no-overwrite-ignore', '--', ref.slice('refs/heads/'.length)]
     case 'create-branch':
       if (!state.head) throw new Error('Create an initial commit before starting a feature branch.')
       if (!refPattern.test(ref ?? '')) throw new Error('Use a branch name like feat/workspace-tools.')
@@ -274,11 +286,15 @@ async function actionArgs(root, state, request) {
         throw new Error('Select Include untracked files to stash these changes.')
       }
       return ['stash', 'push', ...(includeUntracked === true ? ['--include-untracked'] : []), ...(message ? ['-m', message.trim()] : [])]
-    case 'stash-apply': {
-      if (!hashPattern.test(target ?? '')) throw new Error('Select a saved stash.')
-      const { stdout } = await git(root, ['stash', 'list', '-50', '--format=%H'])
-      if (!stdout.split('\n').includes(target)) throw new Error('That stash is no longer in the list.')
-      return ['stash', 'apply', '--index', target]
+    case 'stash-apply':
+    case 'stash-pop': {
+      if (typeof target !== 'string' || !hashPattern.test(target)) throw new Error('Select a saved stash.')
+      const selected = state.stashes.find((stash) => stash.hash === target &&
+        (stash.ref === ref || (action === 'stash-apply' && ref === undefined)))
+      if (!selected) throw new Error('That stash is no longer at the selected position. Refresh and choose it again.')
+      return action === 'stash-pop'
+        ? ['stash', 'pop', '--index', '--', selected.ref]
+        : ['stash', 'apply', '--index', '--', selected.hash]
     }
     case 'stage':
     case 'unstage': {
@@ -301,7 +317,20 @@ async function actionArgs(root, state, request) {
   }
 }
 
-async function runGitAction(workspacePath, projectPath, request) {
+function actionError(error) {
+  if (error.killed) return new Error('The Git command timed out. Refresh to inspect the repository before retrying.')
+  if (error.stderr || error.stdout) {
+    return new Error(safeOutput([error.stderr, error.stdout].filter(Boolean).join('\n')) || 'The Git command failed.')
+  }
+  return error
+}
+
+async function gitActionOutput(root, args) {
+  const { stdout, stderr } = await git(root, args, 60_000)
+  return { output: safeOutput([stdout, stderr].filter(Boolean).join('\n')) }
+}
+
+async function runGitAction(workspacePath, projectPath, request, switchServices) {
   if (!request || typeof request !== 'object') throw new Error('Choose a Git action.')
   const root = await repository(workspacePath, projectPath)
   const key = lockKey(root)
@@ -311,14 +340,27 @@ async function runGitAction(workspacePath, projectPath, request) {
     const state = await gitState(root)
     if (request.revision !== state.revision) throw new Error('Repository state changed. Refresh and review before retrying.')
     const args = await actionArgs(root, state, request)
-    const { stdout, stderr } = await git(root, args, 60_000)
-    return { output: safeOutput([stdout, stderr].filter(Boolean).join('\n')) }
-  } catch (error) {
-    if (error.killed) throw new Error('The Git command timed out. Refresh to inspect the repository before retrying.')
-    if (error.stderr || error.stdout) {
-      throw new Error(safeOutput([error.stderr, error.stdout].filter(Boolean).join('\n')) || 'The Git command failed.')
+    if (request.action !== 'switch') return await gitActionOutput(root, args)
+    if (request.ref === `refs/heads/${state.branch}`) return { output: `Already on ${state.branch}.` }
+    if (!switchServices) return await gitActionOutput(root, args)
+    try {
+      return await switchServices((directory) => belongsToRepository(root, directory), async () => {
+        // Service shutdown takes time. Check again for changes made outside Boetheos.
+        const current = await gitState(root)
+        if (state.revision !== current.revision) throw new Error('Repository state changed during shutdown. Refresh and review before retrying.')
+        try {
+          return await gitActionOutput(root, await actionArgs(root, current, request))
+        } catch (error) {
+          throw actionError(error)
+        }
+      })
+    } catch (error) {
+      const branch = await gitOptional(root, ['symbolic-ref', '--short', '-q', 'HEAD']).catch(() => null)
+      const current = branch === null ? '' : `\nCurrent checkout: ${branch || 'detached HEAD'}.`
+      throw new Error(actionError(error).message + current, { cause: error })
     }
-    throw error
+  } catch (error) {
+    throw actionError(error)
   } finally {
     active.delete(key)
   }

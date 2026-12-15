@@ -1,0 +1,98 @@
+.playbook {
+  position: fixed;
+  z-index: 11;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(920px, calc(100vw - 32px));
+  height: min(690px, calc(100dvh - 32px));
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: var(--shadow);
+}
+
+.playbook-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+.playbook-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.playbook-icon svg { width: 21px; height: 21px; }
+.playbook-title { margin: 0; font: 700 21px/1.25 var(--font-heading); }
+.playbook-description { margin: 3px 0 0; color: var(--muted-foreground); }
+.playbook-body { display: grid; grid-template-columns: 205px minmax(0, 1fr); min-height: 0; }
+
+.playbook-nav {
+  overflow: auto;
+  padding: 20px 12px;
+  border-right: 1px solid var(--border);
+  background: var(--chrome);
+}
+
+.playbook-nav h3 { margin: 0 10px 8px; color: var(--muted-foreground); font-size: 12px; font-weight: 600; }
+.playbook-nav button {
+  display: block;
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  text-align: left;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+
+.playbook-nav button:hover { background: var(--secondary); color: var(--foreground); }
+.playbook-nav button[aria-current='page'] { background: var(--accent); color: var(--accent-foreground); font-weight: 600; }
+.playbook-nav button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.playbook-article { overflow: auto; padding: 28px clamp(18px, 4vw, 44px); line-height: 1.65; }
+.playbook-article h3 { margin: 0; font: 700 clamp(22px, 4vw, 32px)/1.2 var(--font-heading); scroll-margin-block: 24px; }
+.playbook-article h3:focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; border-radius: 3px; }
+.playbook-summary { margin-top: 10px; color: var(--muted-foreground); font-size: 15px; }
+.playbook-article section { margin-top: 24px; }
+.playbook-article h4 { margin: 0 0 7px; font: 600 17px/1.35 var(--font-heading); }
+.playbook-article section p { margin: 0 0 8px; }
+.playbook-article ol { margin: 0; padding-inline-start: 21px; list-style: decimal; }
+.playbook-article li + li { margin-top: 6px; }
+.playbook-article li::marker { color: var(--accent-foreground); font-weight: 600; }
+
+.playbook-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.playbook-tip svg { flex: 0 0 16px; width: 16px; height: 16px; margin-top: 4px; }
+.playbook-article .playbook-tip p { margin: 0; }
+.playbook-pagination { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border); }
+
+@media (max-width: 640px) {
+  .playbook-header { padding: 12px 14px; gap: 10px; }
+  .playbook-description { font-size: 12px; }
+  .playbook-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .playbook-nav { display: flex; gap: 4px; padding: 8px; border-right: 0; border-bottom: 1px solid var(--border); }
+  .playbook-nav h3 { display: none; }
+  .playbook-nav button { width: auto; flex: 0 0 auto; white-space: nowrap; }
+  .playbook-article { padding-block: 18px; }
+}

@@ -30,7 +30,7 @@ test('an older backend folder can be located and reports missing dependencies', 
 })
 
 const hasPhp = spawnSync('php', ['--version'], { stdio: 'ignore' }).status === 0
-test('owned PHP skips configured and occupied ports, requires an authenticated connection, and releases its port', {
+test('owned PHP skips occupied ports, verifies the private desktop request, and releases its port', {
   skip: !hasPhp && 'PHP CLI is needed for the lifecycle integration test.',
 }, async (context) => {
   const folder = await fixture(context)
@@ -38,7 +38,8 @@ test('owned PHP skips configured and occupied ports, requires an authenticated c
   await fs.mkdir(path.join(folder, 'vendor'))
   await fs.writeFile(path.join(folder, 'vendor/autoload.php'), '')
   await fs.mkdir(path.join(folder, 'public'))
-  await fs.writeFile(path.join(folder, 'public/index.php'), '<?php echo getenv("BOETHEOS_DESKTOP_KEY", true) ? "ready" : "missing";')
+  await fs.writeFile(path.join(folder, 'public/index.php'), `<?php
+echo ($_SERVER['BOETHEOS_DESKTOP_VERIFIED'] ?? '') === '1' && !isset($_SERVER['HTTP_X_BOETHEOS_DESKTOP_KEY']) ? 'ready' : 'missing';`)
   const envPath = path.join(folder, '.env')
   await fs.writeFile(envPath, 'APP_PORT=8090\n')
 
@@ -58,13 +59,36 @@ test('owned PHP skips configured and occupied ports, requires an authenticated c
   assert.ok(results.every((result) => result.state === 'running' && result.folder === folder), JSON.stringify(results))
   assert.equal(service.port(), port)
   const endpoint = await service.endpoint()
-  const unauthenticated = await fetch(endpoint.origin + '/api/auth/me')
+  const route = endpoint.origin + '/api/workspaces'
+  const unauthenticated = await fetch(route, { headers: { 'Boetheos-Desktop-Verified': '1' } })
   assert.equal(unauthenticated.status, 404)
   await unauthenticated.body.cancel()
-  const authenticated = await fetch(endpoint.origin + '/api/auth/me', { headers: endpoint.headers })
+  const authenticated = await fetch(route, { headers: endpoint.headers })
   assert.equal(await authenticated.text(), 'ready')
   assert.equal(await fs.readFile(envPath, 'utf8'), 'APP_PORT=8090\n')
   assert.equal((await service.stop()).state, 'stopped')
   assert.equal(await probe(port, '127.0.0.1'), false)
   assert.equal(await probe(occupied.address().port, '127.0.0.1'), true)
+})
+
+test('workspace migration runs before starting the API and uses a persistent database path', {
+  skip: !hasPhp && 'PHP CLI is needed for the migration integration test.',
+}, async (context) => {
+  const folder = await fixture(context)
+  await manifest(folder)
+  const database = path.join(folder, 'local catalog.sqlite')
+  await fs.mkdir(path.join(folder, 'vendor'))
+  await fs.writeFile(path.join(folder, 'vendor/autoload.php'), '')
+  await fs.mkdir(path.join(folder, 'public'))
+  await fs.writeFile(path.join(folder, '.env'), '')
+  await fs.writeFile(path.join(folder, 'artisan'), `<?php
+if ($argv !== ['artisan', 'migrate', '--force', '--no-interaction']) exit(1);
+file_put_contents(getenv('BOETHEOS_LOCAL_DB'), 'prepared');`)
+  await fs.writeFile(path.join(folder, 'public/index.php'), `<?php
+if (file_get_contents(getenv('BOETHEOS_LOCAL_DB')) !== 'prepared') http_response_code(500);`)
+  const service = createBackendService({ localDatabase: database })
+  context.after(() => service.stop())
+  assert.equal((await service.start(folder)).state, 'running')
+  assert.equal(await fs.readFile(database, 'utf8'), 'prepared')
+  assert.ok(service.logs().some(({ message }) => message.includes('PHP database migration')))
 })

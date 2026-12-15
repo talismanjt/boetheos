@@ -1,0 +1,216 @@
+type PlaybookSection = {
+  title: string
+  body?: string[]
+  steps?: string[]
+  tip?: string
+}
+
+type PlaybookChapter = {
+  id: string
+  title: string
+  summary: string
+  sections: PlaybookSection[]
+}
+
+export const playbookChapters: PlaybookChapter[] = [
+  {
+    id: 'quick-start',
+    title: 'Start your first workspace',
+    summary: 'Go from a project folder to a running frontend, API, and workers.',
+    sections: [
+      {
+        title: 'Open your project',
+        steps: [
+          'Open the Boetheos desktop app and choose Add workspace. Select the folder that contains your project. For a repository with separate frontend and backend folders, select their common root.',
+          'In Scan workspace folder, check the name, folder, startup command, and port for each suggestion. Select the services you want, then use the Add button showing your selection count. Install each project’s dependencies before starting its services.',
+          'Choose Start Setup on Overview. In Services, check which rows reach Running. Use Open in browser on a running web service, or select its name to see its logs.',
+          'Choose Stop Setup when you finish.',
+        ],
+        tip: 'Imported services wait for you to start them. Use the workspace picker above the modules to switch between saved project folders.',
+      },
+    ],
+  },
+  {
+    id: 'first-launch',
+    title: 'First launch',
+    summary: 'Start the desktop app and set up its local workspace catalog.',
+    sections: [
+      {
+        title: 'Set up the desktop app',
+        body: [
+          'The installed app starts its Laravel API on an available local port and stops it when you quit. On a fresh install, Boetheos sets up a local SQLite catalog.',
+        ],
+        steps: [
+          'Install PHP 8.5 with the pdo_sqlite extension for the default catalog. Make sure Boetheos can find the php command.',
+          'Open Boetheos. If Home shows a connection error, open API diagnostics in the header and review the local API status and backend logs.',
+        ],
+        tip: 'If you use a custom backend source or PostgreSQL database, check its settings with Edit .env in API diagnostics.',
+      },
+    ],
+  },
+  {
+    id: 'workspaces',
+    title: 'Import and manage workspaces',
+    summary: 'Review detected services and configure projects the scanner misses.',
+    sections: [
+      {
+        title: 'Review detected services',
+        body: [
+          'Boetheos looks for supported JavaScript startup scripts and Laravel projects. When detected, Laravel Reverb and queue workers appear as separate suggestions.',
+        ],
+        steps: [
+          'Choose Add workspace for a new folder, or choose Scan folder in Services to look for new services in the active workspace.',
+          'Check the suggested commands before importing. Deselect any services you want to leave out. Already added services and suggestions with port conflicts stay unavailable for selection.',
+          'Confirm the selection. If you leave every service unchecked, you can still save or open the workspace.',
+        ],
+      },
+      {
+        title: 'Add a service manually',
+        steps: [
+          'Open Services and choose Add service. Pick a discovered service when available to fill the form from its suggestion.',
+          'Enter the application name, the project folder, and the command you normally run from that folder.',
+          'Set Expected port to the port the command actually listens on. Pick a different port if another configured service uses it. Leave the field blank for a queue worker or other process without a listener.',
+          'Choose Save application. Use the row’s Start button to check the command by itself.',
+        ],
+        tip: 'If you change a web service’s port, update its startup command or project settings too. The Expected port field describes what the command should listen on.',
+      },
+    ],
+  },
+  {
+    id: 'services-and-logs',
+    title: 'Run services and read logs',
+    summary: 'Control the whole setup, a group of services, or a single process.',
+    sections: [
+      {
+        title: 'Choose what runs',
+        body: [
+          'Use Start Setup and Stop Setup on Overview or Services for the current workspace. The button reads Stop Setup while any service is starting or running.',
+          'For a subset, select service rows in the table and choose Start selected or Stop selected. The play or stop button on a row controls that service alone.',
+          'To change a running service’s command or port, stop it, use Edit application on its row, then start it again.',
+        ],
+      },
+      {
+        title: 'Open a service folder in your terminal',
+        steps: [
+          'In App settings, choose Choose terminal app. Browse to the terminal’s .app bundle on macOS or its .exe on Windows.',
+          'Use Open terminal on a service row to open the app with the service folder. The terminal controls how it handles folders at startup.',
+          'Choose Use default terminal in App settings to restore the built-in choice.',
+        ],
+      },
+      {
+        title: 'Watch output',
+        steps: [
+          'Select a service name in Services or open Logs in the sidebar.',
+          'In Live logs, use 1 terminal and the application picker to focus on one process. Choose 2, 4, or 6 terminals to compare services, and use Next terminals to see another group when available.',
+          'Scroll up in a terminal to read earlier output. Return to the bottom to follow new lines.',
+        ],
+        tip: 'For a Failed or Port in use status, read the message in the service row and check its latest output before trying again.',
+      },
+    ],
+  },
+  {
+    id: 'environment',
+    title: 'Edit environment variables',
+    summary: 'Inspect an example, edit a service’s configuration, and save to disk.',
+    sections: [
+      {
+        title: 'Edit the right file',
+        steps: [
+          'In Services, use the Edit environment icon on the service row. For the workspace root, open Workspace settings beside the workspace picker and choose Edit .env. Check the path at the top of the editor.',
+          'Use the Environment file picker to select .env or another available file, such as .env.example. If .env is missing and an example exists, choose Use example to start a draft for .env.',
+          'Form opens by default. Use Add variable for a new key, or Show values to inspect masked values privately. Use Text editor for multiline entries or exact formatting.',
+          'Choose Save followed by the filename to write your changes. If the file changed on disk, reload the current version and reapply your edit. Restart services that read their environment at startup.',
+        ],
+        tip: 'Keep real credentials in your local environment file. Use placeholders in .env.example and check staged files before committing.',
+      },
+    ],
+  },
+  {
+    id: 'workspace-documents',
+    title: 'Browse files and edit project docs',
+    summary: 'Find the code behind a service and keep your project’s Markdown current.',
+    sections: [
+      {
+        title: 'Explore the workspace structure',
+        body: [
+          'Start with Folder preview on Overview. Choose Open Architecture for a larger folder tree beside Configured services, where you can check each service’s command and port.',
+          'Expand folder rows to see their listed children. Use Refresh after changing files on disk.',
+        ],
+      },
+      {
+        title: 'Update existing Markdown',
+        steps: [
+          'Open Documents in the sidebar and select an existing Markdown file from the active workspace.',
+          'Use Read to browse, Edit to work with the source, or Split to see your draft beside its preview.',
+          'Choose Save to write the changes to the project file. If someone edited the file on disk, copy any draft changes you need, use Reload document, then reapply your changes.',
+        ],
+        tip: 'Use Documents for files such as your README or team runbook. Open the book icon in the header for the Boetheos Playbook.',
+      },
+    ],
+  },
+  {
+    id: 'git-workflow',
+    title: 'Work with Git',
+    summary: 'Read the branch graph, commit files, and sync with an upstream.',
+    sections: [
+      {
+        title: 'Find your place in the repository',
+        steps: [
+          'Open Git Workflow in the sidebar. If Repository folder is visible, select the folder that contains the Git repository you want.',
+          'Check Branch workflow for your local branch, upstream, working tree, and ahead or behind counts. The Feature and Branch slug come from your current branch. Use the commit history for commit dates, authors, and refs.',
+          'Use Fetch in Repository actions to refresh remote refs. Compare upstream in Overview and Services uses the last fetched information.',
+        ],
+      },
+      {
+        title: 'Commit and sync',
+        steps: [
+          'In Working tree, select the files you intend to commit and choose Stage. Use Unstage to move selected files out of the next commit. Choose Commit and describe the change.',
+          'Use Push for a tracked branch or Publish to set an upstream for a new branch. Review the destination before confirming.',
+          'Use Pull with a clean working tree when the branch can fast-forward. Use Stash changes to set changes aside first if needed.',
+        ],
+        tip: 'Local Git needs access to your credentials before a remote action. Set up Git authentication in your terminal or credential manager if Fetch or Push reports an authentication error.',
+      },
+      {
+        title: 'Stash and restore changes',
+        steps: [
+          'In Stashes, choose Stash changes. Add an optional message and select Include untracked files if you need to save new files.',
+          'Select the saved stash you want to restore. Apply restores its changes and keeps the entry. Pop removes the entry after a successful restore.',
+          'If Git reports a conflict, your stash stays in the list. Resolve the affected files in your editor, then review Working tree.',
+        ],
+      },
+      {
+        title: 'Recover from a rebase conflict',
+        body: [
+          'Start Rebase with a clean working tree and check the target branch. If a conflict pauses the rebase, resolve the affected files in your editor and stage them in Working tree. Choose Continue rebase, or use Abort rebase to return to the state before the rebase.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'troubleshooting',
+    title: 'Troubleshoot common issues',
+    summary: 'Find out whether a problem comes from the desktop API, a project command, or Git.',
+    sections: [
+      {
+        title: 'Workspace loading fails',
+        body: [
+          'Open API diagnostics in the header and check Backend logs and the Laravel folder. Verify PHP and the database extension for your setup. For a custom PostgreSQL database, confirm PostgreSQL is running and the database credentials work.',
+          'After saving API settings, quit and reopen Boetheos. Use Retry connection after the local API is running.',
+        ],
+      },
+      {
+        title: 'A workspace service fails to start',
+        body: [
+          'Open the service’s logs first. Check that its runtime and dependencies are installed and try the startup command from its application folder in a terminal.',
+          'For Port in use, stop the listener through the app that owns it or give the service an available port. Update both the project command or configuration and Expected port.',
+        ],
+      },
+      {
+        title: 'Git is missing or the remote is unavailable',
+        body: [
+          'Make sure Git is on the desktop app’s PATH and choose a workspace that contains the repository root. For remote failures, verify the remote, credentials, and network connection in your terminal, then return to Git Workflow and try Fetch.',
+        ],
+      },
+    ],
+  },
+]

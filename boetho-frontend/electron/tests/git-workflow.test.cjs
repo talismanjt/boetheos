@@ -4,7 +4,9 @@ const fs = require('node:fs/promises')
 const os = require('node:os')
 const path = require('node:path')
 const { execFileSync } = require('node:child_process')
+const { setTimeout: delay } = require('node:timers/promises')
 const { getGitSnapshot, getGitTrackingStatus, runGitAction } = require('../git-workflow.cjs')
+const { makeRunner, makeWorkspaceLifecycle } = require('../processes.cjs')
 
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
 
@@ -126,6 +128,55 @@ test('Git Workflow refuses diverged pull and can stage and recover from a rebase
   assert.equal(rebased.commits[0].parents[0], base.hash)
 })
 
+test('Git stash pop restores a selected older stash and removes only that entry', async (t) => {
+  const { project, snapshot, act } = await fixture(t)
+  await fs.writeFile(path.join(project, 'base.txt'), 'staged draft\n')
+  git(project, 'add', '--', 'base.txt')
+  await fs.writeFile(path.join(project, 'notes.txt'), 'untracked draft\n')
+  await act(await snapshot(), { action: 'stash', message: 'Older draft', includeUntracked: true })
+
+  await fs.writeFile(path.join(project, 'base.txt'), 'latest draft\n')
+  await act(await snapshot(), { action: 'stash', message: 'Latest draft' })
+
+  const state = await snapshot()
+  const [latest, older] = state.stashes
+  assert.match(older.subject, /Older draft/)
+  assert.match(latest.subject, /Latest draft/)
+  await assert.rejects(act(state, { action: 'stash-pop', ref: latest.ref, target: older.hash }), /no longer at the selected position/)
+  await act(state, { action: 'stash-pop', ref: older.ref, target: older.hash })
+
+  const restored = await snapshot()
+  assert.deepEqual(restored.stashes, [latest])
+  assert.deepEqual(restored.changes.map(({ code, path }) => [code, path]), [['M ', 'base.txt'], ['??', 'notes.txt']])
+  assert.equal(await fs.readFile(path.join(project, 'base.txt'), 'utf8'), 'staged draft\n')
+  assert.equal(await fs.readFile(path.join(project, 'notes.txt'), 'utf8'), 'untracked draft\n')
+  await assert.rejects(act(restored, { action: 'stash-pop', ref: latest.ref, target: latest.hash }), /working tree changes/)
+})
+
+test('Git stash pop rejects an externally shifted non-tip stash and retains a stash when the restore conflicts', async (t) => {
+  const { project, snapshot, act } = await fixture(t)
+  for (const message of ['Oldest draft', 'Middle draft', 'Newest draft']) {
+    await fs.writeFile(path.join(project, 'base.txt'), `${message}\n`)
+    await act(await snapshot(), { action: 'stash', message })
+  }
+
+  const before = await snapshot()
+  const [newest, middle, oldest] = before.stashes
+  git(project, 'stash', 'drop', middle.ref)
+  await assert.rejects(act(before, { action: 'stash-pop', ref: oldest.ref, target: oldest.hash }), /state changed/)
+  const shifted = await snapshot()
+  assert.deepEqual(shifted.stashes.map(({ hash }) => hash), [newest.hash, oldest.hash])
+  assert.equal(shifted.changes.length, 0)
+
+  await fs.writeFile(path.join(project, 'base.txt'), 'new branch contents\n')
+  git(project, 'commit', '-am', 'Change the restore target')
+  const clean = await snapshot()
+  await assert.rejects(act(clean, { action: 'stash-pop', ref: newest.ref, target: newest.hash }), /conflict/i)
+  const conflicted = await snapshot()
+  assert.deepEqual(conflicted.stashes, clean.stashes)
+  assert.equal(conflicted.changes[0].conflict, true)
+})
+
 test('Git Workflow rejects a Git repository above the selected workspace and a project outside it', async (t) => {
   const { workspace, project, snapshot } = await fixture(t)
   const child = path.join(project, 'subfolder')
@@ -192,4 +243,123 @@ test('Git Workflow leaves the index intact when a detached commit is declined', 
   const after = await snapshot()
   assert.equal(after.head, staged.head)
   assert.equal(after.changes[0].code, 'M ')
+})
+
+test('Git branch switch restarts only active services in the selected working tree', async (t) => {
+  const { parent, workspace, project, snapshot } = await fixture(t)
+  const service = path.join(project, 'service')
+  const nested = path.join(project, 'nested')
+  const sibling = path.join(workspace, 'sibling')
+  const runner = makeRunner()
+  t.after(() => runner.stopAll())
+  const lifecycle = makeWorkspaceLifecycle(runner)
+  await Promise.all([service, nested, sibling].map((folder) => fs.mkdir(folder)))
+  await fs.writeFile(path.join(project, '.gitignore'), 'nested/\n.env.fixture\n')
+  const script = (branch) => `console.log(process.pid + ' ${branch}'); setInterval(() => {}, 1000)\n`
+  await fs.writeFile(path.join(service, 'serve.cjs'), script('main'))
+  await fs.writeFile(path.join(nested, 'serve.cjs'), script('nested'))
+  await fs.writeFile(path.join(sibling, 'serve.cjs'), script('sibling'))
+  git(nested, 'init', '-b', 'main')
+  git(sibling, 'init', '-b', 'main')
+  git(project, 'add', '.gitignore', 'service/serve.cjs')
+  git(project, 'commit', '-m', 'Run a local service')
+  git(project, 'switch', '-c', 'feature')
+  await fs.writeFile(path.join(service, 'serve.cjs'), script('feature'))
+  git(project, 'commit', '-am', 'Change service on feature')
+  git(project, 'switch', '-c', 'removed-service')
+  git(project, 'rm', 'service/serve.cjs')
+  git(project, 'commit', '-m', 'Remove the service')
+  git(project, 'switch', '-c', 'tracks-config', 'main')
+  await fs.writeFile(path.join(project, '.env.fixture'), 'tracked fixture\n')
+  git(project, 'add', '-f', '.env.fixture')
+  git(project, 'commit', '-m', 'Track a previously ignored file')
+  git(project, 'switch', 'main')
+
+  const start = (id, name, directory) => {
+    const application = { id, name, path: directory, command: 'run service', port: null }
+    return lifecycle.start({ id: 1, path: workspace }, application, () => runner.startExecutable(application, workspace, {
+      file: process.execPath, args: ['serve.cjs'],
+    }))
+  }
+  async function output(id, value) {
+    for (let attempt = 0; attempt < 100; attempt++) {
+      const log = runner.getLogs(id).find(({ stream, message }) => stream === 'stdout' && message.endsWith(' ' + value))
+      if (log) return log.message
+      await delay(25)
+    }
+    assert.fail(`Service ${id} did not report ${value}.`)
+  }
+  function change(state, branch) {
+    const ref = `refs/heads/${branch}`
+    const { hash } = state.branches.find((item) => item.ref === ref)
+    return runGitAction(workspace, service, { action: 'switch', ref, target: hash, revision: state.revision }, lifecycle.switchRepository)
+  }
+
+  await Promise.all([start(1, 'Web', service), start(2, 'Nested', nested), start(3, 'Sibling', sibling), start(4, 'Manual', service)])
+  await lifecycle.stop(4)
+  const [main, nestedRun, siblingRun] = await Promise.all([output(1, 'main'), output(2, 'nested'), output(3, 'sibling')])
+  const initial = await snapshot()
+  assert.match((await change(initial, 'main')).output, /Already on main/)
+  await fs.writeFile(path.join(project, 'untracked.txt'), 'Keep my changes\n')
+  await assert.rejects(change(initial, 'feature'), /state changed/)
+  await assert.rejects(change(await snapshot(), 'feature'), /Commit or stash/)
+  assert.equal(await output(1, 'main'), main)
+  assert.equal(await fs.readFile(path.join(project, 'untracked.txt'), 'utf8'), 'Keep my changes\n')
+  await fs.unlink(path.join(project, 'untracked.txt'))
+  const localConfig = path.join(project, '.env.fixture')
+  await fs.writeFile(localConfig, 'local configuration\n')
+  await assert.rejects(change(await snapshot(), 'tracks-config'), /would be overwritten[\s\S]*Current checkout: main/)
+  assert.equal(await fs.readFile(localConfig, 'utf8'), 'local configuration\n')
+
+  const otherTree = path.join(parent, 'other-worktree')
+  git(project, 'worktree', 'add', otherTree, 'feature')
+  await assert.rejects(change(await snapshot(), 'feature'), /already (?:used by|checked out at) worktree[\s\S]*Startup requested[\s\S]*Current checkout: main/)
+  const restored = await output(1, 'main')
+  assert.notEqual(restored, main)
+  git(project, 'worktree', 'remove', otherTree)
+
+  const switched = await change(await snapshot(), 'feature')
+  assert.match(switched.output, /Startup requested for 1 previously active service/)
+  assert.equal((await snapshot()).branch, 'feature')
+  assert.notEqual((await output(1, 'feature')).split(' ')[0], restored.split(' ')[0])
+  assert.equal(await output(2, 'nested'), nestedRun)
+  assert.equal(await output(3, 'sibling'), siblingRun)
+  assert.equal(runner.getStatus()[4].status, 'stopped')
+
+  await assert.rejects(change(await snapshot(), 'removed-service'), /Could not restart: Web[\s\S]*Current checkout: removed-service/)
+  assert.equal((await snapshot()).branch, 'removed-service')
+  assert.equal(runner.getStatus()[1].status, 'failed')
+})
+
+test('service mutations cannot race a branch switch after its shutdown phase', async () => {
+  let running = false
+  const workspace = { id: 1, path: '/workspace' }
+  const service = { id: 1, name: 'Web' }
+  const lifecycle = makeWorkspaceLifecycle({
+    stop: async () => { running = false },
+    isActive: () => running,
+    getWorkingDirectory: () => workspace.path,
+    getStatus: () => ({ 1: { status: running ? 'starting' : 'stopped' } }),
+  })
+  const launch = async () => { running = true }
+  await lifecycle.start(workspace, service, launch)
+  const applying = Promise.withResolvers()
+  const finish = Promise.withResolvers()
+  const changing = lifecycle.switchRepository(() => true, async () => {
+    assert.equal(running, false)
+    applying.resolve()
+    await finish.promise
+    return { output: 'Switched' }
+  })
+
+  await applying.promise
+  try {
+    await assert.rejects(lifecycle.start(workspace, service, launch), /branch switch/)
+    await assert.rejects(lifecycle.stop(service.id), /branch switch/)
+    await assert.rejects(lifecycle.remove(async () => workspace, () => assert.fail('Removed workspace during checkout')), /branch switch/)
+  } finally {
+    finish.resolve()
+    await changing
+  }
+  assert.equal(running, true)
 })

@@ -1,8 +1,11 @@
 const fs = require('node:fs/promises')
+const { constants } = require('node:fs')
 const path = require('node:path')
 const skipped = new Set(['node_modules', 'dist', 'build', 'coverage', 'vendor', 'release'])
 const maxDirectories = 1200
 const maxDepth = 8
+const maxConfigBytes = 1024 * 1024
+const maxPortAttempts = 64
 
 async function inside(workspacePath, projectPath) {
   if (typeof projectPath !== 'string' || !path.isAbsolute(projectPath)) {
@@ -20,12 +23,27 @@ async function inside(workspacePath, projectPath) {
   return project
 }
 
-async function readManifest(folder, filename) {
-  const manifest = path.join(folder, filename)
+async function readConfig(folder, filename) {
+  const location = path.join(folder, filename)
+  let handle
   try {
-    const info = await fs.lstat(manifest)
-    if (!info.isFile() || info.size > 1024 * 1024) return null
-    return JSON.parse(await fs.readFile(manifest, 'utf8'))
+    if (!(await fs.lstat(location)).isFile()) return null
+    handle = await fs.open(location, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0))
+    const info = await handle.stat()
+    if (!info.isFile() || info.size > maxConfigBytes) return null
+    const buffer = Buffer.alloc(info.size)
+    const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0)
+    return buffer.toString('utf8', 0, bytesRead)
+  } catch {
+    return null
+  } finally {
+    await handle?.close()
+  }
+}
+
+async function readManifest(folder, filename) {
+  try {
+    return JSON.parse(await readConfig(folder, filename))
   } catch {
     return null
   }
@@ -62,16 +80,9 @@ function projectName(folder, manifestName, role) {
 }
 
 async function reverbPort(folder) {
-  try {
-    const config = path.join(folder, '.env')
-    const file = await fs.lstat(config)
-    if (!file.isFile() || file.size > 1024 * 1024) return 8080
-    const text = await fs.readFile(config, 'utf8')
-    const port = Number(text.match(/^\s*REVERB_SERVER_PORT\s*=\s*['"]?(\d+)['"]?\s*(?:#.*)?$/m)?.[1])
-    return validPort(port) ? port : 8080
-  } catch {
-    return 8080
-  }
+  const text = await readConfig(folder, '.env')
+  const port = Number(text?.match(/^\s*REVERB_SERVER_PORT\s*=\s*['"]?(\d+)['"]?\s*(?:#.*)?$/m)?.[1])
+  return validPort(port) ? port : 8080
 }
 
 function validPort(port) {
@@ -89,20 +100,49 @@ function nodeRole(folder, manifest, script) {
   return 'Frontend'
 }
 
-function nonDuplicatePorts(candidates) {
-  const ports = new Set(candidates.map(({ application }) => application.port))
-  return candidates.map(({ application, autoPort, commandFor }) => {
-    if (autoPort == null) return application
-    let number = autoPort
-    while (ports.has(number)) {
-      number = number === 65535 ? 1024 : number + 1
+async function assignPorts(candidates, reservedPorts, portIsBusy) {
+  const used = new Set(reservedPorts)
+  const busy = new Set()
+
+  async function unavailable(port) {
+    if (used.has(port)) return `Port ${port} is reserved or assigned to another service.`
+    if (busy.has(port) || await portIsBusy(port)) {
+      busy.add(port)
+      return `Port ${port} is already listening on this machine.`
     }
-    ports.add(number)
-    return { ...application, port: number, command: commandFor(number) }
-  })
+  }
+
+  for (const { application, autoPort } of candidates) {
+    if (autoPort != null || application.port == null) continue
+    const conflict = await unavailable(application.port)
+    if (conflict) application.conflict = conflict
+    else used.add(application.port)
+  }
+
+  for (const { application, autoPort, commandFor } of candidates) {
+    if (autoPort == null) continue
+    let port = autoPort
+    let assigned = false
+    for (let attempt = 0; attempt < maxPortAttempts; attempt++) {
+      if (!await unavailable(port)) {
+        used.add(port)
+        assigned = true
+        break
+      }
+      port = port === 65535 ? 1024 : port + 1
+    }
+    if (!assigned) {
+      application.conflict = `No free port was found near ${autoPort}. Configure this service manually.`
+      port = autoPort
+    }
+    application.port = port
+    application.command = commandFor(port)
+  }
+
+  return candidates.map(({ application }) => application)
 }
 
-async function discover(workspacePath) {
+async function discover(workspacePath, { reservedPorts = [], portIsBusy = async () => false } = {}) {
   const root = await fs.realpath(workspacePath)
   const applications = []
   const pending = [{ folder: root, depth: 0 }]
@@ -114,6 +154,7 @@ async function discover(workspacePath) {
     checked++
     let entries
     try {
+      if (await inside(root, folder) !== folder) throw new Error('The scan folder moved.')
       entries = await fs.readdir(folder, { withFileTypes: true })
     } catch (error) {
       if (folder === root) throw new Error('Boetheos could not read this folder.', { cause: error })
@@ -183,8 +224,8 @@ async function discover(workspacePath) {
   return {
     name: path.basename(root) || root,
     path: root,
-    applications: nonDuplicatePorts(applications.sort((a, b) =>
-      a.application.path.localeCompare(b.application.path))),
+    applications: await assignPorts(applications.sort((a, b) =>
+      a.application.path.localeCompare(b.application.path)), reservedPorts, portIsBusy),
     ...(unreadable || skippedDepth ? {
       warning: [unreadable && `${unreadable} unreadable folder(s) skipped.`,
         skippedDepth && 'The scan reached its depth or folder limit.'].filter(Boolean).join(' '),

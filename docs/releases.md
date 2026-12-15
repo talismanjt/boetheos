@@ -1,5 +1,31 @@
 # Boetheos releases
 
+## 0.7.0 Beta
+
+**Git Workflow → Stashes** adds named stashes, optional untracked files, and a choice between Apply and Pop. Apply keeps the stash. Pop removes it after a successful restore. Git keeps the stash if it reports a conflict.
+
+**App settings → Choose terminal app** opens the native picker for a macOS `.app` or Windows `.exe`. Service rows open the chosen app with the service folder, and you can restore the built-in terminal from Settings.
+
+| Local beta installer | SHA-256 |
+| --- | --- |
+| [macOS Apple Silicon disk image](../boetho-frontend/release/0.7.0/Boetheos-0.7.0-arm64.dmg) | `625cb12e0787c688560a1e6ad22b81e7240de91dc27d0c0a788cf086b585b0df` |
+| [Windows x64 installer](../boetho-frontend/release/0.7.0/windows/Boetheos-Setup-0.7.0-x64.exe) | `dd13cc243eed4d98ba89666177fdce509509114498b3919d7d8e86dac6e35feb` |
+
+[Workspace guide](workspace-guide.md) · [Installation](install.md) · [Enterprise gate evidence](enterprise-sprint.md#git-stashes-and-terminal-picker)
+
+## 0.6.0 Beta
+
+Boetheos opens directly to a module Home without an account. A fresh desktop installation starts with local SQLite. Existing catalogs retain their workspace and service records. The workspace selector stays visible in every module, and the adjacent settings cog can rename or delete the workspace.
+
+**Add workspace** previews detected services before import. **Services → Switch branch** opens the selected service’s Git repository. **Git Workflow** can switch the workspace repository and restart its previously active services.
+
+## 0.4.0 Beta
+
+Use **Add workspace** to scan a local folder, preview the detected services, and save the selected services together. Switch between saved folders from the sidebar while their services run. The scan flags conflicting ports before import, and **Services** replaces **Applications** in the sidebar.
+
+Enable **Remember me on this device** to restore your sign-in when you reopen Boetheos.
+
+Open the book icon beside the theme switch and Profile for the **Boetheos Playbook**. The offline manual also opens from sign-in. **Documents** now shows Markdown from the selected workspace. Previously edited product guides remain in the versioned `guides` folder under the desktop user-data directory. [Workspace guide](workspace-guide.md) · [Playbook verification](enterprise-sprint.md#boetheos-playbook)
 
 ## 0.3.0 Beta
 

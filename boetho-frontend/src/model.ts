@@ -1,11 +1,5 @@
 import type { GitActionRequest, GitSnapshot } from './components/git-workflow-model'
 
-export type User = {
-  id: number
-  name: string
-  email: string
-}
-
 export type ApplicationFields = {
   name: string
   path: string
@@ -25,7 +19,7 @@ export type Workspace = {
 export type Discovery = {
   name: string
   path: string
-  applications: Array<ApplicationFields & { scripts?: string[] }>
+  applications: Array<ApplicationFields & { scripts?: string[]; conflict?: string }>
   warning?: string
 }
 
@@ -60,7 +54,6 @@ export type FileEntry = {
   limited?: boolean
 }
 
-export type DocumentSource = 'guide' | 'workspace'
 
 export type GitStatus = {
   status: 'current' | 'behind' | 'unavailable'
@@ -69,13 +62,16 @@ export type GitStatus = {
   message?: string
 }
 
-export type Session = {
-  user: User
-  token: string
+export type TerminalSettings = {
+  available: boolean
+  label: string
+  application: string | null
+  isDefault: boolean
 }
 
 export type Desktop = {
-  selectWorkspace: () => Promise<Discovery | null>
+  selectWorkspace: () => Promise<string | null>
+  scanWorkspace: (path: string) => Promise<Discovery>
   validateProject: (workspacePath: string, projectPath: string) => Promise<string>
   readEnv: (workspacePath: string, projectPath: string) => Promise<EnvironmentFiles>
   listEnvVariants: (workspacePath: string, projectPath: string) => Promise<string[]>
@@ -83,16 +79,21 @@ export type Desktop = {
   saveEnv: (workspacePath: string, projectPath: string, content: string, revision: string | null, filename?: string) => Promise<{ revision: string }>
   selectBackendFolder: () => Promise<string | null>
   getBackendStatus: () => Promise<BackendStatus>
+  restartBackend?: () => Promise<void>
   getBackendLogs: () => Promise<Log[]>
+  getTerminalSettings: () => Promise<TerminalSettings>
+  chooseTerminal: () => Promise<TerminalSettings | null>
+  resetTerminal: () => Promise<TerminalSettings>
+  openTerminal: (workspacePath: string, serviceId: number) => Promise<void>
   getWorkspaceTree: (path: string, compact: boolean) => Promise<{ entries: FileEntry[]; truncated: boolean }>
-  listDocuments: (path?: string) => Promise<{ guide: FileEntry[]; workspace: FileEntry[]; truncated: boolean }>
-  readDocument: (source: DocumentSource, path: string | undefined, relative: string) => Promise<{ content: string; revision: string }>
-  saveDocument: (source: DocumentSource, path: string | undefined, relative: string, content: string, revision: string) => Promise<{ revision: string }>
+  listDocuments: (path: string) => Promise<{ entries: FileEntry[]; truncated: boolean }>
+  readDocument: (path: string, relative: string) => Promise<{ content: string; revision: string }>
+  saveDocument: (path: string, relative: string, content: string, revision: string) => Promise<{ revision: string }>
   getGitSnapshot: (workspacePath: string, projectPath: string) => Promise<GitSnapshot>
   runGitAction: (workspacePath: string, projectPath: string, request: GitActionRequest) => Promise<{ output: string }>
   request: <T>(
     path: string,
-    options?: { method?: string; body?: unknown; token?: string },
+    options?: { method?: string; body?: unknown },
   ) => Promise<T>
   start: (application: Application, workspacePath: string) => Promise<void>
   stop: (id: number) => Promise<void>

@@ -6,8 +6,5 @@ use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
 {
-    public function run(): void
-    {
-        // Accounts are created explicitly through Identity Access.
-    }
+    public function run(): void {}
 }

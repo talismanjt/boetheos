@@ -1,0 +1,67 @@
+.workspace-switcher {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px;
+  min-width: 0;
+}
+.workspace-switcher .workspace-switcher-add { width: 36px; height: 36px; }
+.sidebar-collapsed .workspace-switcher { grid-template-columns: minmax(0, 1fr); }
+.sidebar-collapsed .workspace-switcher .workspace-switcher-add { width: 100%; }
+
+.modal:has(.workspace-scan) { width: min(620px, calc(100vw - 35px)); }
+.workspace-scan { display: grid; gap: 14px; }
+.workspace-scan-folder {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--workbench);
+}
+.workspace-scan-folder > svg { width: 20px; color: var(--accent-foreground); flex-shrink: 0; }
+.workspace-scan-folder > div { display: grid; gap: 2px; overflow-wrap: anywhere; }
+.workspace-scan-folder .mono { color: var(--muted-foreground); }
+.workspace-scan-form { display: grid; gap: 10px; }
+.workspace-scan-summary, .workspace-scan-empty, .workspace-scan-warning {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.workspace-scan-summary { justify-content: space-between; min-height: 30px; }
+.workspace-scan-warning { color: var(--warning); font-size: 12px; }
+.workspace-scan-warning svg { width: 16px; height: 16px; flex-shrink: 0; }
+.workspace-scan-services {
+  max-height: min(36vh, 320px);
+  overflow: auto;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.workspace-scan-service {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  padding: 12px;
+  gap: 10px;
+}
+.workspace-scan-service + .workspace-scan-service { border-top: 1px solid var(--border); }
+.workspace-scan-service input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--primary); }
+.workspace-scan-service-details { display: grid; gap: 2px; overflow-wrap: anywhere; }
+.workspace-scan-service:not(.blocked) label { cursor: pointer; }
+.workspace-scan-service-details .mono, .workspace-scan-added { font-size: 11px; color: var(--muted-foreground); }
+.workspace-scan-service.blocked { background: var(--workbench); }
+.workspace-scan-port { padding: 2px 6px; border-radius: 5px; background: var(--secondary); color: var(--muted-foreground); font-size: 11px; }
+.workspace-scan-hint, .workspace-scan-empty p { color: var(--muted-foreground); font-size: 12px; }
+.workspace-scan-empty, .workspace-scan-loading { padding-block: 14px; }
+.workspace-scan-empty svg { width: 20px; margin-right: 5px; color: var(--muted-foreground); }
+.workspace-scan-actions { flex-wrap: wrap; }
+.workspace-scan-loading { display: grid; gap: 9px; min-height: 115px; justify-items: center; align-content: center; }
+.workspace-scan-loading svg { color: var(--accent-foreground); width: 23px; height: 23px; animation: workspace-scan-spin .9s linear infinite; }
+@keyframes workspace-scan-spin { to { transform: rotate(360deg); } }
+@media (max-width: 480px), (max-height: 620px) {
+  .modal:has(.workspace-scan) { padding: 18px; }
+  .workspace-scan { gap: 10px; }
+  .workspace-scan-services { max-height: min(30vh, 275px); }
+}
+@media (prefers-reduced-motion: reduce) { .workspace-scan-loading svg { animation: none; } }

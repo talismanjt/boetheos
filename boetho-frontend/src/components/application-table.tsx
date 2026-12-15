@@ -1,4 +1,5 @@
-import { ArrowUpRight, FileCog, GitBranch, Pencil, Play, Server, Square, Trash2, X } from 'lucide-react'
+import { useState } from 'react'
+import { ArrowUpRight, ChevronLeft, ChevronRight, FileCog, GitBranch, GitPullRequestArrow, Pencil, Play, Search, Server, Square, SquareTerminal, Trash2, X } from 'lucide-react'
 import type { Application, ProcessStatus } from '../model'
 import { working } from '../workspace-view'
 import { Button } from './ui/button'
@@ -6,6 +7,8 @@ import { Button } from './ui/button'
 const labels: Record<ProcessStatus['status'], string> = {
   starting: 'Starting', running: 'Running', stopped: 'Stopped', failed: 'Failed', conflict: 'Port in use',
 }
+
+const pageSize = 25
 
 export function ApplicationTable({
   applications,
@@ -15,12 +18,15 @@ export function ApplicationTable({
   checked,
   gitLabels,
   onCheck,
-  onCheckAll,
+  onCheckPage,
+  onClear,
   onBatch,
   onViewLogs,
   onRun,
   onOpen,
+  onTerminal,
   onGit,
+  onSwitchBranch,
   onEnvironment,
   onEdit,
   onRemove,
@@ -32,52 +38,78 @@ export function ApplicationTable({
   checked: Set<number>
   gitLabels: Record<number, string>
   onCheck: (id: number, checked: boolean) => void
-  onCheckAll: (checked: boolean) => void
+  onCheckPage: (ids: number[], checked: boolean) => void
+  onClear: () => void
   onBatch: (start: boolean) => void
   onViewLogs: (application: Application) => void
   onRun: (application: Application) => void
   onOpen: (port: number) => void
+  onTerminal: (application: Application) => void
   onGit: (application: Application) => void
+  onSwitchBranch: (application: Application) => void
   onEnvironment: (application: Application) => void
   onEdit: (application: Application) => void
   onRemove: (application: Application) => void
 }) {
-  const allChecked = checked.size === applications.length
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(0)
+  const query = search.trim().toLowerCase()
+  const results = query ? applications.filter((app) => [app.name, app.path, app.command, String(app.port ?? '')]
+    .some((value) => value.toLowerCase().includes(query))) : applications
+  const lastPage = Math.max(0, Math.ceil(results.length / pageSize) - 1)
+  const currentPage = Math.min(page, lastPage)
+  const offset = currentPage * pageSize
+  const visible = results.slice(offset, offset + pageSize)
+  const allChecked = visible.length > 0 && visible.every((app) => checked.has(app.id))
+  const someChecked = visible.some((app) => checked.has(app.id))
   const canStart = applications.some((app) => checked.has(app.id) && !working(status[app.id]))
   const canStop = applications.some((app) => checked.has(app.id) && working(status[app.id]))
 
   return (
     <>
+      <div className="application-list-toolbar">
+        <label className="application-search"><Search size={16} aria-hidden="true" />
+          <input type="search" aria-label="Search services" placeholder="Search services" value={search} onChange={(event) => {
+            setSearch(event.target.value)
+            setPage(0)
+          }} />
+        </label>
+        <span role="status">{visible.length ? `${offset + 1}–${offset + visible.length} of ${results.length}` : '0 matching services'}</span>
+        {lastPage > 0 && <div className="application-pagination" role="group" aria-label="Service pages">
+          <Button variant="outline" size="icon" aria-label="Previous page" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}><ChevronLeft /></Button>
+          <Button variant="outline" size="icon" aria-label="Next page" disabled={currentPage === lastPage} onClick={() => setPage(currentPage + 1)}><ChevronRight /></Button>
+        </div>}
+      </div>
       {checked.size > 0 && (
         <div className="application-batch">
           <span role="status">{checked.size} selected</span>
           <Button variant="outline" size="sm" disabled={busy || !canStart} onClick={() => onBatch(true)}><Play /> Start selected</Button>
           <Button variant="outline" size="sm" disabled={busy || !canStop} onClick={() => onBatch(false)}><Square /> Stop selected</Button>
-          <Button variant="ghost" size="icon" aria-label="Clear selection" onClick={() => onCheckAll(false)} disabled={busy}><X /></Button>
+          <Button variant="ghost" size="icon" aria-label="Clear selection" onClick={onClear} disabled={busy}><X /></Button>
         </div>
       )}
-      <div className="application-table-scroll" tabIndex={0} role="region" aria-label="Applications table">
+      {visible.length ? <div className="application-table-scroll" tabIndex={0} role="region" aria-label="Services table">
         <table className="application-table">
           <thead>
             <tr>
               <th scope="col">
                 <input
-                  aria-label="Select all applications"
+                  aria-label="Select all services on this page"
                   type="checkbox"
                   checked={allChecked}
                   disabled={busy}
-                  ref={(input) => { if (input) input.indeterminate = checked.size > 0 && !allChecked }}
-                  onChange={(event) => onCheckAll(event.target.checked)}
+                  ref={(input) => { if (input) input.indeterminate = someChecked && !allChecked }}
+                  onChange={(event) => onCheckPage(visible.map((app) => app.id), event.target.checked)}
                 />
               </th>
-              <th scope="col">Application</th>
+              <th scope="col">Service</th>
               <th scope="col">Port</th>
               <th scope="col">Status</th>
               <th scope="col">Actions</th>
             </tr>
           </thead>
           <tbody>
-            {applications.map((app) => {
+            {visible.map((app) => {
               const state = status[app.id]
               const isWorking = working(state)
               const isPending = pending.setup || pending.batch || pending['process-' + app.id]
@@ -107,11 +139,15 @@ export function ApplicationTable({
                       <Button variant="outline" size="icon" className="application-run" aria-label={(isWorking ? 'Stop ' : 'Start ') + app.name} title={isWorking ? 'Stop' : 'Start'} disabled={isPending} onClick={() => onRun(app)}>
                         {isWorking ? <Square /> : <Play />}
                       </Button>
+                      <Button variant="ghost" size="icon" aria-label={'Open terminal for ' + app.name} title="Open terminal" disabled={pending['terminal-' + app.id]} onClick={() => onTerminal(app)}>
+                        <SquareTerminal />
+                      </Button>
                       <Button variant="ghost" size="icon" aria-label={'Open ' + app.name} title="Open in browser" disabled={state?.status !== 'running' || !app.port} onClick={() => { if (app.port) onOpen(app.port) }}>
                         <ArrowUpRight />
                       </Button>
                       <Button variant="ghost" size="icon" aria-label={'Edit .env for ' + app.name} title="Edit environment" onClick={() => onEnvironment(app)}><FileCog /></Button>
-                      <Button variant="ghost" size="icon" aria-label={'Compare Git upstream for ' + app.name} title={pending['git-' + app.id] ? 'Comparing Git upstream…' : 'Compare Git upstream'} disabled={pending['git-' + app.id]} onClick={() => onGit(app)}><GitBranch /></Button>
+                      <Button variant="ghost" size="icon" aria-label={'Switch branch for ' + app.name} title="Switch branch" onClick={() => onSwitchBranch(app)}><GitBranch /></Button>
+                      <Button variant="ghost" size="icon" aria-label={'Compare Git upstream for ' + app.name} title={pending['git-' + app.id] ? 'Comparing Git upstream…' : 'Compare Git upstream'} disabled={pending['git-' + app.id]} onClick={() => onGit(app)}><GitPullRequestArrow /></Button>
                       <Button variant="ghost" size="icon" aria-label={'Edit ' + app.name} title="Edit application" disabled={isWorking || isPending} onClick={() => onEdit(app)}><Pencil /></Button>
                       <Button variant="ghost" size="icon" className="danger-icon" aria-label={'Remove ' + app.name} title="Remove application" disabled={isWorking || isPending} onClick={() => onRemove(app)}><Trash2 /></Button>
                     </div>
@@ -121,7 +157,7 @@ export function ApplicationTable({
             })}
           </tbody>
         </table>
-      </div>
+      </div> : <div className="empty-state"><h3>No matching services</h3><p>Search by name, path, startup command, or port.</p></div>}
     </>
   )
 }

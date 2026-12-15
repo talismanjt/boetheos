@@ -1,20 +1,24 @@
 # Boetheos workspace guide
 
-Use one workspace to start your frontend, API, and workers, follow their logs, and work with the repository. Select a folder on your computer to begin.
+Use one workspace to start your frontend, API, and workers, follow their logs, and work with the repository. Select a folder on your computer to begin. Open the book icon in the toolbar for the **Boetheos Playbook**, including first-launch setup and troubleshooting.
 
 | I want to… | Open |
 | --- | --- |
 | Start or stop the whole workspace | **Overview → Start Setup / Stop Setup** |
-| Start or stop only some services | **Applications → select rows → Start selected or Stop selected** |
-| Edit a service’s environment | **Applications → row actions → Edit .env** |
+| Start or stop only some services | **Services → select rows → Start selected or Stop selected** |
+| Edit a service’s environment | **Services → row actions → Edit .env** |
 | Watch several services at the same time | **Logs → Terminal layout → 4 terminals or 6 terminals** |
 | Inspect folders and services | **Architecture** |
-| Read or update a README | **Documents → Workspace Markdown** |
-| Manage branches and inspect history | **Git Workflow** |
+| Read or update a README | **Documents** |
+| Manage workspace branches and inspect history | **Git Workflow → Workspace folder** |
+| Switch the branch for a service | **Services → Switch branch** on the service row |
+| Save or restore uncommitted Git changes | **Git Workflow → Stashes** |
+| Choose a terminal app | **App settings → Choose terminal app** |
+| Rename or delete a workspace | **Workspace settings** beside the selector |
 
 ## Start your workspace
 
-Choose **Select Folder** and point it at your project root. Boetheos recognizes common frontend scripts and Laravel projects, including typical `frontend` and `backend` subfolders. Laravel Reverb and a queue worker appear as additional suggestions when detected. Review each suggested name, command, directory, and port before adding it. Install each project's own dependencies before its first run.
+Choose **Add workspace** and point it at your project root. Boetheos recognizes common frontend scripts and Laravel projects, including typical `frontend` and `backend` subfolders. Laravel Reverb and a queue worker appear as additional suggestions when detected. Review each suggested name, command, directory, and port before adding it. Install each project's own dependencies before its first run.
 
 Use **Start Setup** to start the configured services. While a service is starting or running, the workspace button changes to **Stop Setup**. Start a missing service from its row or use a batch selection. A queue worker can leave the port field blank. Each configured network service needs its own port, and the startup command must use that same port. If another application already owns the port, choose a different one or stop that listener through its own app.
 
@@ -26,12 +30,18 @@ Open **Edit .env** on a row. **Form** is the default view. Use the **Environment
 
 **Overview** includes a compact folder preview and logs. **Architecture** displays configured services beside the expanded folder tree. In **Logs**, choose from one, two, four, or six terminals, page through the configured services, and scroll up to pause following the latest output.
 
+## Open a service in a terminal
+
+Choose **App settings → Choose terminal app** and browse to an `.app` on macOS or an `.exe` on Windows. The selection is saved for this device. Choose **Use default terminal** to reset it. **Open terminal** on a service row opens the selected app with that service folder. Terminal apps control whether they honor a folder or working directory supplied at launch.
+
 ## Edit Markdown
 
-The **Documents** library includes product guides and visible `.md` and `.markdown` files from the workspace scan. **Read**, **Edit**, and **Split** modes share the same document. Workspace saves update the existing Markdown file on disk. Product guide edits are stored in a local copy for this version of Boetheos. Markdown HTML, remote images, and external navigation are inactive in the desktop preview.
+Open **Documents** to browse visible `.md` and `.markdown` files in the selected workspace. **Read**, **Edit**, and **Split** modes share the same draft. **Save** writes to the existing Markdown file on disk. You can open the Playbook while editing and return to the same draft. The Markdown preview displays formatted text and links to scanned project documents.
 
 ## Work with Git
 
-Choose a repository in **Git Workflow**. The graph shows commit ancestry, dates, authors, and refs. The feature name and slug come from the current branch. Review the worktree status and branch before performing an action. Use Fetch in Git Workflow to refresh remote refs. Compare upstream in the Overview and Applications table uses the last fetched refs. Pull only advances the branch when it can fast-forward. Rebase is explicit and shows recovery actions if conflicts arise. Opt in to include untracked files in a new stash. Apply a stash to retain its entry until you have verified the result.
+Choose a repository in **Git Workflow**. To change a running service’s branch, use **Switch branch** on its row, select a local branch, and confirm. Boetheos restarts the previously active services that share that Git checkout. Services in separate repositories keep running. The graph shows commit ancestry, dates, authors, and refs. The feature name and slug come from the current branch. Review the worktree status and branch before performing an action. Use Fetch in Git Workflow to refresh remote refs. Compare upstream in the Overview and Services table uses the last fetched refs. Pull only advances the branch when it can fast-forward. Rebase is explicit and shows recovery actions if conflicts arise.
+
+In **Stashes**, choose **Stash changes** to set aside uncommitted work. Add a message and select **Include untracked files** if needed. To restore an entry, start with a clean working tree and choose **Apply stash** or **Pop stash**, then select the saved entry. Apply restores its changes and keeps the entry. Pop restores its changes and removes the entry after Git succeeds. If Git reports a conflict, the stash stays in the list. Resolve the affected files in your editor and review **Working tree** before continuing.
 
 Continue with the [installation guide](install.md), [architecture notes](architecture.md), or the [enterprise sprint record](enterprise-sprint.md).
