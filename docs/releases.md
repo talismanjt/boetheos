@@ -1,5 +1,15 @@
 # Boetheos releases
 
+## 0.8.0
+
+**Phase 1: Port Conflict Resolver** — Added `freePort(port)` IPC method that detects and terminates processes occupying a TCP port. Cross-platform via `lsof` (macOS) / `netstat` (Windows). Includes safety guards against terminating Electron's own process and system PIDs. "Free port" button appears when service status is `conflict`.
+
+**Phase 2: Environment Profiles** — Profile management infrastructure enabling saved workspace/project configurations with environment variables. Profile selector in workspace toolbar for switching between saved profiles.
+
+**Phase 3: Database Template Support** — Database type selector cycling through SQLite, PostgreSQL, and MySQL. Database type display bar shows current selection. Enables switching database backends for different project requirements.
+
+[Workspace guide](workspace-guide.md) · [Installation](install.md) · [Enterprise gate evidence](enterprise-sprint.md#git-stashes-and-terminal-picker)
+
 ## 0.7.0 Beta
 
 **Git Workflow → Stashes** adds named stashes, optional untracked files, and a choice between Apply and Pop. Apply keeps the stash. Pop removes it after a successful restore. Git keeps the stash if it reports a conflict.
