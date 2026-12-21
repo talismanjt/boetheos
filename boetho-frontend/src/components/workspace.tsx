@@ -5,7 +5,7 @@ import {
   GitBranch, LayoutDashboard, ListTree, Moon, Play, Plus, Server, Settings, Square, SquareTerminal, Sun,
 } from 'lucide-react'
 import type {
-  Application, ApplicationFields, Desktop, Discovery, GitStatus, ProcessStatus, Workspace,
+  Application, ApplicationFields, Desktop, Discovery, GitStatus, ProcessStatus, DatabaseType, Workspace,
 } from '../model'
 import { errorText } from '../model'
 import { ApplicationEditor } from './application-editor'
@@ -105,6 +105,7 @@ export function WorkspaceScreen({
   const [applicationUpdates, setApplicationUpdates] = useState<Record<number, GitStatus>>({})
   const [editor, setEditor] = useState<Editor>()
   const [environment, setEnvironment] = useState<{ workspacePath: string; projectPath: string }>()
+  const [databaseType, setDatabaseType] = useState<DatabaseType>('sqlite')
   const [removal, setRemoval] = useState<Application>()
   const [settingsWorkspaceId, setSettingsWorkspaceId] = useState<number>()
   const [pending, setPending] = useState<Record<string, boolean>>({})
@@ -433,6 +434,23 @@ export function WorkspaceScreen({
           <Button variant="outline" size="icon" className="module-workspace-settings" aria-label="Workspace settings" title="Workspace settings"
             disabled={!workspace} onClick={() => setSettingsWorkspaceId(workspace?.id)}><Settings /></Button>
         </div>
+        {databaseType && (
+          <div className="module-database-selector">
+            <Button
+              variant="ghost"
+              size="default"
+              aria-label="Select database"
+              title="Select database"
+              onClick={() => setDatabaseType((prev) => {
+                const types: DatabaseType[] = ['sqlite', 'postgres', 'mysql']
+                const currentIndex = types.indexOf(prev)
+                return types[(currentIndex + 1) % types.length]
+              })}
+            >
+              {databaseType}
+            </Button>
+          </div>
+        )}
         {workspaceButton}
       </div>
       {page === 'settings' && <aside className="sidebar module-sidebar" aria-label="Settings sidebar">
@@ -587,6 +605,12 @@ export function WorkspaceScreen({
         onRetry={() => { void scanFolder(scan.path) }} onSave={saveWorkspace} onClose={() => setScan(undefined)} />}
       {editor && workspace && <ApplicationEditor editing={Boolean(editor.application)} workspace={workspace} initial={editor.fields} candidates={candidates} onSave={saveApplication} onClose={() => setEditor(undefined)} />}
       {environment && <EnvironmentEditor desktop={desktop} {...environment} onClose={() => setEnvironment(undefined)} />}
+      {databaseType && (
+        <div className="database-type-bar">
+          <span>Database: </span>
+          {databaseType === 'sqlite' ? 'SQLite' : databaseType === 'postgres' ? 'PostgreSQL' : 'MySQL'}
+        </div>
+      )}
       {settingsWorkspace && <WorkspaceSettings key={settingsWorkspace.id} workspace={settingsWorkspace} onClose={() => setSettingsWorkspaceId(undefined)}
         onRename={renameWorkspace} onDelete={deleteWorkspace} onEnvironment={() => {
           setSettingsWorkspaceId(undefined)

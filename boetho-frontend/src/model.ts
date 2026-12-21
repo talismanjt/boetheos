@@ -69,6 +69,16 @@ export type TerminalSettings = {
   isDefault: boolean
 }
 
+export type DatabaseType = 'sqlite' | 'postgres' | 'mysql'
+
+export type DatabaseTemplate = {
+  id: number
+  name: string
+  databaseType: DatabaseType
+  connectionString: string
+  envVariables: Record<string, string>
+}
+
 export type Desktop = {
   selectWorkspace: () => Promise<string | null>
   scanWorkspace: (path: string) => Promise<Discovery>
