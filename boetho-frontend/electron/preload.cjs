@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('boetho', {
   getTerminalSettings: () => invoke('terminal-settings'),
   chooseTerminal: () => invoke('terminal-choose'),
   resetTerminal: () => invoke('terminal-reset'),
+  freePort: (port) => invoke('free-port', port),
   openTerminal: (workspacePath, serviceId) => invoke('terminal-open', workspacePath, serviceId),
   getWorkspaceTree: (path, compact) => invoke('workspace-tree', path, compact),
   listDocuments: (path) => invoke('list-documents', path),

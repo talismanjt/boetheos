@@ -429,6 +429,7 @@ handle('stop', (applicationId) => {
   return workspaceLifecycle.stop(applicationId)
 })
 handle('status', processes.getStatus)
+handle('free-port', (port) => processes.freePort(port))
 handle('logs', processes.getLogs)
 handle('check-updates', (projectPath, workspacePath) => getGitTrackingStatus(ownedWorkspace(workspacePath), projectPath))
 handle('open', async (port) => {

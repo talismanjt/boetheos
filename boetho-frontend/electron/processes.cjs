@@ -49,6 +49,91 @@ function probe(port, host) {
   })
 }
 
+/**
+ * Finds all active process IDs (PIDs) listening on a given TCP port.
+ * macOS uses `lsof -ti :port`, Windows uses `netstat -ano`.
+ * @param {number} port
+ * @returns {Promise<number[]>}
+ */
+async function findProcessOnPort(port) {
+  validatePort(port)
+  const pids = new Set()
+
+  try {
+    if (windows) {
+      const { stdout } = await exec('netstat', ['-ano'], { windowsHide: true, timeout: 3000 })
+      const lines = stdout.split(/\r?\n/)
+      const portRegex = new RegExp(`[:\\s]${port}\\s+.*LISTENING\\s+(\\d+)`, 'i')
+      for (const line of lines) {
+        const match = portRegex.exec(line.trim())
+        if (match) {
+          const pid = Number.parseInt(match[1], 10)
+          if (Number.isSafeInteger(pid) && pid > 0) pids.add(pid)
+        }
+      }
+    } else {
+      try {
+        const { stdout } = await exec('lsof', ['-ti', `:${port}`], { timeout: 3000 })
+        for (const rawPid of stdout.split(/\s+/)) {
+          const pid = Number.parseInt(rawPid.trim(), 10)
+          if (Number.isSafeInteger(pid) && pid > 0) pids.add(pid)
+        }
+      } catch (err) {
+        if (err.code !== 1) throw err
+      }
+    }
+  } catch (error) {
+    console.error(`Failed to inspect port ${port}:`, error.message)
+  }
+
+  return Array.from(pids)
+}
+
+/**
+ * Safely terminates a process by PID with protection against system processes.
+ * @param {number} pid
+ */
+async function terminateProcessByPid(pid) {
+  if (!Number.isSafeInteger(pid) || pid <= 1 || pid === process.pid) {
+    throw new Error(`Refusing to terminate invalid or protected PID: ${pid}`)
+  }
+
+  if (windows) {
+    const taskkill = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe')
+    await exec(taskkill, ['/pid', String(pid), '/t', '/f'], {
+      windowsHide: true,
+      timeout: 5000,
+    })
+  } else {
+    try {
+      process.kill(pid, 'SIGTERM')
+      await delay(500)
+      process.kill(pid, 'SIGKILL')
+    } catch (error) {
+      if (error.code !== 'ESRCH') throw error
+    }
+  }
+}
+
+/**
+ * Detects and terminates any process occupying the target port.
+ * @param {number} port
+ * @returns {Promise<boolean>} true if port was freed, false if already free
+ */
+async function freePort(port) {
+  if (!(await portOpen(port))) return false
+
+  const pids = await findProcessOnPort(port)
+  if (pids.length === 0) return false
+
+  for (const pid of pids) {
+    await terminateProcessByPid(pid)
+  }
+
+  await delay(300)
+  return !(await portOpen(port))
+}
+
 async function portOpen(port) {
   const results = await Promise.all([probe(port, '127.0.0.1'), probe(port, '::1')])
   return results.some(Boolean)
@@ -396,4 +481,4 @@ function makeWorkspaceLifecycle({ stop, isActive, getWorkingDirectory, getStatus
   return { start, stop: stopService, remove, removeService, switchRepository, waitForSwitch: () => switching }
 }
 
-module.exports = { ...makeRunner(), makeRunner, makeWorkspaceLifecycle, validatePort, probe, portOpen }
+module.exports = { ...makeRunner(), makeRunner, makeWorkspaceLifecycle, validatePort, probe, portOpen, freePort, findProcessOnPort, terminateProcessByPid }

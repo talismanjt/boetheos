@@ -563,6 +563,11 @@ export function WorkspaceScreen({
                 onEnvironment={(app) => setEnvironment({ workspacePath: workspace.path, projectPath: app.path })}
                 onEdit={startEdit}
                 onRemove={setRemoval}
+                onFreePort={(() => {
+                  if (window.boetho && typeof window.boetho.freePort === 'function') {
+                    return window.boetho.freePort(app.port)
+                  }
+                })()}
               />
             ) : (
               <div className="empty-state">
