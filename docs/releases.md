@@ -6,6 +6,10 @@
 
 This update also removes the presentation-only database cycling control: it did not configure a project database. Environment-file variants remain file editing, not persisted profile switching. See the [UI refresh contract](ui-refresh.md) for the staged redesign and finish gate.
 
+| Platform | Package | SHA-256 |
+| --- | --- | --- |
+| macOS Apple Silicon | [Boetheos 0.8.1 DMG](https://github.com/talismanjt/boetheos/releases/download/v0.8.1/Boetheos-0.8.1-arm64.dmg) | `169fd1e65a9d3de75f4afc258162af70eed26ac8673308180819092f4b0b33c0` |
+
 ## 0.8.0
 
 The source history includes the Free port action for port-conflict rows. It does not implement persisted environment profiles or database templates. The former database selector only cycled labels and did not configure a database; it has been removed in 0.8.1. Environment-file editing and environment profiles are separate capabilities.
