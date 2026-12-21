@@ -69,16 +69,6 @@ export type TerminalSettings = {
   isDefault: boolean
 }
 
-export type DatabaseType = 'sqlite' | 'postgres' | 'mysql'
-
-export type DatabaseTemplate = {
-  id: number
-  name: string
-  databaseType: DatabaseType
-  connectionString: string
-  envVariables: Record<string, string>
-}
-
 export type Desktop = {
   selectWorkspace: () => Promise<string | null>
   scanWorkspace: (path: string) => Promise<Discovery>
@@ -110,6 +100,7 @@ export type Desktop = {
   getStatus: () => Promise<Record<string, ProcessStatus>>
   getLogs: (id: number) => Promise<Log[]>
   open: (port: number) => Promise<void>
+  freePort?: (port: number) => Promise<boolean>
   checkUpdates: (path: string, workspacePath: string) => Promise<GitStatus>
 }
 

@@ -1,12 +1,14 @@
 # Boetheos releases
 
+## 0.8.1
+
+**Overview service ports** now shows each configured service port with its service name and process state, rather than only reporting an aggregate count. Invalid or missing port values are excluded from the count. The new row entrance is brief and disabled when reduced motion is preferred.
+
+This update also removes the presentation-only database cycling control: it did not configure a project database. Environment-file variants remain file editing, not persisted profile switching. See the [UI refresh contract](ui-refresh.md) for the staged redesign and finish gate.
+
 ## 0.8.0
 
-**Phase 1: Port Conflict Resolver** — Added `freePort(port)` IPC method that detects and terminates processes occupying a TCP port. Cross-platform via `lsof` (macOS) / `netstat` (Windows). Includes safety guards against terminating Electron's own process and system PIDs. "Free port" button appears when service status is `conflict`.
-
-**Phase 2: Environment Profiles** — Profile management infrastructure enabling saved workspace/project configurations with environment variables. Profile selector in workspace toolbar for switching between saved profiles.
-
-**Phase 3: Database Template Support** — Database type selector cycling through SQLite, PostgreSQL, and MySQL. Database type display bar shows current selection. Enables switching database backends for different project requirements.
+The source history includes the Free port action for port-conflict rows. It does not implement persisted environment profiles or database templates. The former database selector only cycled labels and did not configure a database; it has been removed in 0.8.1. Environment-file editing and environment profiles are separate capabilities.
 
 [Workspace guide](workspace-guide.md) · [Installation](install.md) · [Enterprise gate evidence](enterprise-sprint.md#git-stashes-and-terminal-picker)
 

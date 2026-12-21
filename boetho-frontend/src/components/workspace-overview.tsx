@@ -53,13 +53,12 @@ export function WorkspaceOverview({ applications, workspace, status, loaded, onS
 }) {
   const totals = { running: 0, starting: 0, stopped: 0, failed: 0, conflict: 0 }
   const types = new Map<typeof serviceTypes[number], number>()
-  let configuredPorts = 0
+  const portApplications = applications.filter((app) => typeof app.port === 'number' && Number.isInteger(app.port))
 
   for (const app of applications) {
     totals[status[app.id]?.status ?? 'stopped']++
     const type = serviceType(app)
     types.set(type, (types.get(type) ?? 0) + 1)
-    if (app.port !== null) configuredPorts++
   }
 
   const metrics = [
@@ -68,7 +67,7 @@ export function WorkspaceOverview({ applications, workspace, status, loaded, onS
     { label: 'Starting', count: totals.starting, Icon: LoaderCircle, tone: 'starting' },
     { label: 'Stopped', count: totals.stopped, Icon: CirclePause, tone: 'stopped' },
     { label: 'Need attention', count: totals.failed + totals.conflict, Icon: CircleAlert, tone: 'attention' },
-    { label: 'Ports configured', count: configuredPorts, Icon: Network },
+    { label: 'Ports configured', count: portApplications.length, Icon: Network },
   ]
 
   return <section aria-labelledby="workspace-summary">
@@ -83,6 +82,29 @@ export function WorkspaceOverview({ applications, workspace, status, loaded, onS
           <dd>{count}</dd>
         </div>)}
       </dl>
+      <section className="panel overview-ports" aria-labelledby="overview-ports-heading">
+        <div className="panel-heading">
+          <h3 id="overview-ports-heading">Service ports</h3>
+          <span className="overview-ports-count">{portApplications.length} configured</span>
+        </div>
+        {portApplications.length > 0 ? (
+          <ul className="overview-port-list">
+            {portApplications.map((app) => {
+              const state = status[app.id]?.status ?? 'stopped'
+              return (
+                <li className="overview-port-item" key={app.id}>
+                  <span className="overview-port-icon" aria-hidden="true"><Server size={16} /></span>
+                  <span className="overview-port-name">{app.name}</span>
+                  <span className="overview-port-state" data-state={state}>{stateLabels[state]}</span>
+                  <code className="overview-port-number">:{app.port}</code>
+                </li>
+              )
+            })}
+          </ul>
+        ) : (
+          <p className="overview-ports-empty">No service ports are configured yet.</p>
+        )}
+      </section>
       <div className="overview-charts">
         <ServiceChart title="Services by status" id="overview-status-chart" total={applications.length}
           rows={(Object.keys(stateLabels) as Array<keyof typeof stateLabels>).map((key) => ({ label: stateLabels[key], count: totals[key], color: key }))} />

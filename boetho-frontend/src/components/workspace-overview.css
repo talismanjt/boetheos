@@ -31,6 +31,58 @@
 .overview-metrics [data-tone='running'] dd { color: var(--success); }
 .overview-metrics [data-tone='starting'] dd { color: var(--warning); }
 .overview-metrics [data-tone='attention'] dd { color: var(--error); }
+.overview-ports { margin-bottom: 14px; }
+.overview-ports .panel-heading { align-items: center; }
+.overview-ports-count { color: var(--muted-foreground); font-size: 12px; }
+.overview-port-list { display: grid; gap: 1px; padding: 0 8px 8px; }
+.overview-port-item {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  animation: overview-port-enter 180ms ease-out both;
+}
+.overview-port-item:hover { background: var(--secondary); }
+.overview-port-item:nth-child(2) { animation-delay: 20ms; }
+.overview-port-item:nth-child(3) { animation-delay: 40ms; }
+.overview-port-item:nth-child(4) { animation-delay: 60ms; }
+.overview-port-item:nth-child(n + 5) { animation-delay: 80ms; }
+.overview-port-icon { display: grid; place-items: center; color: var(--muted-foreground); }
+.overview-port-name { overflow: hidden; font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.overview-port-state { color: var(--muted-foreground); font-size: 12px; }
+.overview-port-state[data-state='running'] { color: var(--success); }
+.overview-port-state[data-state='starting'] { color: var(--warning); }
+.overview-port-state[data-state='failed'], .overview-port-state[data-state='conflict'] { color: var(--error); }
+.overview-port-number {
+  min-width: 64px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--workbench);
+  color: var(--foreground);
+  font-size: 12px;
+  text-align: center;
+}
+.overview-ports-empty { padding: 0 15px 15px; color: var(--muted-foreground); font-size: 13px; }
+@keyframes overview-port-enter {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .overview-port-item { animation: none; }
+}
+@media (max-width: 480px) {
+  .overview-port-item {
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    gap: 5px 8px;
+  }
+  .overview-port-name { overflow: visible; white-space: normal; }
+  .overview-port-state { grid-column: 2; grid-row: 2; }
+  .overview-port-number { grid-column: 3; grid-row: 1 / span 2; }
+}
 .overview-charts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));

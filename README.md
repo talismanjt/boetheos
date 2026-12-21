@@ -6,7 +6,7 @@
 
 <p align="center"><strong><a href="#downloads">Downloads</a></strong> &nbsp;·&nbsp; <a href="#screenshots">Screenshots</a> &nbsp;·&nbsp; <a href="#contributing">Contributing</a></p>
 
-<p align="center"><strong>v0.8.0</strong> &nbsp;·&nbsp; <a href="docs/workspace-guide.md">Workspace guide</a> &nbsp;·&nbsp; <a href="docs/install.md">Installation</a> &nbsp;·&nbsp; <a href="docs/releases.md">Release notes</a></p>
+<p align="center"><strong>v0.8.1</strong> &nbsp;·&nbsp; <a href="docs/workspace-guide.md">Workspace guide</a> &nbsp;·&nbsp; <a href="docs/install.md">Installation</a> &nbsp;·&nbsp; <a href="docs/releases.md">Release notes</a></p>
 
 I built Boetheos because starting a project often meant opening four terminals: one for the frontend, one for the Laravel API, one for a queue worker, and one for Reverb. Now I can start them together and see what each one is doing.
 

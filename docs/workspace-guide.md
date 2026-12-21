@@ -28,7 +28,7 @@ Open **Edit .env** on a row. **Form** is the default view. Use the **Environment
 
 ## Inspect the running system
 
-**Overview** includes a compact folder preview and logs. **Architecture** displays configured services beside the expanded folder tree. In **Logs**, choose from one, two, four, or six terminals, page through the configured services, and scroll up to pause following the latest output.
+**Overview** summarizes service health and lists each configured service port beside its service name and current process state. A configured port is not proof that a service is reachable; use the state label and logs to check runtime health. Overview also includes a compact folder preview and logs. **Architecture** displays configured services beside the expanded folder tree. In **Logs**, choose from one, two, four, or six terminals, page through the configured services, and scroll up to pause following the latest output.
 
 ## Open a service in a terminal
 
