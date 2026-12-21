@@ -383,7 +383,7 @@ function RepositoryWorkflow({ desktop, workspacePath, projectPath }: { desktop: 
               {remoteBranches.map(({ ref, name }) => <option key={ref} value={ref}>{name}</option>)}
             </optgroup>}
           </select></label>
-          <Button size="sm" aria-disabled={!canSwitch} onClick={() => { if (canSwitch) setDialog('switch') }}>
+          <Button size="sm" disabled={!canSwitch || blocked} onClick={() => setDialog('switch')}>
             <BranchIcon aria-hidden="true" /> Switch branch
           </Button>
         </div>}

@@ -296,15 +296,15 @@
     "semantic_hash": "139e11220b4f29dbb7f45d3a87ad4dad"
   },
   "boetho-frontend/electron/main.cjs": {
-    "mtime": 1797850429.244535,
-    "seen": 1797853076.248815,
-    "ast_hash": "eeb98692c924e18d237dbefe8185ca00",
+    "mtime": 1797856379.1598084,
+    "seen": 1797858290.877275,
+    "ast_hash": "83d4e81121d2ed8d96b2fc51b9f5af78",
     "semantic_hash": ""
   },
   "boetho-frontend/electron/preload.cjs": {
-    "mtime": 1797850429.244894,
-    "seen": 1797853076.248816,
-    "ast_hash": "df76c4e6dcfa3afc4e0c40c23e2794f6",
+    "mtime": 1797856383.619458,
+    "seen": 1797858290.877276,
+    "ast_hash": "8cc8a3058f60e737c47fb68136f9c67c",
     "semantic_hash": ""
   },
   "boetho-frontend/electron/processes.cjs": {
@@ -326,9 +326,9 @@
     "semantic_hash": "0355276bc79439afe3c53e3a2470ca1e"
   },
   "boetho-frontend/package.json": {
-    "mtime": 1797854401.1934822,
-    "seen": 1797854610.906066,
-    "ast_hash": "6b3691dc74336baafb1017860094823d",
+    "mtime": 1797858098.9271023,
+    "seen": 1797858290.877289,
+    "ast_hash": "4bc4cd3d0fac024ed9da70ea1a677177",
     "semantic_hash": ""
   },
   "boetho-frontend/src/App.tsx": {
@@ -368,9 +368,9 @@
     "semantic_hash": "e0efbffd332bfdae591a5559af77318d"
   },
   "boetho-frontend/src/components/workspace.tsx": {
-    "mtime": 1797854386.0910892,
-    "seen": 1797854610.906084,
-    "ast_hash": "f5aa4af541d0fd8cc4dd1c3bbb9e2cf4",
+    "mtime": 1797857063.9580915,
+    "seen": 1797858290.877307,
+    "ast_hash": "ec2e475bd74ad86664670340616731d9",
     "semantic_hash": ""
   },
   "boetho-frontend/src/lib.ts": {
@@ -386,9 +386,9 @@
     "semantic_hash": "787e5a07efeb2bf6209d5937195f2f68"
   },
   "boetho-frontend/src/model.ts": {
-    "mtime": 1797854484.154779,
-    "seen": 1797854610.906087,
-    "ast_hash": "2021c8868a5880dec6771727c62fecf7",
+    "mtime": 1797856387.0088968,
+    "seen": 1797858290.877312,
+    "ast_hash": "43fdd48122725be73fcfa0fdebe6f4a3",
     "semantic_hash": ""
   },
   "boetho-frontend/tsconfig.app.json": {
@@ -428,9 +428,9 @@
     "semantic_hash": ""
   },
   "boetho-frontend/electron/env-files.cjs": {
-    "mtime": 1796361241.443182,
-    "seen": 1797853076.248814,
-    "ast_hash": "203f9878d4198953dfd6389a015a4572",
+    "mtime": 1797856703.22864,
+    "seen": 1797858290.877273,
+    "ast_hash": "b10153504a961b677879ddca6df55b5c",
     "semantic_hash": ""
   },
   "boetho-frontend/electron/tests/backend-service.test.cjs": {
@@ -440,9 +440,9 @@
     "semantic_hash": ""
   },
   "boetho-frontend/electron/tests/env-files.test.cjs": {
-    "mtime": 1796361241.4438586,
-    "seen": 1797853076.24882,
-    "ast_hash": "e7c8b1a678ab01ed5cd77ca8926c3a95",
+    "mtime": 1797856401.5963283,
+    "seen": 1797858290.87728,
+    "ast_hash": "1e8dff9cc162438551c19fd865eb7bd2",
     "semantic_hash": ""
   },
   "boetho-frontend/src/components/backend-service.tsx": {
@@ -452,9 +452,9 @@
     "semantic_hash": "8c50fd4731db1404a46ed67efea3e591"
   },
   "boetho-frontend/src/components/environment-editor.tsx": {
-    "mtime": 1796361264.6894708,
-    "seen": 1797853076.248838,
-    "ast_hash": "904141e46a7df3e565d7649b457cb37e",
+    "mtime": 1797858081.1809812,
+    "seen": 1797858290.877297,
+    "ast_hash": "a879e6a0b1e166cca2c667ec8706cec7",
     "semantic_hash": ""
   },
   "boetho-frontend/electron/git-workflow.cjs": {
@@ -470,10 +470,10 @@
     "semantic_hash": "7512f39053a02e2684238d3b6298f9fa"
   },
   "boetho-frontend/electron/tests/environment-form.test.cjs": {
-    "mtime": 1796357766.5576127,
-    "seen": 1796358124.100103,
-    "ast_hash": "a22c858fbfa723532fae33020c175c92",
-    "semantic_hash": "a22c858fbfa723532fae33020c175c92"
+    "mtime": 1797856953.828511,
+    "seen": 1797858290.877281,
+    "ast_hash": "1baa9c20e4644d58a60b3371e90de6bd",
+    "semantic_hash": ""
   },
   "boetho-frontend/electron/tests/git-workflow.test.cjs": {
     "mtime": 1796977213.192249,
@@ -500,15 +500,15 @@
     "semantic_hash": "f5d6e2833609a2f4f2dfaea2c6cf0bd4"
   },
   "boetho-frontend/src/components/application-table.tsx": {
-    "mtime": 1797854386.0918758,
-    "seen": 1797854610.90607,
-    "ast_hash": "8ce83b06594adb8a0e2d078b43da3b26",
+    "mtime": 1797855948.8075325,
+    "seen": 1797855988.5693572,
+    "ast_hash": "1cc6d027738e05a5422a604b0b7b7165",
     "semantic_hash": ""
   },
   "boetho-frontend/src/components/documents.tsx": {
-    "mtime": 1796391948.3880205,
-    "seen": 1797853076.2488372,
-    "ast_hash": "871f350e71385737a8ac9289ef1b3472",
+    "mtime": 1797857082.8233895,
+    "seen": 1797858290.8772962,
+    "ast_hash": "92ddf74815b06387ac598cbac28b0a66",
     "semantic_hash": ""
   },
   "boetho-frontend/src/components/git-workflow-model.ts": {
@@ -518,9 +518,9 @@
     "semantic_hash": ""
   },
   "boetho-frontend/src/components/git-workflow.tsx": {
-    "mtime": 1796977262.5424,
-    "seen": 1797853076.2488399,
-    "ast_hash": "99c7ef3b5ba8a81aebf8d1170e2df38f",
+    "mtime": 1797856643.4657357,
+    "seen": 1797858290.8772988,
+    "ast_hash": "e8d96c7fe381cb8cb0f22b7df1d8ce8d",
     "semantic_hash": ""
   },
   "boetho-frontend/src/components/workspace-catalog.tsx": {
@@ -530,10 +530,10 @@
     "semantic_hash": "d8ec1f755295f1a44f016f18c64a9324"
   },
   "boetho-frontend/src/environment-form.ts": {
-    "mtime": 1796357698.6310492,
-    "seen": 1796358124.100123,
-    "ast_hash": "333d0e8fe904aeb719e76fb43f434e89",
-    "semantic_hash": "333d0e8fe904aeb719e76fb43f434e89"
+    "mtime": 1797856367.1732128,
+    "seen": 1797858290.8773088,
+    "ast_hash": "3d276d4f58322090136a212029ca2d14",
+    "semantic_hash": ""
   },
   "boetho-frontend/src/workspace-view.ts": {
     "mtime": 1796906893.2827575,
@@ -608,9 +608,9 @@
     "semantic_hash": ""
   },
   "boetho-frontend/src/components/module-home.tsx": {
-    "mtime": 1796392077.9732597,
-    "seen": 1797853076.248841,
-    "ast_hash": "e31a328c045e5894bc7aabf3450184d0",
+    "mtime": 1797855734.0722907,
+    "seen": 1797855988.569364,
+    "ast_hash": "db76d7f43e825d926cdd64f1f1a2b8ba",
     "semantic_hash": ""
   },
   "boetho-frontend/src/components/module-registry.ts": {
@@ -626,9 +626,9 @@
     "semantic_hash": ""
   },
   "boetho-frontend/src/components/workspace-overview.tsx": {
-    "mtime": 1797854283.347919,
-    "seen": 1797854610.9060822,
-    "ast_hash": "cf4f75a8a53a5a9d12300d8b71bad887",
+    "mtime": 1797855758.9527104,
+    "seen": 1797855988.5693681,
+    "ast_hash": "58e4561382c5ab4d710549983ac92221",
     "semantic_hash": ""
   },
   "boetho-frontend/src/components/workspace-scan-dialog.tsx": {
@@ -2360,9 +2360,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1797854429.088069,
-    "seen": 1797854610.9063199,
-    "ast_hash": "ce63f5ed2d106528772051ef34d095d5",
+    "mtime": 1797858098.927789,
+    "seen": 1797858290.8775501,
+    "ast_hash": "f52a6d63707487c8a631c216b251879a",
     "semantic_hash": ""
   },
   "boetho-backend/AGENTS.md": {
@@ -2438,9 +2438,9 @@
     "semantic_hash": ""
   },
   "docs/releases.md": {
-    "mtime": 1797854429.0884058,
-    "seen": 1797854610.90633,
-    "ast_hash": "ea84793e16a9f3a90407c0e531dcaafa",
+    "mtime": 1797858277.6985967,
+    "seen": 1797858290.877562,
+    "ast_hash": "eb091437e5f4592425a552bb4bc9783b",
     "semantic_hash": ""
   },
   "docs/workspace-guide.md": {
@@ -2624,15 +2624,171 @@
     "semantic_hash": ""
   },
   "docs/ui-refresh.md": {
-    "mtime": 1797854299.5943198,
-    "seen": 1797854610.9063308,
-    "ast_hash": "9abd0f8851f5894e4ca343e07d36672c",
+    "mtime": 1797858122.5185523,
+    "seen": 1797858290.8775628,
+    "ast_hash": "0783c980c8b5e9aa5a7239a04f7bee99",
+    "semantic_hash": ""
+  },
+  "boetho-frontend/src/database-presets.ts": {
+    "mtime": 1797856931.8277078,
+    "seen": 1797858290.877308,
+    "ast_hash": "8b6748b3660d810431844dad53a7ad60",
+    "semantic_hash": ""
+  },
+  "docs/evidence/release-0.9.0/README.md": {
+    "mtime": 1797858265.2253757,
+    "seen": 1797858290.877559,
+    "ast_hash": "db80c586e8f3053aabd6bf9f0f40d5f9",
+    "semantic_hash": ""
+  },
+  "docs/evidence/release-0.9.0/app-settings-desktop.png": {
+    "mtime": 1797858177.1309197,
+    "seen": 1797858290.877586,
+    "ast_hash": "39e7b367bb140f1d072c5c7ce10a3841",
+    "semantic_hash": ""
+  },
+  "docs/evidence/release-0.9.0/app-settings-narrow.png": {
+    "mtime": 1797858178.6433196,
+    "seen": 1797858290.8775868,
+    "ast_hash": "ff751d2e0683b9226d0fea537f405c53",
+    "semantic_hash": ""
+  },
+  "docs/evidence/release-0.9.0/architecture-desktop.png": {
+    "mtime": 1797858174.427733,
+    "seen": 1797858290.8775868,
+    "ast_hash": "4bd6b11891d5d6a07a83d9ea7dd6e92c",
+    "semantic_hash": ""
+  },
+  "docs/evidence/release-0.9.0/architecture-narrow.png": {
+    "mtime": 1797858175.5852334,
+    "seen": 1797858290.877588,
+    "ast_hash": "b1da70e5ee5c3127ef4e86f41aa252e3",
+    "semantic_hash": ""
+  },
+  "docs/evidence/release-0.9.0/database-suggestions-desktop.png": {
+    "mtime": 1797858188.2075536,
+    "seen": 1797858290.877589,
+    "ast_hash": "625a732638e7d1242ae07e5ea32f98cc",
+    "semantic_hash": ""
+  },
+  "docs/evidence/release-0.9.0/database-suggestions-narrow.png": {
+    "mtime": 1797858190.8393106,
+    "seen": 1797858290.87759,
+    "ast_hash": "54e42577ba348c178245964f77374432",
+    "semantic_hash": ""
+  },
+  "docs/evidence/release-0.9.0/documents-desktop.png": {
+    "mtime": 1797858172.0738995,
+    "seen": 1797858290.8775911,
+    "ast_hash": "67bfc3ebdda231491643088dd5e8fbbf",
+    "semantic_hash": ""
+  },
+  "docs/evidence/release-0.9.0/documents-narrow.png": {
+    "mtime": 1797858173.234081,
+    "seen": 1797858290.8775911,
+    "ast_hash": "ead0d937b7bc7fdc865399c03d679c25",
+    "semantic_hash": ""
+  },
+  "docs/evidence/release-0.9.0/git-desktop.png": {
+    "mtime": 1797858169.7156596,
+    "seen": 1797858290.877592,
+    "ast_hash": "ece6f5111dd5c5e0978414b940de66ff",
+    "semantic_hash": ""
+  },
+  "docs/evidence/release-0.9.0/git-narrow.png": {
+    "mtime": 1797858170.8875694,
+    "seen": 1797858290.877593,
+    "ast_hash": "05ac92e414b8a49028afd3e415fe749e",
+    "semantic_hash": ""
+  },
+  "docs/evidence/release-0.9.0/home-desktop.png": {
+    "mtime": 1797858164.9775686,
+    "seen": 1797858290.877593,
+    "ast_hash": "bed43e5640966a41918ac404096fd5f4",
+    "semantic_hash": ""
+  },
+  "docs/evidence/release-0.9.0/home-narrow.png": {
+    "mtime": 1797858166.164384,
+    "seen": 1797858290.877594,
+    "ast_hash": "671354fd841e81dc913afddffb20ef83",
+    "semantic_hash": ""
+  },
+  "docs/evidence/release-0.9.0/overview-desktop.png": {
+    "mtime": 1797858167.3592167,
+    "seen": 1797858290.877595,
+    "ast_hash": "1ce9817e54d320e6b571df38caf6b5eb",
+    "semantic_hash": ""
+  },
+  "docs/evidence/release-0.9.0/overview-narrow.png": {
+    "mtime": 1797858168.5163438,
+    "seen": 1797858290.877595,
+    "ast_hash": "315457a3c0c2f55acbbabafbd086a371",
+    "semantic_hash": ""
+  },
+  "docs/evidence/release-0.9.0/services-actions-desktop.png": {
+    "mtime": 1797858183.6534286,
+    "seen": 1797858290.877596,
+    "ast_hash": "d8d3f83b6351fc33f53da2da42dc1270",
+    "semantic_hash": ""
+  },
+  "docs/evidence/release-0.9.0/services-actions-narrow.png": {
+    "mtime": 1797858185.5493336,
+    "seen": 1797858290.8775969,
+    "ast_hash": "9a95dd3d00c2d6651b2e3a8349d00adb",
+    "semantic_hash": ""
+  },
+  "docs/evidence/release-0.9.0/services-desktop.png": {
+    "mtime": 1797858180.2015996,
+    "seen": 1797858290.8775969,
+    "ast_hash": "b67ea710998900ad89b028cc35c24dff",
+    "semantic_hash": ""
+  },
+  "docs/evidence/release-0.9.0/services-narrow.png": {
+    "mtime": 1797858181.7324605,
+    "seen": 1797858290.877598,
+    "ast_hash": "772233ed11281d64319f67d8c639d782",
+    "semantic_hash": ""
+  },
+  "docs/evidence/release-0.9.0/unsaved-navigation-desktop.png": {
+    "mtime": 1797858200.157822,
+    "seen": 1797858290.877599,
+    "ast_hash": "6708d416008f397f916f84825d40a620",
+    "semantic_hash": ""
+  },
+  "docs/evidence/release-0.9.0/unsaved-navigation-narrow.png": {
+    "mtime": 1797858202.387299,
+    "seen": 1797858290.8776,
+    "ast_hash": "5a417ecaa69655be89498d566d03f3ce",
+    "semantic_hash": ""
+  },
+  "docs/evidence/release-0.9.0/workspace-delete-desktop.png": {
+    "mtime": 1797858195.9503403,
+    "seen": 1797858290.8776,
+    "ast_hash": "b7aab17fba211f48f307b11987625266",
+    "semantic_hash": ""
+  },
+  "docs/evidence/release-0.9.0/workspace-delete-narrow.png": {
+    "mtime": 1797858197.8639069,
+    "seen": 1797858290.877601,
+    "ast_hash": "500d0d52b3c41ffe4f7d5488d5c8eb83",
+    "semantic_hash": ""
+  },
+  "docs/evidence/release-0.9.0/workspace-settings-desktop.png": {
+    "mtime": 1797858192.4424896,
+    "seen": 1797858290.877602,
+    "ast_hash": "20725dd1f05ad4657e215a67e433abbc",
+    "semantic_hash": ""
+  },
+  "docs/evidence/release-0.9.0/workspace-settings-narrow.png": {
+    "mtime": 1797858193.9693437,
+    "seen": 1797858290.877602,
+    "ast_hash": "ab2997f6684b5df7975675a89bff9b04",
     "semantic_hash": ""
   },
   "boetho-frontend/package-lock.json": {
-    "mtime": 1797854401.1962004,
-    "seen": 1797854610.906355,
-    "ast_hash": "7efad3748f6607703dcc33fa10a3d4f5",
+    "mtime": 1797858098.9274538,
+    "seen": 1797858290.877606,
+    "ast_hash": "4c12114db2649eb68dfd54e7077eef4e",
     "semantic_hash": ""
   }
 }

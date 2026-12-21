@@ -132,6 +132,36 @@ export function environmentSource(
   return document.bom + source
 }
 
+export function mergeEnvironmentSuggestions(
+  source: string,
+  suggestions: EnvironmentVariable[],
+  choices: Record<string, 'current' | 'suggested'> = {},
+) {
+  const document = parseEnvironment(source)
+  const edits: EnvironmentEdits = {}
+  const additions: EnvironmentVariable[] = []
+  const conflicts: Array<{ key: string; current: string[]; suggested: string }> = []
+
+  for (const suggestion of suggestions) {
+    const matches = document.entries.filter((entry) => entry.key === suggestion.key)
+    if (!matches.length) {
+      additions.push(suggestion)
+      continue
+    }
+    if (matches.every((entry) => entry.value === suggestion.value) || choices[suggestion.key] === 'current') continue
+    if (choices[suggestion.key] === 'suggested') {
+      for (const entry of matches) edits[entry.line] = { key: entry.key, value: suggestion.value }
+      continue
+    }
+    conflicts.push({ key: suggestion.key, current: matches.map((entry) => entry.value), suggested: suggestion.value })
+  }
+
+  return {
+    content: environmentSource(document, edits, additions),
+    conflicts,
+  }
+}
+
 export function textareaSource(source: string, input: string) {
   const oldLines = splitLines(source)
   const newLines = input.split('\n')

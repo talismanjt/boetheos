@@ -23,20 +23,20 @@ I built Boetheos because starting a project often meant opening four terminals: 
 
 - **Run a project.** Pick a folder, review the detected services and ports, then start or stop the whole stack or just the services you need.
 - **Trace a request.** Watch up to six log streams side by side. For example, trigger a notification in the frontend and follow it from the API to the Laravel queue worker.
-- **Change environment variables.** Edit `.env` or `.env.local` in a form with values hidden by default, or switch to the text editor for multiline settings.
+- **Change environment variables.** Edit `.env` or `.env.local` in a form with values hidden by default, or switch to the text editor for multiline settings. Laravel projects can preview SQLite, PostgreSQL, and MySQL suggestions in an unsaved draft.
 - **Check Git history.** Follow the commit graph, check the working tree, or stash and restore unfinished changes.
 - **Explore the project.** Browse the folder tree, edit Markdown, or open your preferred terminal in a service’s directory.
 
 ## Downloads
 
-[Boetheos v0.8.1](https://github.com/talismanjt/boetheos/releases/tag/v0.8.1) · [Source code](https://github.com/talismanjt/boetheos/tree/v0.8.1)
+[Boetheos v0.9.0](https://github.com/talismanjt/boetheos/releases/tag/v0.9.0) · [Source code](https://github.com/talismanjt/boetheos/tree/v0.9.0)
 
 | Platform | Package |
 | --- | --- |
-| macOS Apple Silicon | [Download Boetheos 0.8.1 for macOS](https://github.com/talismanjt/boetheos/releases/download/v0.8.1/Boetheos-0.8.1-arm64.dmg) |
+| macOS Apple Silicon | [Download Boetheos 0.9.0 for macOS](https://github.com/talismanjt/boetheos/releases/download/v0.9.0/Boetheos-0.9.0-arm64.dmg) |
 | Windows x64 | [Download Boetheos 0.7.0 for Windows](https://github.com/talismanjt/boetheos/releases/download/v0.7.0/Boetheos-Setup-0.7.0-x64.exe) |
 
-The macOS v0.8.1 installer includes Laravel and its PHP dependencies. The Windows x64 download remains v0.7.0. Follow the [installation guide](docs/install.md) to configure PHP once. Boetheos opens directly to Home and starts its private local API. A fresh desktop install stores workspaces in SQLite.
+The macOS v0.9.0 installer includes Laravel and its PHP dependencies. The Windows x64 download remains v0.7.0. Follow the [installation guide](docs/install.md) to configure PHP once. Boetheos opens directly to Home and starts its private local API. A fresh desktop install stores workspaces in SQLite.
 
 ## Your first workspace
 

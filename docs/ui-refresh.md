@@ -17,16 +17,32 @@ Make Boetheos easier to scan and more polished without changing service, Git, or
 
 ## Rollout
 
-### Pilot: Overview and Services
+### Pilot: Home, Overview, and Services
 
-- Show each configured service port on Overview, including the service name and process state.
-- Keep the aggregate configured-port count accurate for null or malformed values.
-- Tune metric density, icon alignment, spacing, and responsive wrapping without changing navigation or process actions.
-- Use restrained entrance motion for newly shown port rows; suppress it for reduced-motion preferences.
+- Home foregrounds the active workspace, service state, and common actions before secondary tools.
+- Overview shows a concise health signal and accurately counts configured ports; service identity, process state, and port stay together.
+- Service rows keep frequent actions visible and disclose lower-frequency actions in an inline expandable row so horizontal table scrolling cannot clip a floating menu.
+- The navigation and picker retain workspace identity, expose the path, and use a deliberately scrollable section strip at narrow widths.
 
-### Remaining modules
+### Phase 3: Incremental rollout
 
-Apply the same tokens and interaction rules to workspace navigation, Git, Documents, Architecture, settings, and dialogs in small reviewable slices. Avoid a single all-at-once rewrite.
+The remaining UI areas have been updated in focused slices:
+
+- Workspace navigation and picker: visible path, narrow horizontal navigation, and a branded unsaved-document confirmation instead of a native confirm.
+- Git Workflow: branch switching uses a real disabled state when the working tree or repository state prevents switching.
+- Documents: clearer library selection and a branded discard confirmation when switching documents, reloading, or leaving with unsaved Markdown.
+- Architecture: clearer service relationships, port badges, and compact folder-tree treatment.
+- Settings and dialogs: app and workspace settings remain separate; shared dialog interactions use explicit cancel/continue labels.
+
+Evidence screenshots for Home, Overview, Services, Git, Documents, Architecture, settings, database suggestions, and destructive/unsaved-change dialogs are in [`evidence/release-0.9.0`](evidence/release-0.9.0/README.md). They were captured from the actual frontend in a local Vite review harness with representative mock data at 1440×1000 and 390×844; they are not screenshots of a packaged Electron app.
+
+Accessibility checks included a Chromium accessibility-tree review of page headings, landmarks, controls, names, and disclosure state; keyboard activation of the skip link and service-action disclosure; and narrow-width overflow checks. These checks do not establish WCAG conformance. Screen-reader testing and a full cross-state manual/automated audit remain open.
+
+### Phase 4: Real database templates
+
+Laravel projects are identified only when a regular `artisan` file and a valid `composer.json` requiring `laravel/framework` are present. The editor offers reviewed SQLite, PostgreSQL, and MySQL environment-variable suggestions. A user previews them, explicitly resolves existing-key conflicts, and applies the result to an unsaved editor draft. Only the existing **Save** action writes the environment file.
+
+The presets do not collect passwords, overwrite conflicting values silently, install drivers, create a database or SQLite file, run migrations, validate credentials, or test a connection. `.env.example` suggestions can be previewed but not applied. Other frameworks are not yet supported.
 
 ## Finish gate
 
@@ -36,7 +52,7 @@ Apply the same tokens and interaction rules to workspace navigation, Git, Docume
 - Keyboard navigation and visible focus remain intact; status is not communicated by color alone.
 - Reduced-motion preferences suppress nonessential transitions.
 - Process polling causes no repeated animation or visible flicker.
-- Build, lint, desktop tests, and a manual app smoke test are recorded honestly.
+- Build, lint, and desktop tests pass. Visual screenshots use a local preview fixture; native Electron, screen-reader, and full manual app smoke testing are still unverified.
 
 ## Scope corrections
 

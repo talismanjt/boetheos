@@ -4,6 +4,7 @@ import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import type { Desktop, FileEntry, Workspace } from '../model'
 import { errorText } from '../model'
+import { Modal } from './dialog'
 import { Button } from './ui/button'
 import './workspace-catalog.css'
 
@@ -29,6 +30,7 @@ export function Documents({ desktop, workspace, onDirtyChange }: {
   const [reload, setReload] = useState(0)
   const [loaded, setLoaded] = useState(false)
   const [truncated, setTruncated] = useState(false)
+  const [discard, setDiscard] = useState<{ destination: string; action: () => void }>()
   const dirty = content !== original
   const root = workspace?.path
 
@@ -64,7 +66,14 @@ export function Documents({ desktop, workspace, onDirtyChange }: {
   }, [desktop, root, selected, reload])
 
   function reloadDocument() {
-    if (dirty && !window.confirm('Discard unsaved Markdown changes?')) return
+    if (dirty) {
+      setDiscard({ destination: 'reload this document from disk', action: reloadDocumentNow })
+      return
+    }
+    reloadDocumentNow()
+  }
+
+  function reloadDocumentNow() {
     setLoaded(false)
     setNotice(undefined)
     setReload((current) => current + 1)
@@ -72,7 +81,14 @@ export function Documents({ desktop, workspace, onDirtyChange }: {
 
   function choose(next: string) {
     if (saving || selected === next) return
-    if (dirty && !window.confirm('Discard unsaved Markdown changes?')) return
+    if (dirty) {
+      setDiscard({ destination: `open ${title({ name: next.split('/').at(-1) ?? next, path: next, kind: 'file' })}`, action: () => chooseNow(next) })
+      return
+    }
+    chooseNow(next)
+  }
+
+  function chooseNow(next: string) {
     setLoaded(false)
     setNotice(undefined)
     setSelected(next)
@@ -159,6 +175,16 @@ export function Documents({ desktop, workspace, onDirtyChange }: {
           </div>
         )}
       </section>
+      {discard && <Modal title="Discard unsaved Markdown changes?" description={`Your edits have not been saved. Keep editing or discard them to ${discard.destination}.`} onClose={() => setDiscard(undefined)}>
+        <div className="modal-actions">
+          <Button variant="outline" onClick={() => setDiscard(undefined)}>Keep editing</Button>
+          <Button variant="destructive" onClick={() => {
+            const action = discard.action
+            setDiscard(undefined)
+            action()
+          }}>Discard changes</Button>
+        </div>
+      </Modal>}
     </div>
   )
 }

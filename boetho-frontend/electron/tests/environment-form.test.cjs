@@ -1,8 +1,9 @@
 const assert = require('node:assert/strict')
 const { test } = require('node:test')
 const {
-  environmentSource, parseEnvironment, textareaSource, validEnvironmentVariable,
+  environmentSource, mergeEnvironmentSuggestions, parseEnvironment, textareaSource, validEnvironmentVariable,
 } = require('../../src/environment-form.ts')
+const { databaseSuggestions } = require('../../src/database-presets.ts')
 const { commandWithPort, sameDiscovery } = require('../../src/workspace-view.ts')
 
 test('environment form round-trips BOM, mixed endings, comments, quoting, and opaque multiline values', () => {
@@ -38,6 +39,51 @@ test('form can edit empty and quoted values while requiring text view for ambigu
   assert.equal(validEnvironmentVariable({ key: 'APP_NAME', value: 'a # value' }), false)
   assert.equal(validEnvironmentVariable({ key: 'APP_NAME', value: 'a\nb' }), false)
   assert.equal(validEnvironmentVariable({ key: 'PORT NUM', value: '4300' }), false)
+})
+
+test('database suggestions preserve comments, add missing variables, and require explicit conflict choices', () => {
+  const source = '# keep this note\r\nDB_CONNECTION=mysql\r\nDB_HOST=existing # keep inline\r\nAPP_KEY=untouched\r\n'
+  const suggestions = [
+    { key: 'DB_CONNECTION', value: 'pgsql' },
+    { key: 'DB_HOST', value: '127.0.0.1' },
+    { key: 'DB_PORT', value: '5432' },
+  ]
+  const preview = mergeEnvironmentSuggestions(source, suggestions)
+  assert.equal(preview.content, source + 'DB_PORT=5432\r\n')
+  assert.deepEqual(preview.conflicts, [
+    { key: 'DB_CONNECTION', current: ['mysql'], suggested: 'pgsql' },
+    { key: 'DB_HOST', current: ['existing'], suggested: '127.0.0.1' },
+  ])
+  const applied = mergeEnvironmentSuggestions(source, suggestions, {
+    DB_CONNECTION: 'suggested',
+    DB_HOST: 'current',
+  })
+  assert.equal(applied.content, '# keep this note\r\nDB_CONNECTION=pgsql\r\nDB_HOST=existing # keep inline\r\nAPP_KEY=untouched\r\nDB_PORT=5432\r\n')
+  assert.deepEqual(applied.conflicts, [])
+})
+
+test('Laravel database presets provide reviewed SQLite, PostgreSQL, and MySQL variables without passwords', () => {
+  assert.deepEqual(databaseSuggestions.sqlite, [
+    { key: 'DB_CONNECTION', value: 'sqlite' },
+    { key: 'DB_DATABASE', value: 'database/database.sqlite' },
+  ])
+  assert.deepEqual(databaseSuggestions.pgsql, [
+    { key: 'DB_CONNECTION', value: 'pgsql' },
+    { key: 'DB_HOST', value: '127.0.0.1' },
+    { key: 'DB_PORT', value: '5432' },
+    { key: 'DB_DATABASE', value: 'laravel' },
+    { key: 'DB_USERNAME', value: 'laravel' },
+  ])
+  assert.deepEqual(databaseSuggestions.mysql, [
+    { key: 'DB_CONNECTION', value: 'mysql' },
+    { key: 'DB_HOST', value: '127.0.0.1' },
+    { key: 'DB_PORT', value: '3306' },
+    { key: 'DB_DATABASE', value: 'laravel' },
+    { key: 'DB_USERNAME', value: 'laravel' },
+  ])
+  for (const preset of Object.values(databaseSuggestions)) {
+    assert.equal(preset.some(({ key }) => key.includes('PASSWORD')), false)
+  }
 })
 
 test('only recognized discovery port flags are synchronized and separate PHP services can share a folder', () => {

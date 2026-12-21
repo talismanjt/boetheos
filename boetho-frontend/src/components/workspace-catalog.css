@@ -6,13 +6,17 @@
 .catalog-tree-root { padding: 4px 12px 14px; max-height: min(60vh, 580px); overflow: auto; }
 .catalog-compact .catalog-tree-root { max-height: 230px; }
 .catalog-tree { list-style: none; padding: 0; margin: 0; }
-.catalog-tree .catalog-tree { margin-left: 16px; border-left: 1px solid var(--border); padding-left: 6px; }
-.catalog-tree summary, .catalog-file { display: flex; align-items: center; min-height: 30px; gap: 8px; padding: 3px 7px; border-radius: 5px; font: 12px var(--font-code); overflow-wrap: anywhere; }
-.catalog-tree summary { cursor: pointer; list-style: none; }
+.catalog-tree .catalog-tree { margin: 2px 0 3px 12px; border-left: 1px solid var(--border); padding-left: 8px; }
+.catalog-tree summary, .catalog-file { display: flex; align-items: center; min-height: 34px; gap: 8px; padding: 5px 8px; border-radius: 6px; font: 12px var(--font-code); overflow-wrap: anywhere; }
+.catalog-tree summary { cursor: pointer; list-style: none; transition: background-color .15s ease, color .15s ease; }
 .catalog-tree summary::-webkit-details-marker { display: none; }
 .catalog-tree svg { flex: 0 0 14px; width: 14px; height: 14px; color: var(--muted-foreground); }
+.catalog-tree details > summary > svg:first-child { transition: rotate .15s ease; }
 .catalog-tree details[open] > summary > svg:first-child { rotate: 90deg; }
 .catalog-tree summary:hover, .documents-nav button:hover { background: var(--secondary); }
+.catalog-tree summary:focus-visible, .documents-nav button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; position: relative; z-index: 1; }
+.catalog-tree details[open] > summary { color: var(--accent-foreground); background: color-mix(in srgb, var(--accent) 38%, transparent); }
+.catalog-tree details[open] > summary svg:nth-child(2) { color: var(--accent-foreground); }
 .catalog-tree details > p { margin: 0 0 0 29px; color: var(--muted-foreground); font-size: 12px; }
 .catalog-file { padding-left: 29px; }
 .catalog-file small { margin-left: auto; color: var(--muted-foreground); white-space: nowrap; }
@@ -20,7 +24,7 @@
 .catalog-footnote { display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--border); }
 .catalog-compact { margin: 14px 0; }
 .architecture-body { padding: 5px 15px 8px; }
-.architecture-root, .architecture-body li { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--workbench); min-width: 0; }
+.architecture-root, .architecture-body li { display: flex; align-items: center; gap: 12px; padding: 13px; border: 1px solid var(--border); border-radius: 9px; background: var(--workbench); min-width: 0; }
 .architecture-root { background: var(--accent); color: var(--accent-foreground); }
 .architecture-root svg, .architecture-body li svg { width: 17px; height: 17px; flex-shrink: 0; }
 .architecture-root div, .architecture-body li div { min-width: 0; flex: 1; }
@@ -28,19 +32,22 @@
 .architecture-root span, .architecture-body li code { font-size: 11px; }
 .architecture-body li code { color: var(--muted-foreground); font-family: var(--font-code); }
 .architecture-body ul { display: grid; gap: 9px; margin: 0 0 0 19px; padding: 13px 0 14px 17px; border-left: 1px solid var(--border); }
-.architecture-body li { position: relative; }
+.architecture-body li { position: relative; transition: border-color .15s ease, background-color .15s ease, transform .15s ease; }
+.architecture-body li:hover { border-color: var(--ring); background: var(--secondary); transform: translateX(2px); }
 .architecture-body li::before { content: ''; position: absolute; right: 100%; width: 18px; height: 1px; background: var(--border); }
-.architecture-port { color: var(--muted-foreground); white-space: nowrap; }
+.architecture-port { color: var(--muted-foreground); white-space: nowrap; font-size: 11px; padding: 4px 7px; border: 1px solid var(--border); border-radius: 999px; background: var(--background); }
 .documents-layout { display: grid; grid-template-columns: minmax(140px, 208px) minmax(0, 1fr); align-items: start; gap: 16px; }
 .documents-nav { max-height: 70vh; overflow: auto; }
 .documents-nav section { padding: 3px 9px 12px; }
 .documents-nav section h3, .documents-nav section p { margin: 6px 8px; color: var(--muted-foreground); font: 500 12px var(--font-body); }
 .documents-nav section h3 { text-transform: uppercase; letter-spacing: .045em; font-size: 10px; }
-.documents-nav button { display: flex; gap: 8px; align-items: flex-start; border-radius: 6px; text-align: left; width: 100%; padding: 8px; min-height: 34px; }
-.documents-nav button[aria-current='page'] { color: var(--accent-foreground); background: var(--accent); }
+.documents-nav button { display: flex; gap: 9px; align-items: flex-start; border: 1px solid transparent; border-radius: 7px; text-align: left; width: 100%; padding: 9px; min-height: 38px; transition: background-color .15s ease, border-color .15s ease; }
+.documents-nav button[aria-current='page'] { color: var(--accent-foreground); background: var(--accent); border-color: color-mix(in srgb, var(--accent-foreground) 18%, transparent); }
+.documents-nav button:disabled { cursor: wait; opacity: .65; }
 .documents-nav button svg { width: 15px; height: 15px; flex-shrink: 0; margin-top: 2px; }
 .documents-nav button span { overflow-wrap: anywhere; }
 .documents-nav button small { display: block; color: var(--muted-foreground); font-size: 11px; }
+.documents-nav button[aria-current='page'] small { color: inherit; opacity: .78; }
 .documents-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--border); }
 .documents-toolbar > span { color: var(--muted-foreground); overflow-wrap: anywhere; }
 .documents-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
@@ -71,4 +78,11 @@
 @media (max-width: 750px) {
   .documents-layout, .documents-split { grid-template-columns: minmax(0, 1fr); }
   .documents-nav { max-height: 240px; }
+  .catalog-layout { gap: 12px; }
+  .architecture-body { padding-inline: 10px; }
+  .architecture-body li { gap: 8px; padding: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .catalog-tree summary, .catalog-tree details > summary > svg:first-child, .architecture-body li, .documents-nav button { transition: none; }
+  .architecture-body li:hover { transform: none; }
 }

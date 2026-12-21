@@ -3,7 +3,7 @@ const fs = require('node:fs/promises')
 const { tmpdir } = require('node:os')
 const path = require('node:path')
 const { test } = require('node:test')
-const { readEnv, saveEnv, listEnvVariants, readEnvVariant } = require('../env-files.cjs')
+const { readEnv, saveEnv, listEnvVariants, readEnvVariant, detectProjectFramework } = require('../env-files.cjs')
 
 async function fixture(t) {
   const root = await fs.mkdtemp(path.join(tmpdir(), 'boetho-env-'))
@@ -122,4 +122,19 @@ test('saves the chosen environment variant without modifying .env or other varia
   await fs.unlink(local)
   await assert.rejects(saveEnv(workspace, project, 'LOCAL=3\n', saved.revision, '.env.local'), /changed on disk/)
   await assert.rejects(fs.access(local), { code: 'ENOENT' })
+})
+
+test('offers Laravel environment suggestions only for a regular Laravel project manifest and artisan file', async (t) => {
+  const { workspace, project } = await fixture(t)
+  assert.equal(await detectProjectFramework(workspace, project), null)
+  await fs.writeFile(path.join(project, 'composer.json'), JSON.stringify({ require: { 'laravel/framework': '^12.0' } }))
+  assert.equal(await detectProjectFramework(workspace, project), null)
+  await fs.writeFile(path.join(project, 'artisan'), '#!/usr/bin/env php\n')
+  assert.equal(await detectProjectFramework(workspace, project), 'laravel')
+  await fs.writeFile(path.join(project, 'composer.json'), '{invalid')
+  assert.equal(await detectProjectFramework(workspace, project), null)
+  await fs.writeFile(path.join(project, 'composer.json'), JSON.stringify({ require: { 'laravel/framework': '^12.0' } }))
+  await fs.unlink(path.join(project, 'artisan'))
+  await fs.symlink(path.join(project, 'composer.json'), path.join(project, 'artisan'))
+  assert.equal(await detectProjectFramework(workspace, project), null)
 })

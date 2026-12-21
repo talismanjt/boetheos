@@ -189,4 +189,18 @@ async function readEnvVariant(workspacePath, projectPath, name) {
   return file
 }
 
-module.exports = { readEnv, saveEnv, listEnvVariants, readEnvVariant }
+async function detectProjectFramework(workspacePath, projectPath) {
+  const folder = await projectDirectory(workspacePath, projectPath)
+  const artisan = await fs.lstat(path.join(folder, 'artisan')).catch(() => null)
+  if (!artisan?.isFile() || artisan.nlink !== 1) return null
+  const manifestFile = await readFile(folder, 'composer.json')
+  if (manifestFile.content === null) return null
+  try {
+    const manifest = JSON.parse(manifestFile.content)
+    return typeof manifest?.require?.['laravel/framework'] === 'string' ? 'laravel' : null
+  } catch {
+    return null
+  }
+}
+
+module.exports = { readEnv, saveEnv, listEnvVariants, readEnvVariant, detectProjectFramework }

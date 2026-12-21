@@ -92,6 +92,7 @@ export function WorkspaceScreen({
   const moduleHeading = useRef<HTMLHeadingElement>(null)
   const [gitProjectPath, setGitProjectPath] = useState<string>()
   const [unsavedDocument, setUnsavedDocument] = useState(false)
+  const [pendingDiscard, setPendingDiscard] = useState<{ destination: string; action: () => void }>()
   const [workspaces, setWorkspaces] = useState<Workspace[]>([])
   const [activeId, setActiveId] = useState<number>()
   const [selection, setSelection] = useState<number>()
@@ -134,17 +135,23 @@ export function WorkspaceScreen({
     else localStorage.removeItem(workspaceSelectionKey)
   }
 
+  function requestNavigation(destination: string, action: () => void) {
+    if (unsavedDocument) setPendingDiscard({ destination, action })
+    else action()
+  }
+
   function openPage(next: Page) {
     if (next === page) {
       moduleHeading.current?.focus()
       return
     }
-    if (unsavedDocument && !window.confirm('Discard unsaved Markdown changes?')) return
-    if (next === 'settings' && page !== 'settings') settingsReturn.current = page
-    if (page === 'home' && next !== 'home' && next !== 'settings') lastModule.current = next
-    focusAfterNavigation.current = true
-    setSection(undefined)
-    setPage(next)
+    requestNavigation(next === 'settings' ? 'open App settings' : `open ${moduleCards.find((item) => item.id === next)?.label ?? 'Home'}`, () => {
+      if (next === 'settings' && page !== 'settings') settingsReturn.current = page
+      if (page === 'home' && next !== 'home' && next !== 'settings') lastModule.current = next
+      focusAfterNavigation.current = true
+      setSection(undefined)
+      setPage(next)
+    })
   }
 
   function openServiceGit(application: Application) {
@@ -258,8 +265,11 @@ export function WorkspaceScreen({
     return () => { active = false; window.clearInterval(timer) }
   }, [desktop])
 
-  async function pickWorkspace() {
-    if (unsavedDocument && !window.confirm('Discard unsaved Markdown changes?')) return
+  function pickWorkspace() {
+    requestNavigation('add a workspace', () => { void runAction('folder', chooseWorkspaceFolder) })
+  }
+
+  async function chooseWorkspaceFolder() {
     const folder = await desktop.selectWorkspace()
     if (folder) void scanFolder(folder)
   }
@@ -394,7 +404,7 @@ export function WorkspaceScreen({
   }
 
   const workspaceButton = (
-    <Button variant={workspace ? 'outline' : 'default'} disabled={!loaded || pending.folder} onClick={() => void runAction('folder', pickWorkspace)}>
+    <Button variant={workspace ? 'outline' : 'default'} disabled={!loaded || pending.folder} onClick={pickWorkspace}>
       <FolderPlus /> {pending.folder ? 'Opening…' : 'Add workspace'}
     </Button>
   )
@@ -422,7 +432,8 @@ export function WorkspaceScreen({
           <div className="workspace-picker" title={workspace?.path}>
             <Folder size={15} aria-hidden="true" />
             <select id="module-workspace-picker" aria-label="Current workspace" value={workspace?.id ?? ''} disabled={!workspace} onChange={(event) => {
-              if (!unsavedDocument || window.confirm('Discard unsaved Markdown changes?')) selectWorkspace(Number(event.target.value))
+              const next = workspaces.find((item) => item.id === Number(event.target.value))
+              if (next && next.id !== workspace?.id) requestNavigation(`switch to ${next.name}`, () => selectWorkspace(next.id))
             }}>
               {!workspace && <option value="">{loaded ? 'No workspace selected' : 'Loading workspaces…'}</option>}
               {workspaces.map((item) => <option key={item.id} value={item.id}>
@@ -432,6 +443,7 @@ export function WorkspaceScreen({
           </div>
           <Button variant="outline" size="icon" className="module-workspace-settings" aria-label="Workspace settings" title="Workspace settings"
             disabled={!workspace} onClick={() => setSettingsWorkspaceId(workspace?.id)}><Settings /></Button>
+          {workspace && <span className="module-workspace-path mono" title={workspace.path}>{workspace.path}</span>}
         </div>
         {workspaceButton}
       </div>
@@ -488,10 +500,20 @@ export function WorkspaceScreen({
         {notice && <div className={notice.error ? 'notice notice-error' : 'notice'} role={notice.error ? 'alert' : 'status'}>{notice.text}</div>}
         {!loaded && <div className="notice" role="status">{notice?.error ? <Button variant="outline" size="sm" onClick={() => void runAction('reload', reload)} disabled={pending.reload}>Retry connection</Button> : 'Loading workspaces…'}</div>}
 
-        {page === 'home' && <ModuleHome workspace={workspace} loaded={loaded} onOpen={(module) => {
-          if (module === 'git') setGitProjectPath(undefined)
-          openPage(module)
-        }} />}
+        {page === 'home' && <ModuleHome
+          workspace={workspace}
+          loaded={loaded}
+          status={status}
+          setupActive={setupActive}
+          setupBusy={setupBusy}
+          onOpen={(module) => {
+            if (module === 'git') setGitProjectPath(undefined)
+            openPage(module)
+          }}
+          onAddWorkspace={pickWorkspace}
+          onToggleSetup={toggleSetup}
+          onManageServices={() => openPage('applications')}
+        />}
 
         {page === 'settings' && <AppSettings desktop={desktop} headingRef={moduleHeading} theme={theme} onThemeChange={onThemeChange} />}
 
@@ -597,6 +619,17 @@ export function WorkspaceScreen({
         <div className="modal-actions">
           <Button variant="outline" disabled={pending.remove} onClick={() => setRemoval(undefined)}>Cancel</Button>
           <Button variant="destructive" disabled={pending.remove} onClick={() => void runAction('remove', remove, 'Removed from Boetheos.')}>{pending.remove ? 'Removing…' : 'Remove'}</Button>
+        </div>
+      </Modal>}
+      {pendingDiscard && <Modal title="Unsaved Markdown changes" description={`Your document has unsaved changes. Keep editing or discard them to ${pendingDiscard.destination}.`} onClose={() => setPendingDiscard(undefined)}>
+        <div className="modal-actions">
+          <Button variant="outline" onClick={() => setPendingDiscard(undefined)}>Keep editing</Button>
+          <Button variant="destructive" onClick={() => {
+            const action = pendingDiscard.action
+            setPendingDiscard(undefined)
+            setUnsavedDocument(false)
+            action()
+          }}>Discard and continue</Button>
         </div>
       </Modal>}
     </div>

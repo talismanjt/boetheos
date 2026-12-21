@@ -1,5 +1,27 @@
 # Boetheos releases
 
+## 0.9.0
+
+### Phase 3 UI rollout
+
+- Home now leads with the current workspace, service state, and direct service/setup actions.
+- Overview has a clearer health summary and metric hierarchy.
+- The workspace picker shows the selected project path; narrow module navigation uses a scrollable section strip.
+- Services keeps frequent controls visible and puts less-frequent actions in a keyboard-operable expandable row. On narrow screens, the action toolbar wraps rather than widening the whole page.
+- Git Workflow, Documents, Architecture, and settings have focused hierarchy and responsive refinements. Unsaved Markdown navigation and document switching use named in-app confirmations instead of native browser confirms.
+
+### Phase 4 database suggestions
+
+The environment editor now recognizes a Laravel project only when a regular `artisan` file and valid `composer.json` with `laravel/framework` are present. It offers reviewable SQLite, PostgreSQL, and MySQL variable suggestions in the editor draft. Existing values require an explicit keep-current/use-suggestion choice, unrelated comments and lines are preserved, and **Save** remains the only operation that writes an environment file.
+
+Suggestions do not collect passwords, install drivers, create databases or SQLite files, run migrations, validate credentials, or test a connection. Suggestions cannot be applied to `.env.example`; other frameworks are not yet supported.
+
+| Platform | Package | SHA-256 |
+| --- | --- | --- |
+| macOS Apple Silicon | [Boetheos 0.9.0 DMG](https://github.com/talismanjt/boetheos/releases/download/v0.9.0/Boetheos-0.9.0-arm64.dmg) | `c21a1524c42482468764d673239da92610257c88684ad9e8dc5df13115944d99` |
+
+See the [UI refresh contract and finish notes](ui-refresh.md) and [0.9.0 screenshot evidence](evidence/release-0.9.0/README.md). Screenshots use representative mock data in a local frontend preview. Native Electron, screen-reader, and full manual app smoke tests are not claimed.
+
 ## 0.8.1
 
 **Overview service ports** now shows each configured service port with its service name and process state, rather than only reporting an aggregate count. Invalid or missing port values are excluded from the count. The new row entrance is brief and disabled when reduced motion is preferred.

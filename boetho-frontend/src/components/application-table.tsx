@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { ArrowUpRight, ChevronLeft, ChevronRight, FileCog, GitBranch, GitPullRequestArrow, Pencil, Play, Search, Server, Square, SquareTerminal, Trash2, X } from 'lucide-react'
+import { Fragment, useState } from 'react'
+import { ArrowUpRight, ChevronLeft, ChevronRight, FileCog, GitBranch, GitPullRequestArrow, MoreHorizontal, Pencil, Play, Search, Server, Square, SquareTerminal, Trash2, X } from 'lucide-react'
 import type { Application, ProcessStatus } from '../model'
 import { working } from '../workspace-view'
 import { Button } from './ui/button'
@@ -53,6 +53,7 @@ export function ApplicationTable({
 }) {
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(0)
+  const [openActionsId, setOpenActionsId] = useState<number>()
   const query = search.trim().toLowerCase()
   const results = query ? applications.filter((app) => [app.name, app.path, app.command, String(app.port ?? '')]
     .some((value) => value.toLowerCase().includes(query))) : applications
@@ -72,12 +73,13 @@ export function ApplicationTable({
           <input type="search" aria-label="Search services" placeholder="Search services" value={search} onChange={(event) => {
             setSearch(event.target.value)
             setPage(0)
+            setOpenActionsId(undefined)
           }} />
         </label>
         <span role="status">{visible.length ? `${offset + 1}–${offset + visible.length} of ${results.length}` : '0 matching services'}</span>
         {lastPage > 0 && <div className="application-pagination" role="group" aria-label="Service pages">
-          <Button variant="outline" size="icon" aria-label="Previous page" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}><ChevronLeft /></Button>
-          <Button variant="outline" size="icon" aria-label="Next page" disabled={currentPage === lastPage} onClick={() => setPage(currentPage + 1)}><ChevronRight /></Button>
+          <Button variant="outline" size="icon" aria-label="Previous page" disabled={currentPage === 0} onClick={() => { setPage(currentPage - 1); setOpenActionsId(undefined) }}><ChevronLeft /></Button>
+          <Button variant="outline" size="icon" aria-label="Next page" disabled={currentPage === lastPage} onClick={() => { setPage(currentPage + 1); setOpenActionsId(undefined) }}><ChevronRight /></Button>
         </div>}
       </div>
       {checked.size > 0 && (
@@ -114,8 +116,11 @@ export function ApplicationTable({
               const isWorking = working(state)
               const isPending = pending.setup || pending.batch || pending['process-' + app.id]
               const stateName = state?.status ?? 'stopped'
+              const actionsId = `service-actions-${app.id}`
+              const actionsOpen = openActionsId === app.id
               return (
-                <tr key={app.id} data-selected={checked.has(app.id)}>
+                <Fragment key={app.id}>
+                <tr data-selected={checked.has(app.id)}>
                   <td><input type="checkbox" aria-label={'Select ' + app.name} checked={checked.has(app.id)} disabled={busy} onChange={(event) => onCheck(app.id, event.target.checked)} /></td>
                   <th scope="row">
                     <div className="application-identity">
@@ -150,14 +155,24 @@ export function ApplicationTable({
                       <Button variant="ghost" size="icon" aria-label={'Open ' + app.name} title="Open in browser" disabled={state?.status !== 'running' || !app.port} onClick={() => { if (app.port) onOpen(app.port) }}>
                         <ArrowUpRight />
                       </Button>
-                      <Button variant="ghost" size="icon" aria-label={'Edit .env for ' + app.name} title="Edit environment" onClick={() => onEnvironment(app)}><FileCog /></Button>
-                      <Button variant="ghost" size="icon" aria-label={'Switch branch for ' + app.name} title="Switch branch" onClick={() => onSwitchBranch(app)}><GitBranch /></Button>
-                      <Button variant="ghost" size="icon" aria-label={'Compare Git upstream for ' + app.name} title={pending['git-' + app.id] ? 'Comparing Git upstream…' : 'Compare Git upstream'} disabled={pending['git-' + app.id]} onClick={() => onGit(app)}><GitPullRequestArrow /></Button>
-                      <Button variant="ghost" size="icon" aria-label={'Edit ' + app.name} title="Edit application" disabled={isWorking || isPending} onClick={() => onEdit(app)}><Pencil /></Button>
-                      <Button variant="ghost" size="icon" className="danger-icon" aria-label={'Remove ' + app.name} title="Remove application" disabled={isWorking || isPending} onClick={() => onRemove(app)}><Trash2 /></Button>
+                      <Button variant={actionsOpen ? 'outline' : 'ghost'} size="icon" aria-label={'More actions for ' + app.name} title="More actions"
+                        aria-expanded={actionsOpen} aria-controls={actionsId}
+                        onClick={() => setOpenActionsId(actionsOpen ? undefined : app.id)}><MoreHorizontal /></Button>
                     </div>
                   </td>
                 </tr>
+                <tr className="application-action-row" hidden={!actionsOpen}>
+                  <td colSpan={5}>
+                    <div id={actionsId} role="group" aria-label={'More actions for ' + app.name}>
+                      <Button variant="ghost" size="sm" onClick={() => onEnvironment(app)}><FileCog /> Environment</Button>
+                      <Button variant="ghost" size="sm" onClick={() => onSwitchBranch(app)}><GitBranch /> Switch branch</Button>
+                      <Button variant="ghost" size="sm" disabled={pending['git-' + app.id]} onClick={() => onGit(app)}><GitPullRequestArrow /> {pending['git-' + app.id] ? 'Comparing…' : 'Compare Git'}</Button>
+                      <Button variant="ghost" size="sm" disabled={isWorking || isPending} onClick={() => onEdit(app)}><Pencil /> Edit service</Button>
+                      <Button variant="ghost" size="sm" className="danger-icon" disabled={isWorking || isPending} onClick={() => onRemove(app)}><Trash2 /> Remove service</Button>
+                    </div>
+                  </td>
+                </tr>
+                </Fragment>
               )
             })}
           </tbody>

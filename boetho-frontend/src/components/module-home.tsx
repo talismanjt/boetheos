@@ -1,7 +1,8 @@
-import { ArrowRight, ChartNoAxesColumnIncreasing } from 'lucide-react'
-import type { Workspace } from '../model'
+import { Activity, ArrowRight, ChartNoAxesColumnIncreasing, FolderPlus, Gauge, Play, Server, Square } from 'lucide-react'
+import type { ProcessStatus, Workspace } from '../model'
 import { moduleCards } from './module-registry'
 import type { ModuleId } from './module-registry'
+import { Button } from './ui/button'
 import './module-home.css'
 
 function ModuleIllustration({ id }: { id: ModuleId }) {
@@ -57,16 +58,74 @@ function ModuleIllustration({ id }: { id: ModuleId }) {
   }
 }
 
-export function ModuleHome({ workspace, loaded, onOpen }: {
+export function ModuleHome({
+  workspace,
+  loaded,
+  status,
+  setupActive,
+  setupBusy,
+  onOpen,
+  onAddWorkspace,
+  onToggleSetup,
+  onManageServices,
+}: {
   workspace?: Workspace
   loaded: boolean
+  status: Record<string, ProcessStatus>
+  setupActive: boolean
+  setupBusy: boolean
   onOpen: (module: ModuleId) => void
+  onAddWorkspace: () => void
+  onToggleSetup: () => void
+  onManageServices: () => void
 }) {
+  const applications = workspace?.applications ?? []
+  const running = applications.filter((app) => status[app.id]?.status === 'running').length
+  const attention = applications.filter((app) => {
+    const state = status[app.id]?.status
+    return state === 'failed' || state === 'conflict'
+  }).length
+  const configuredPorts = applications.filter((app) => typeof app.port === 'number' && Number.isInteger(app.port)).length
+
   return (
     <section className="module-home" aria-labelledby="module-home-heading">
       <div className="module-home-heading">
         <h1 id="module-home-heading" tabIndex={-1}>Home</h1>
-        <p>{loaded && !workspace ? 'Add a workspace to use local project tools.' : 'Choose a module to get started.'}</p>
+        <p>{loaded && !workspace ? 'Add a workspace to start managing your local services.' : 'Your local development workspace, at a glance.'}</p>
+      </div>
+      <section className="home-workspace" aria-labelledby="home-workspace-heading">
+        <div className="home-workspace-main">
+          <div className="home-workspace-icon" aria-hidden="true">{workspace ? <Gauge /> : <FolderPlus />}</div>
+          <div className="home-workspace-copy">
+            <span className="home-workspace-eyebrow">{workspace ? 'CURRENT WORKSPACE' : 'GET STARTED'}</span>
+            <h2 id="home-workspace-heading">{workspace?.name ?? (loaded ? 'Add your first workspace' : 'Loading workspace…')}</h2>
+            <p>{workspace
+              ? applications.length
+                ? `${running} of ${applications.length} services running · ${configuredPorts} configured ports${attention ? ` · ${attention} need attention` : ''}`
+                : 'No services configured yet. Scan this folder to discover project services.'
+              : loaded ? 'Choose a project folder to discover and manage its services.' : 'Restoring your saved workspace.'}</p>
+          </div>
+          <Activity className="home-workspace-watermark" aria-hidden="true" />
+        </div>
+        <div className="home-workspace-actions">
+          {workspace ? (
+            <>
+              <Button variant="outline" onClick={onManageServices}><Server /> Manage services</Button>
+              <Button disabled={!applications.length || setupBusy} onClick={onToggleSetup}>
+                {setupActive ? <Square /> : <Play />}
+                {setupBusy ? (setupActive ? 'Stopping setup…' : 'Starting setup…') : setupActive ? 'Stop setup' : 'Start setup'}
+              </Button>
+            </>
+          ) : (
+            <Button disabled={!loaded} onClick={onAddWorkspace}><FolderPlus /> Add workspace</Button>
+          )}
+        </div>
+      </section>
+      <div className="module-home-tools-heading">
+        <div>
+          <h2>Workspace tools</h2>
+          <p>Explore logs, files, architecture, and Git without losing your workspace context.</p>
+        </div>
       </div>
       <ul className="module-home-grid" role="list" aria-label="Workspace modules">
         {moduleCards.map(({ id, label, icon: Icon, description }) => (

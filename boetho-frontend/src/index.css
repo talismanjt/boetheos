@@ -292,6 +292,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
   .application-row { grid-template-columns: 24px minmax(0, 1fr) 63px auto; }
   .application-row .port { display: none; }
   .application-icon { width: 24px; height: 24px; }
+  .panel-actions { flex: 1 1 100%; justify-content: flex-start; min-width: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }

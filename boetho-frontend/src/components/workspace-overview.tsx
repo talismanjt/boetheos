@@ -1,4 +1,4 @@
-import { CircleAlert, CirclePause, CirclePlay, LoaderCircle, Network, Server } from 'lucide-react'
+import { CircleAlert, CirclePlay, Network, Server } from 'lucide-react'
 import type { Application, ProcessStatus, Workspace } from '../model'
 import { Button } from './ui/button'
 import './workspace-overview.css'
@@ -61,24 +61,40 @@ export function WorkspaceOverview({ applications, workspace, status, loaded, onS
     types.set(type, (types.get(type) ?? 0) + 1)
   }
 
+  const attentionCount = totals.failed + totals.conflict
   const metrics = [
-    { label: 'Services', count: applications.length, Icon: Server },
+    { label: 'Services', count: applications.length, Icon: Server, tone: 'neutral' },
     { label: 'Running', count: totals.running, Icon: CirclePlay, tone: 'running' },
-    { label: 'Starting', count: totals.starting, Icon: LoaderCircle, tone: 'starting' },
-    { label: 'Stopped', count: totals.stopped, Icon: CirclePause, tone: 'stopped' },
-    { label: 'Need attention', count: totals.failed + totals.conflict, Icon: CircleAlert, tone: 'attention' },
-    { label: 'Ports configured', count: portApplications.length, Icon: Network },
+    { label: 'Need attention', count: attentionCount, Icon: CircleAlert, tone: 'attention' },
+    { label: 'Ports configured', count: portApplications.length, Icon: Network, tone: 'ports' },
   ]
+  const healthSummary = attentionCount > 0
+    ? `${attentionCount} ${attentionCount === 1 ? 'service needs' : 'services need'} attention`
+    : totals.starting > 0
+      ? `${totals.starting} ${totals.starting === 1 ? 'service is' : 'services are'} starting`
+      : totals.running === applications.length
+        ? 'All services are running'
+        : `${totals.running} of ${applications.length} services running`
 
   return <section aria-labelledby="workspace-summary">
     <div className="overview-summary-heading">
-      <div><h2 id="workspace-summary" tabIndex={-1}>Service health</h2>{workspace && <p>{workspace.name} · Current process status</p>}</div>
+      <div className="overview-summary-copy">
+        <span className="overview-eyebrow">WORKSPACE OVERVIEW</span>
+        <h2 id="workspace-summary" tabIndex={-1}>Service health</h2>
+        {workspace && <p>{workspace.name} · Current process status</p>}
+      </div>
+      {applications.length > 0 && (
+        <span className={`overview-health-pill${attentionCount ? ' is-attention' : totals.starting ? ' is-starting' : ''}`}>
+          <span aria-hidden="true" />
+          {healthSummary}
+        </span>
+      )}
       {workspace && <Button size="sm" variant="outline" onClick={onShowServices}><Server /> Manage services</Button>}
     </div>
     {applications.length > 0 ? <>
       <dl className="overview-metrics" aria-label="Workspace statistics">
-        {metrics.map(({ label, count, Icon, tone }) => <div className="metric" data-tone={tone} key={label}>
-          <dt>{label}<Icon aria-hidden="true" /></dt>
+        {metrics.map(({ label, count, Icon, tone }) => <div className="metric overview-metric" data-tone={tone} key={label}>
+          <dt><span>{label}</span><span className="overview-metric-icon"><Icon aria-hidden="true" /></span></dt>
           <dd>{count}</dd>
         </div>)}
       </dl>

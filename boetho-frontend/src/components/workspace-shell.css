@@ -14,13 +14,22 @@
 .module-workspace-selection {
   display: grid;
   grid-template-columns: minmax(160px, 280px) 36px;
-  grid-template-rows: auto 36px;
+  grid-template-rows: auto 36px auto;
   gap: 4px 7px;
   min-width: 0;
 }
 .module-workspace-selection > label { grid-column: 1 / -1; }
 .module-workspace-selection select { text-overflow: ellipsis; }
 .module-workspace-settings { grid-row: 2; grid-column: 2; }
+.module-workspace-path {
+  grid-row: 3;
+  grid-column: 1;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .module-shell .module-sidebar { min-height: 0; gap: 15px; }
 .module-sidebar .module-back { justify-content: flex-start; padding-inline: 10px; }
 .module-sidebar .nav-link { min-width: 0; }
@@ -69,15 +78,19 @@
   .module-shell-detail { grid-template-columns: minmax(0, 1fr); grid-template-rows: 61px auto auto 1fr; }
   .module-shell .module-sidebar { border-right: 0; border-bottom: 1px solid var(--border); gap: 6px; padding: 8px 14px; }
   .module-sidebar .module-back { align-self: flex-start; }
-  .module-sidebar nav { display: flex; flex-wrap: wrap; align-items: center; }
-  .module-sidebar .nav-link { min-height: 32px; }
+  .module-sidebar nav { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; max-width: 100%; overflow-x: auto; padding: 2px 3px 5px; scrollbar-width: thin; }
+  .module-sidebar .nav-link { flex: 0 0 auto; min-height: 36px; }
+  .module-sidebar .module-service-list { width: 100%; }
 }
 @media (max-width: 500px) {
-  .module-shell .topbar { padding-inline: 12px; }
-  .module-shell .brand { gap: 5px; }
+  .module-shell .topbar { gap: 6px; padding-inline: 9px; }
+  .module-shell .brand { flex: 1 1 auto; gap: 5px; min-width: 0; }
   .module-shell .brand-wordmark { font-size: 19px; }
   .module-shell .brand-channel { display: none; }
-  .module-shell .topbar-actions { gap: 3px; }
+  .module-shell .brand-version { display: none; }
+  .module-shell .topbar-actions { flex: 0 0 auto; gap: 0; }
+  .module-shell .topbar-actions [data-slot='button'] { width: 32px; height: 32px; }
   .module-shell .module-workspace-bar { padding-inline: 12px; }
   .module-workspace-selection { flex: 1 0 160px; grid-template-columns: minmax(0, 1fr) 36px; }
+  .module-shell .module-workspace-bar > [data-slot='button'] { flex: 1 0 100%; justify-content: center; }
 }

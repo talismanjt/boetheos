@@ -1,7 +1,9 @@
-import { Braces, ChevronLeft, ChevronRight, Eye, EyeOff, FileCode2, List, Plus, RefreshCw, Save, Trash2 } from 'lucide-react'
+import { Braces, ChevronLeft, ChevronRight, Database, Eye, EyeOff, FileCode2, List, Plus, RefreshCw, Save, Trash2 } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { environmentSource, parseEnvironment, textareaSource, validEnvironmentVariable } from '../environment-form'
+import { environmentSource, mergeEnvironmentSuggestions, parseEnvironment, textareaSource, validEnvironmentVariable } from '../environment-form'
+import { databaseSuggestions } from '../database-presets'
+import type { DatabaseEngine } from '../database-presets'
 import type { EnvironmentEdits, EnvironmentVariable } from '../environment-form'
 import { errorText } from '../model'
 import type { Desktop } from '../model'
@@ -46,6 +48,11 @@ export function EnvironmentEditor({
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [frameworkState, setFrameworkState] = useState<{ projectPath: string; value: 'laravel' | null }>()
+  const framework = frameworkState?.projectPath === projectPath ? frameworkState.value : undefined
+  const [databaseOpen, setDatabaseOpen] = useState(false)
+  const [databaseEngine, setDatabaseEngine] = useState<DatabaseEngine>('sqlite')
+  const [databaseChoices, setDatabaseChoices] = useState<Record<string, 'current' | 'suggested'>>({})
 
   const parsedDraft = useMemo(() => parseEnvironment(draft), [draft])
   const parsed = parsedDraft
@@ -88,6 +95,14 @@ export function EnvironmentEditor({
     return () => { active = false }
   }, [desktop, workspacePath, projectPath, selectedFile, reload])
 
+  useEffect(() => {
+    let active = true
+    void desktop.detectProjectFramework(workspacePath, projectPath)
+      .then((value) => { if (active) setFrameworkState({ projectPath, value }) })
+      .catch(() => { if (active) setFrameworkState({ projectPath, value: null }) })
+    return () => { active = false }
+  }, [desktop, workspacePath, projectPath])
+
   function selectFile(name: string) {
     setPendingFile(undefined)
     if (name === selectedFile) return
@@ -119,6 +134,24 @@ export function EnvironmentEditor({
     setNotice('')
     setConfirmDiscard(false)
   }
+
+  function applyDatabaseSuggestions() {
+    const merged = mergeEnvironmentSuggestions(composed, databaseSuggestions[databaseEngine], databaseChoices)
+    if (merged.conflicts.length) return
+    if (view === 'form') {
+      setDraft(merged.content)
+      setEdits({})
+      setAdditions([])
+    } else {
+      setDraft(merged.content)
+    }
+    setPage(0)
+    setDatabaseChoices({})
+    setDatabaseOpen(false)
+    edited()
+  }
+
+  const databasePreview = mergeEnvironmentSuggestions(composed, databaseSuggestions[databaseEngine], databaseChoices)
 
   function setEditorView(next: View) {
     if (next === view) return
@@ -223,7 +256,58 @@ export function EnvironmentEditor({
                   {reveal ? <EyeOff /> : <Eye />} {reveal ? 'Hide values' : 'Show values'}
                 </Button>
               )}
+              {framework === 'laravel' && <Button type="button" variant="outline" size="sm" aria-expanded={databaseOpen}
+                onClick={() => { setDatabaseOpen((open) => !open); setDatabaseChoices({}) }}>
+                <Database /> Database suggestions
+              </Button>}
             </div>
+            {databaseOpen && framework === 'laravel' && (
+              <section className="database-suggestions" aria-labelledby={`${editorId}-database-title`}>
+                <div className="database-suggestions-heading">
+                  <div><h3 id={`${editorId}-database-title`}>Laravel database setup suggestions</h3>
+                    <p>Preview and choose what to add to the unsaved draft.</p></div>
+                  <label>Database
+                    <select value={databaseEngine} onChange={(event) => {
+                      setDatabaseEngine(event.target.value as DatabaseEngine)
+                      setDatabaseChoices({})
+                    }}>
+                      <option value="sqlite">SQLite</option>
+                      <option value="pgsql">PostgreSQL</option>
+                      <option value="mysql">MySQL</option>
+                    </select>
+                  </label>
+                </div>
+                <ul className="database-suggestion-list">
+                  {databaseSuggestions[databaseEngine].map(({ key, value }) => {
+                    const existing = parseEnvironment(composed).entries.filter((entry) => entry.key === key)
+                    return <li key={key}>
+                      <code>{key}</code><code>{value || '(empty)'}</code>
+                      {existing.some((entry) => entry.value !== value) && (
+                        <label className="database-conflict-choice">
+                          <span>Existing: {existing.map((entry) => entry.value || '(empty)').join(', ')}</span>
+                          <select aria-label={`Choose value for ${key}`} value={databaseChoices[key] ?? ''}
+                            onChange={(event) => setDatabaseChoices((choices) => ({
+                              ...choices,
+                              [key]: event.target.value as 'current' | 'suggested',
+                            }))}>
+                            <option value="">Choose which value to keep</option>
+                            <option value="current">Keep current</option>
+                            <option value="suggested">Use suggestion</option>
+                          </select>
+                        </label>
+                      )}
+                    </li>
+                  })}
+                </ul>
+                <p className="database-suggestions-note">Draft only: nothing is saved, and these suggestions do not install drivers, create databases or the SQLite file, run migrations, validate credentials, or confirm a connection. Add or verify credentials separately.</p>
+                {selectedFile === '.env.example' && <p className="service-muted">Suggestions cannot be applied to .env.example.</p>}
+                <div className="database-suggestions-actions">
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setDatabaseOpen(false)}>Close</Button>
+                  <Button type="button" size="sm" disabled={readOnly || selectedFile === '.env.example' || databasePreview.conflicts.length > 0}
+                    onClick={applyDatabaseSuggestions}>Apply to unsaved draft</Button>
+                </div>
+              </section>
+            )}
             {selectedFile === '.env.example' && <p className="service-muted">Template file. Do not save real credentials here.</p>}
             {file?.content === null && <p className="service-muted">Saving will create the .env file.</p>}
             {view === 'form' ? (

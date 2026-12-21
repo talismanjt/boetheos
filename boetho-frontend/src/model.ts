@@ -76,6 +76,7 @@ export type Desktop = {
   readEnv: (workspacePath: string, projectPath: string) => Promise<EnvironmentFiles>
   listEnvVariants: (workspacePath: string, projectPath: string) => Promise<string[]>
   readEnvVariant: (workspacePath: string, projectPath: string, filename: string) => Promise<{ content: string | null; revision: string | null }>
+  detectProjectFramework: (workspacePath: string, projectPath: string) => Promise<'laravel' | null>
   saveEnv: (workspacePath: string, projectPath: string, content: string, revision: string | null, filename?: string) => Promise<{ revision: string }>
   selectBackendFolder: () => Promise<string | null>
   getBackendStatus: () => Promise<BackendStatus>
