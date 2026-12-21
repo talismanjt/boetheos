@@ -134,7 +134,8 @@ export function ApplicationTable({
                     <span className={'status ' + stateName}><span aria-hidden="true" />{labels[stateName]}</span>
                     {state?.message && <small className="application-issue">{state.message}</small>}
                     {stateName === 'conflict' && (
-                      <Button variant="destructive" size="sm" onClick={() => ((window.boetho as unknown as { freePort: (port: number) => void })?.freePort?.(app.port ?? 0))} title="Free port">
+                      <Button variant="destructive" size="sm" onClick={() => ((window.boetho as any)?.freePort?.(app.port ?? 0))} title="Free port">
+                        {/* eslint-disable @typescript-eslint/no-explicit-any */}
                         Free port
                       </Button>
                     )}
