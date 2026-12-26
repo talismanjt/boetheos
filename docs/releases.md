@@ -1,5 +1,9 @@
 # Boetheos releases
 
+## 0.10.0 · Local preview
+
+[Daily workbench changes and verification](releases/v0.10.0.md). The public downloads below are unchanged.
+
 ## 0.9.0
 
 ### Phase 3 UI rollout

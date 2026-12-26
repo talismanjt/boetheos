@@ -7,7 +7,9 @@ Use one workspace to start your frontend, API, and workers, follow their logs, a
 | Start or stop the whole workspace | **Overview → Start Setup / Stop Setup** |
 | Start or stop only some services | **Services → select rows → Start selected or Stop selected** |
 | Edit a service’s environment | **Services → row actions → Edit .env** |
-| Watch several services at the same time | **Logs → Terminal layout → 4 terminals or 6 terminals** |
+| Watch several services at the same time | **Logs → Stream layout → 4 streams or 6 streams** |
+| Run a filtered test | **Find action → Run in → php artisan test → Arguments** |
+| Browse local project tables | **Databases → Review project settings** or **Add local connection** |
 | Inspect folders and services | **Architecture** |
 | Read or update a README | **Documents** |
 | Manage workspace branches and inspect history | **Git Workflow → Workspace folder** |
@@ -15,6 +17,12 @@ Use one workspace to start your frontend, API, and workers, follow their logs, a
 | Save or restore uncommitted Git changes | **Git Workflow → Stashes** |
 | Choose a terminal app | **App settings → Choose terminal app** |
 | Rename or delete a workspace | **Workspace settings** beside the selector |
+
+## Choose how to navigate
+
+Open **App settings → Appearance → Navigation**. **Sidebar** is the default. It keeps modules on the left and collapses to icons in narrow windows. **Island** places a floating strip above the current page, giving tables and editors the full width. Hover over a compact icon for its label. Use Tab and Enter to navigate with the keyboard.
+
+Changing the layout takes effect immediately. The app remembers it on this device independently of the theme. **Back** in App settings returns to the previous module. Select a service on Home to jump to its logs. The folder-plus button next to the workspace picker adds another project.
 
 ## Start your workspace
 
@@ -28,11 +36,26 @@ Open **Edit .env** on a row. **Form** is the default view. Use the **Environment
 
 ## Inspect the running system
 
-**Overview** summarizes service health and lists each configured service port beside its service name and current process state. A configured port is not proof that a service is reachable; use the state label and logs to check runtime health. Overview also includes a compact folder preview and logs. **Architecture** displays configured services beside the expanded folder tree. In **Logs**, choose from one, two, four, or six terminals, page through the configured services, and scroll up to pause following the latest output.
+**Overview** summarizes service health and configured ports. **Architecture** displays configured services beside the expanded folder tree. In **Logs**, choose one, two, four or six read-only streams. Scroll up to pause following output. Pick a CLI editor in **App settings**, then click a linked file and line to open it.
 
 ## Open a service in a terminal
 
-Choose **App settings → Choose terminal app** and browse to an `.app` on macOS or an `.exe` on Windows. The selection is saved for this device. Choose **Use default terminal** to reset it. **Open terminal** on a service row opens the selected app with that service folder. Terminal apps control whether they honor a folder or working directory supplied at launch.
+**Open terminal** on a service row starts an interactive shell in that folder. Use **Ctrl + `** to hide or reopen the dock and **F6** to move to its controls. Resize with the divider or its arrow keys. Stop Setup leaves shells running. Shells have your OS permissions and may write command history. Review multiline pastes carefully.
+
+On macOS **Attach tmux** creates or joins a named session. The displayed `tmux attach` command opens the same session from another terminal. Existing sessions keep their own working directory. Detach leaves the session available. To launch a separate app instead, select **External terminal** in a service’s additional actions. Set the app under **App settings → Choose terminal app**.
+
+## Inspect a failed job
+
+1. Open **Databases**. Choose a local connection or review a service’s saved environment file. Check the endpoint before **Test connection**. A local port can forward to production. Use a limited account. SQLite requires an existing unlinked file within the selected folder.
+2. Pick `failed_jobs`, choose **Filter**, select `queue`, enter a value and apply. Use the arrow keys and Enter to inspect a field. Escape returns to the selected cell. **Structure** lists columns and indexes; **Relationships** lists foreign keys. When available, follow a linked record and use **Back** to restore filters.
+3. Pages contain up to 100 records. Long values can be shortened. Masking uses column names and cannot detect every secret in text or JSON. Avoid sharing screenshots of real data.
+4. **Stop** cancels and disconnects. Switching workspaces releases the connection. Hiding the dock or moving between modules keeps your shell available.
+
+## Review commands and tools
+
+Press **⌘K** or **Ctrl+K** outside the shell. Check the selected folder and add arguments such as `--filter=OrderTest`. **Insert in new shell** leaves execution to you. Pins retain command names; pinned arguments and recent choices stay in memory. Discovery reads manifests without running scripts.
+
+**Git Workflow** uses your `gh` login on request. Find action also offers a saved DBeaver connection ID, Mailpit on a local HTTP port, Compose status and a reviewed Bruno collection in the chosen directory. Install the corresponding CLI on PATH. Bruno can make real requests. External apps manage their own permissions.
 
 ## Edit Markdown
 

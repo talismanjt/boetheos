@@ -1,5 +1,11 @@
 # Boetheos UI refresh
 
+## 0.10.0 workbench
+
+Home now shows service health and quick actions. All modules are available through Sidebar or Island, selected in Appearance. Both layouts keep the header and dock available as you scroll. See the [design guide](../DESIGN.md) and [packaged screenshots](evidence/workbench/README.md).
+
+## 0.9.0 history
+
 ## Goal
 
 Make Boetheos easier to scan and more polished without changing service, Git, or environment behavior as a side effect of visual work. Start with Overview and Services, then roll the validated system through the remaining modules.

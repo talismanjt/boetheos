@@ -8,8 +8,23 @@ React renderer             Electron main                        Local services
 Navigation + shadcn/ui ──► Context-isolated IPC ───────────────► Project processes
 Architecture + docs   ──► Scoped filesystem bridge ──────────► Selected workspace
 Git Workflow           ──► Fixed Git action contracts ────────► Selected repository
+Terminal               ──► Workspace and service checks ──────► node-pty → shell or tmux client
+Databases              ──► Session and target validation ─────► Isolated read-only adapter process
+Find action            ──► Manifest discovery / named tools ─► Local executables and reviewed links
 Workspace catalog     ──► Owned loopback API with run key ────► Laravel ↔ SQLite or PostgreSQL
 ```
+
+## Workbench ownership
+
+`WorkspaceScreen` renders one module navigation landmark using the module registry plus Home and App settings. CSS grid changes its placement according to the local `boetho.navigation` preference. Both layouts use the same navigation handler for unsaved-document checks and focus management. The current module scrolls independently of the header and dock. Changing appearance keeps the current session owners mounted.
+
+`src/workbench-model.ts` defines the renderer contracts. The sandboxed preload exposes individual operations. Main verifies the sender, frame, selected workspace, service registration and canonical paths before launch. A PTY has a random ID, owner and service association. xterm acknowledges parsed output for backpressure. Inactive sessions can receive output; their input is disabled. Hiding a tab keeps it alive. Closing a shared tab disconnects the tmux client. Managed service logs and Stop Setup use a separate process registry.
+
+`electron/database/manager.cjs` has one current session. It sends credentials to a dedicated child over IPC. Stop, timeout, workspace switch and teardown invalidate the session and terminate that child, including synchronous SQLite work. File selection rejects the local catalog and linked files. Literal environment previews exclude passwords. Using a saved password requires a matching target and file revision. TCP connections accept loopback only; use a restricted account and check tunnels.
+
+Only generated operations are supported. The adapter checks table eligibility and column metadata, binds values, caps rows and projections, masks common secret columns and omits binary previews. SQLite opens read-only with query-only mode. PostgreSQL and MySQL use read-only transactions and rollback. Opaque cursors expire; keyless results stop after 10,000 rows. The Laravel catalog never stores connection settings or result rows.
+
+Tool discovery reads bounded manifests. Editor links resolve inside the workspace. GitHub, Compose, Bruno, DBeaver and Mailpit require explicit actions. Only use trusted projects: shell commands and API collections can change state.
 
 ## Desktop service lifecycle
 

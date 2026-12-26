@@ -1,0 +1,28 @@
+# Project context for agents
+
+This repository includes a Graphify code graph shared by the agency agents at
+`graphify-out/graph.json`. For architecture, relationships, or unfamiliar code,
+start with a focused graph query from the repository root:
+
+```sh
+graphify query "<specific question or symbol>" --budget 1200
+```
+
+Use `graphify path "<symbol>" "<symbol>"` to trace connections, or
+`graphify explain "<symbol>"` to inspect one node. Narrow queries before
+raising the budget. Consult `graphify-out/GRAPH_REPORT.md` for an overview;
+do not load the complete graph into context. Check the referenced source files
+before relying on results, since the graph can be incomplete or stale.
+
+After relevant code changes, refresh the graph from the repository root with
+`graphify update .` (local code extraction, no LLM needed). Documentation is
+not semantically indexed by this code-only update. If Graphify is unavailable,
+install it with `uv tool install graphifyy` (or `pipx install graphifyy`) and
+continue with targeted file searches in the meantime. Follow more specific
+instructions in nested `AGENTS.md` files as well.
+
+## Workbench
+
+Keep privileged operations in `boetho-frontend/electron` and renderer contracts in `src/workbench-model.ts`. Use disposable profiles and databases for verification; see `docs/Development.md`. Keep managed services separate from PTYs and use generated read-only database operations. Preserve the existing Laravel catalog. Never log credentials, filter literals or terminal input.
+
+Keep Sidebar and Island on the same navigation registry and route changes through the unsaved-document guard. Check both appearances with the dock open.

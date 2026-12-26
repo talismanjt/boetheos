@@ -27,6 +27,16 @@ I built Boetheos because starting a project often meant opening four terminals: 
 - **Check Git history.** Follow the commit graph, check the working tree, or stash and restore unfinished changes.
 - **Explore the project.** Browse the folder tree, edit Markdown, or open your preferred terminal in a service’s directory.
 
+### Workbench preview · 0.10.0
+
+Choose **App settings → Appearance → Navigation** to switch between a left **Sidebar** and a floating **Island** across the top. Both give you direct access to every module. Home shows service health, ports and quick actions. Select a service name to see its logs.
+
+This branch adds a docked interactive terminal, local read-only SQLite, PostgreSQL and MySQL browsing, and a searchable action palette. Open a service shell, inspect `failed_jobs`, follow a related row and return to the same prompt. Use **Find action** to review scripts before inserting them in a fresh shell.
+
+The database browser never saves passwords or edits project settings. Verify local ports before connecting: a tunnel can point to production. Shells and external tools run with your own permissions.
+
+[Workspace walkthrough](docs/workspace-guide.md) · [Build and verify](docs/Development.md) · [Work on this version](docs/releases/v0.10.0.md)
+
 ## Downloads
 
 [Boetheos v0.9.0](https://github.com/talismanjt/boetheos/releases/tag/v0.9.0) · [Source code](https://github.com/talismanjt/boetheos/tree/v0.9.0)
