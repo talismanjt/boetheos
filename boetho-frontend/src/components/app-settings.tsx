@@ -4,6 +4,7 @@ import { FolderOpen, Moon, Sun } from 'lucide-react'
 import { errorText } from '../model'
 import type { Desktop, TerminalSettings } from '../model'
 import { Button } from './ui/button'
+import { editors, preferredEditor } from './tools/favorites'
 
 export function AppSettings({ desktop, headingRef, theme, onThemeChange }: {
   desktop: Desktop
@@ -58,7 +59,7 @@ export function AppSettings({ desktop, headingRef, theme, onThemeChange }: {
         </div>
       </section>
       <section className="panel app-settings-panel" aria-labelledby="terminal-settings-heading">
-        <h2 id="terminal-settings-heading">Terminal</h2>
+        <h2 id="terminal-settings-heading">External terminal</h2>
         <p id="terminal-settings-help">Boetheos sends the service’s project folder to the selected app.</p>
         {settings ? settings.available ? <div className="app-settings-terminal">
           <div className="app-settings-terminal-choice">
@@ -74,6 +75,14 @@ export function AppSettings({ desktop, headingRef, theme, onThemeChange }: {
         </div> : <p>Terminal selection is available on macOS and Windows.</p> : !message ? <p role="status">Loading terminal preferences…</p> :
           <Button variant="outline" onClick={() => { setMessage(undefined); setRetry((current) => current + 1) }}>Retry</Button>}
         {message && <p className={message.error ? 'form-error app-settings-feedback' : 'app-settings-feedback'} role={message.error ? 'alert' : 'status'}>{message.text}</p>}
+      </section>
+      <section className="panel app-settings-panel">
+        <label>Editor for log links
+          <select defaultValue={preferredEditor()} onChange={event => localStorage.setItem('boetho.editor', event.target.value)}>
+            {Object.entries(editors).map(([id, name]) => <option key={id} value={id}>{name} ({id})</option>)}
+          </select>
+        </label>
+        <p>Install the editor’s command on your PATH to open files at a specific line.</p>
       </section>
     </div>
   </>

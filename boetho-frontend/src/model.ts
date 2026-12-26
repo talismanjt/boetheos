@@ -1,4 +1,5 @@
 import type { GitActionRequest, GitSnapshot } from './components/git-workflow-model'
+import type { DatabaseBridge, TerminalBridge, ToolsBridge } from './workbench-model'
 
 export type ApplicationFields = {
   name: string
@@ -69,7 +70,8 @@ export type TerminalSettings = {
   isDefault: boolean
 }
 
-export type Desktop = {
+export type Desktop = DatabaseBridge & TerminalBridge & ToolsBridge & {
+  selectWorkbench: (root?: string) => Promise<void>
   selectWorkspace: () => Promise<string | null>
   scanWorkspace: (path: string) => Promise<Discovery>
   validateProject: (workspacePath: string, projectPath: string) => Promise<string>

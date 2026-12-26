@@ -112,6 +112,12 @@
 
 .module-tile-applications { --module-color: #85adec; --module-ink: #285590; }
 .module-tile-logs { --module-color: #7cd3be; --module-ink: #156451; }
+.module-tile-databases { --module-color: #8fcce9; --module-ink: #195474; }
+.module-database-preview > span:not(:first-child) {
+  margin-inline: 8px;
+  border-bottom: 1px solid var(--module-art-soft);
+  background: linear-gradient(90deg, var(--module-art-ink) 8%, transparent 8% 16%, var(--module-art-stroke) 16% 54%, transparent 54% 64%, var(--module-art-stroke) 64% 96%, transparent 96%) center / 100% 3px no-repeat;
+}
 .module-tile-architecture { --module-color: #e9b37b; --module-ink: #884b14; }
 .module-tile-documents { --module-color: #db9dbe; --module-ink: #843658; }
 .module-tile-git { --module-color: #9fc891; --module-ink: #3b682c; }

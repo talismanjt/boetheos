@@ -11,6 +11,10 @@ const { createBackendService, findBackendFolder, inspectFolder } = require('./ba
 const { getGitSnapshot, getGitTrackingStatus, runGitAction } = require('./git-workflow.cjs')
 const { walk, readDocument, saveDocument } = require('./workspace-files.cjs')
 const { createTerminalSettings } = require('./terminal.cjs')
+const { createPtySessions } = require('./pty-sessions.cjs')
+const { createDatabaseManager } = require('./database/manager.cjs')
+const { preview, sqliteFile } = require('./database/settings.cjs')
+const { runTool } = require('./tool-integrations/index.cjs')
 
 const devURL = !app.isPackaged && process.argv.includes('--dev-ui')
   ? 'http://127.0.0.1:5173/' : null
@@ -44,6 +48,34 @@ const endpoints = [
 let window
 let allowQuit = false
 let shuttingDown = false
+let activeRoot
+const catalog = path.join(app.getPath('userData'), 'workspaces.sqlite')
+const databases = createDatabaseManager(async (root, id) => {
+  await applicationWrites.catch(() => {})
+  return workbenchFolder(root, id)
+}, catalog)
+const sessions = createPtySessions(event => {
+  if (window && !window.webContents.isDestroyed() && window.webContents.getURL() === windowURL) {
+    window.webContents.send('boetho:pty-event', event)
+  }
+})
+
+function clearWorkbench() {
+  activeRoot = undefined
+  workspaceEpoch++
+  return Promise.allSettled([sessions.closeAll(), databases.disconnect()])
+}
+
+function confirmSessions(root, serviceId, switching = false) {
+  if (!root || !sessions.has(root, serviceId)) return
+  const choice = dialog.showMessageBoxSync(window, {
+    type: 'warning', buttons: ['Cancel', switching ? 'Continue' : 'Close and remove'],
+    defaultId: 0, cancelId: 0, message: switching ? 'A terminal is active in this workspace.' : 'Close the associated terminals?',
+    detail: switching ? 'Changing branches can affect running commands. Shells keep running.' :
+      'Shell processes will stop. Shared tmux sessions will detach.',
+  })
+  if (choice !== 1) throw new Error('Action cancelled.')
+}
 
 async function request(route, { method = 'GET', body } = {}, { cacheWorkspaces = true } = {}) {
   if (typeof route !== 'string' || !endpoints.some(([pattern, verbs]) =>
@@ -75,6 +107,11 @@ async function request(route, { method = 'GET', body } = {}, { cacheWorkspaces =
     workspaceEpoch++
     const id = Number(deletedWorkspace[1])
     const root = workspacePaths.get(id)
+    if (root) {
+      void sessions.closeAll(root)
+      void databases.disconnect(root)
+      if (root === activeRoot) activeRoot = undefined
+    }
     workspacePaths.delete(id)
     if (![...workspacePaths.values()].includes(root)) {
       workspaceRoots.delete(root)
@@ -87,7 +124,13 @@ async function request(route, { method = 'GET', body } = {}, { cacheWorkspaces =
   const deletedApplication = method === 'DELETE' && route.match(/^\/api\/applications\/(\d+)$/)
   if (response.ok && deletedApplication) {
     workspaceEpoch++
-    registeredApplications.delete(Number(deletedApplication[1]))
+    const id = Number(deletedApplication[1])
+    const root = workspacePaths.get(registeredApplications.get(id)?.workspaceId)
+    if (root) {
+      void sessions.closeAll(root, id)
+      void databases.disconnect(root, undefined, id)
+    }
+    registeredApplications.delete(id)
   }
   if (response.status === 204) return null
   const data = await response.json().catch(() => null)
@@ -154,6 +197,7 @@ handle('request', (route, options) => {
   const saving = applicationWrites.catch(() => {}).then(async () => {
     if (removingWorkspace) {
       const workspaceId = Number(route.split('/')[3])
+      confirmSessions(workspacePaths.get(workspaceId))
       return workspaceLifecycle.remove(async () => {
         const { workspaces } = await request('/api/workspaces', undefined, { cacheWorkspaces: false })
         return workspaces.find((workspace) => workspace.id === workspaceId)
@@ -162,6 +206,7 @@ handle('request', (route, options) => {
     if (renamingWorkspace) return request(route, options)
     if (removeApplication) {
       const id = Number(route.split('/')[3])
+      confirmSessions(workspacePaths.get(registeredApplications.get(id)?.workspaceId), id)
       return workspaceLifecycle.removeService(id, () => request(route, options))
     }
     const { workspaces } = await request('/api/workspaces')
@@ -186,7 +231,13 @@ handle('request', (route, options) => {
       const workspace = workspaces.find((entry) => create ? entry.id === id : entry.applications.some((service) => service.id === id))
       if (!workspace) throw new Error('This service or workspace is unavailable.')
       workspaceId = workspace.id
-      if ('path' in body) body.path = await inside(workspace.path, body.path)
+      if ('path' in body) {
+        body.path = await inside(workspace.path, body.path)
+        if (update && registeredApplications.get(id)?.application.path !== body.path) {
+          if (sessions.has(workspace.path, id)) throw new Error('Close service terminals before changing its folder.')
+          void databases.disconnect(workspace.path, undefined, id)
+        }
+      }
       assertDesktopPort(body.port)
     }
     const result = await request(route, { ...options, body })
@@ -263,6 +314,55 @@ async function requireCurrentBackend(folder) {
 handle('terminal-settings', terminalSettings.get)
 handle('terminal-choose', () => terminalSettings.choose((options) => dialog.showOpenDialog(window, options)))
 handle('terminal-reset', terminalSettings.reset)
+handle('workbench-select', root => {
+  if (root !== undefined) ownedWorkspace(root)
+  if (activeRoot !== root) {
+    activeRoot = root
+    void databases.disconnect()
+  }
+})
+function selectedRoot(root) {
+  if (changingBackend || shuttingDown || root !== activeRoot) throw new Error('Select this workspace first.')
+  return ownedWorkspace(root)
+}
+async function workbenchFolder(root, serviceId) {
+  selectedRoot(root)
+  const epoch = workspaceEpoch
+  const service = registeredApplications.get(serviceId)
+  if (serviceId !== undefined && (!service || workspacePaths.get(service.workspaceId) !== root)) {
+    throw new Error('Choose a saved service in this workspace.')
+  }
+  const folder = service?.application.path ?? root
+  if (await inside(root, root) !== root || await inside(root, folder) !== folder || epoch !== workspaceEpoch) {
+    throw new Error('The workspace changed. Review the selected folder.')
+  }
+  selectedRoot(root)
+  return folder
+}
+handle('pty-create', async (root, options) => {
+  await applicationWrites.catch(() => {})
+  const folder = await workbenchFolder(root, options.serviceId)
+  return sessions.create(root, folder, options)
+})
+handle('pty-input', (root, id, text) => sessions.input(selectedRoot(root), id, text))
+handle('pty-resize', (root, id, cols, rows) => sessions.resize(selectedRoot(root), id, cols, rows))
+handle('pty-close', (root, id) => sessions.close(ownedWorkspace(root), id))
+handle('pty-ack', (id, size) => sessions.ack(id, size))
+handle('tool-run', async (root, id, action) => runTool(root, await workbenchFolder(root, id), action))
+handle('db-preview', async (root, id, name) => preview(root, await workbenchFolder(root, id), id, name))
+handle('db-choose', async (root, id) => {
+  const folder = await workbenchFolder(root, id)
+  const result = await dialog.showOpenDialog(window, {
+    title: 'Choose a SQLite file inside the project', defaultPath: folder, properties: ['openFile'],
+  })
+  if (result.canceled) return null
+  selectedRoot(root)
+  return path.relative(folder, await sqliteFile(folder, result.filePaths[0], catalog))
+})
+handle('db-connect', (root, input) => databases.connect(selectedRoot(root), input))
+handle('db-switch', (root, id, name) => databases.change(selectedRoot(root), id, name))
+handle('db-read', (root, id, query) => databases.read(selectedRoot(root), id, query))
+handle('db-disconnect', (root, id) => databases.disconnect(ownedWorkspace(root), id))
 handle('terminal-open', (workspacePath, serviceId) => terminalSettings.open(async () => {
   const root = ownedWorkspace(workspacePath)
   const registered = registeredApplications.get(serviceId)
@@ -286,6 +386,7 @@ handle('save-document', (workspacePath, relative, content, revision) =>
   saveDocument(ownedWorkspace(workspacePath), relative, content, revision))
 handle('git-snapshot', (workspacePath, projectPath) => getGitSnapshot(ownedWorkspace(workspacePath), projectPath))
 handle('git-action', (workspacePath, projectPath, action) => {
+  if (['switch', 'create-branch'].includes(action?.action)) confirmSessions(ownedWorkspace(workspacePath), undefined, true)
   if (action?.action !== 'switch') return runGitAction(ownedWorkspace(workspacePath), projectPath, action)
   const switching = applicationWrites.catch(() => {}).then(() => runGitAction(
     ownedWorkspace(workspacePath), projectPath, action, (belongs, apply) => {
@@ -366,11 +467,13 @@ handle('select-backend-folder', async () => {
   if (result.canceled) return null
   const folder = await inspectFolder(result.filePaths[0])
   await requireCurrentBackend(folder)
+  if ([...workspaceRoots].some(root => sessions.has(root))) throw new Error('Close your terminals before changing the backend.')
   if (changingBackend || Object.keys(processes.getStatus()).some((id) => processes.isActive(Number(id)))) {
     throw new Error('Stop your running services before changing the Laravel backend.')
   }
   changingBackend = true
   const update = applicationWrites.catch(() => {}).then(async () => {
+    await clearWorkbench()
     workspaceEpoch++
     workspaceRoots.clear()
     workspacePaths.clear()
@@ -448,6 +551,14 @@ handle('open', async (port) => {
   return shell.openExternal(`http://${host}:${port}/`)
 })
 
+function confirmQuit() {
+  return !window || !sessions.has() || dialog.showMessageBoxSync(window, {
+    type: 'warning', buttons: ['Cancel', 'Close terminals and continue'],
+    defaultId: 0, cancelId: 0, message: 'Close active shells?',
+    detail: 'Local shells will stop and tmux will detach.',
+  }) === 1
+}
+
 function createWindow() {
   window = new BrowserWindow({
     width: 1200,
@@ -464,6 +575,13 @@ function createWindow() {
     },
   })
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  window.webContents.on('render-process-gone', clearWorkbench)
+  window.webContents.on('will-prevent-unload', event => {
+    if (allowQuit || shuttingDown || confirmQuit()) event.preventDefault()
+  })
+  window.webContents.on('did-start-navigation', (_event, _url, inPlace, mainFrame) => {
+    if (mainFrame && !inPlace && activeRoot) void clearWorkbench()
+  })
   for (const name of ['will-navigate', 'will-redirect']) {
     window.webContents.on(name, (event, target) => {
       if (target !== windowURL) event.preventDefault()
@@ -492,9 +610,9 @@ else {
   app.on('before-quit', (event) => {
     if (allowQuit) return
     event.preventDefault()
-    if (shuttingDown) return
+    if (shuttingDown || !confirmQuit()) return
     shuttingDown = true
-    void Promise.allSettled([workspaceLifecycle.waitForSwitch()]).then(() =>
+    void Promise.allSettled([clearWorkbench(), workspaceLifecycle.waitForSwitch()]).then(() =>
       Promise.allSettled([processes.stopAll(), backendStartup.finally(() => backendService.stop())])).finally(() => {
       allowQuit = true
       app.quit()

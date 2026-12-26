@@ -1,0 +1,97 @@
+.terminal-dock {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  min-height: 0;
+  max-height: calc(100dvh - 90px);
+  overflow: hidden;
+  background: var(--chrome);
+  color: var(--foreground);
+  font-size: 12px;
+}
+.terminal-max { max-height: 100dvh; }
+.app-shell:has(+ .terminal-max:not([hidden])) { display: none; }
+.terminal-dock[hidden], .terminal-pane[hidden] { display: none; }
+.terminal-split {
+  flex: 0 0 9px;
+  cursor: ns-resize;
+  touch-action: none;
+  background: var(--border);
+}
+.terminal-split::before {
+  display: block;
+  content: '';
+  width: 46px;
+  height: 3px;
+  margin: 3px auto;
+  border-radius: 4px;
+  background: var(--muted-foreground);
+}
+.terminal-split:hover, .terminal-split:focus-visible { background: var(--primary); }
+.terminal-dock :is(button, select, input, [tabindex]):focus-visible { outline-offset: -2px; }
+.terminal-header, .terminal-launch, .terminal-tabs, .terminal-status, .terminal-search, .terminal-error {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 6px;
+}
+.terminal-header, .terminal-tabs, .terminal-status, .terminal-search, .terminal-error {
+  flex: none;
+  padding: 3px 12px;
+}
+.terminal-header > strong { margin-right: 8px; }
+.terminal-launch, .terminal-tabs { overflow-x: auto; scrollbar-width: thin; }
+.terminal-launch { flex: 1; }
+.terminal-launch select { flex-shrink: 0; max-width: min(22vw, 230px); height: 32px; }
+.terminal-dock [data-slot='button'].size-9 { height: 32px; width: 32px; }
+.terminal-tabs { border-top: 1px solid var(--border); padding-block: 0; gap: 1px; }
+.terminal-tabs button {
+  flex-shrink: 0;
+  max-width: 240px;
+  padding: 6px 12px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  border-bottom: 2px solid transparent;
+  color: var(--muted-foreground);
+}
+.terminal-tabs button:hover { background: var(--secondary); }
+.terminal-tabs button[aria-pressed=true] {
+  border-bottom-color: var(--ring);
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.terminal-empty { margin: auto; padding: 14px; color: var(--muted-foreground); }
+.terminal-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--terminal); }
+.terminal-status, .terminal-search {
+  background: var(--card);
+  color: var(--muted-foreground);
+  padding-block: 1px;
+}
+.terminal-path { flex: 1; overflow: auto; white-space: nowrap; scrollbar-width: thin; }
+.terminal-path strong, .terminal-path code { color: var(--foreground); }
+.terminal-compact { display: none; }
+.terminal-host { margin: 6px 10px; flex: 1; min-height: 0; overflow: hidden; }
+.terminal-host .xterm { height: 100%; }
+.terminal-host .xterm:focus-within { box-shadow: inset 2px 0 var(--ring); }
+.terminal-search input { flex: 1; min-width: 0; background: var(--background); border: 1px solid var(--input); border-radius: 6px; padding: 5px 8px; }
+.terminal-error { color: var(--error); justify-content: space-between; overflow-wrap: anywhere; max-height: 56px; overflow-y: auto; }
+.terminal-review { max-height: 45vh; overflow: auto; padding: 10px; background: var(--terminal); color: var(--terminal-text); white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 900px) {
+  .terminal-wide { display: none; }
+  .terminal-compact { display: block; overflow: hidden; text-overflow: ellipsis; }
+  .terminal-path:not(.terminal-shared) { min-width: 0; overflow: hidden; }
+  .terminal-header, .terminal-tabs, .terminal-status, .terminal-search { padding-inline: 6px; }
+  .terminal-launch select { max-width: 125px; }
+}
+@media (max-height: 640px) {
+  .terminal-dock:not(.terminal-max) .terminal-header { padding-block: 0; }
+  .terminal-dock:not(.terminal-max) .terminal-tabs button { padding-block: 3px; }
+  .terminal-dock:not(.terminal-max) .terminal-status [data-slot='button'] { height: 25px; }
+  .terminal-dock:not(.terminal-max) .terminal-host { margin-block: 2px; }
+}
+@media (max-width: 560px) {
+  .terminal-header, .terminal-launch, .terminal-status { gap: 2px; }
+  .terminal-launch select { max-width: 90px; }
+  .terminal-launch [data-slot='button'] { padding-inline: 6px; gap: 2px; }
+}

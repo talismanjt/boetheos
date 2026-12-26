@@ -1,5 +1,10 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { WorkspaceArchitecture, WorkspaceCatalog } from './workspace-catalog'
+import { Database, Search } from 'lucide-react'
+import type { ShellRequest, TableRef } from '../workbench-model'
+import { CommandPalette, HomeShortcuts } from './command-palette'
+import type { Favorite } from './tools/favorites'
+import { loadFavorites } from './tools/favorites'
 import {
   Archive, ArrowLeft, FileText, Folder, FolderOpen, FolderPlus, FolderTree,
   GitBranch, LayoutDashboard, ListTree, Moon, Play, Plus, Server, Settings, Square, SquareTerminal, Sun,
@@ -28,6 +33,10 @@ import { WorkspaceSettings } from './workspace-settings'
 import { WorkspaceOverview } from './workspace-overview'
 import '../workspace-tools.css'
 import './workspace-shell.css'
+import './workbench.css'
+
+const TerminalDock = lazy(() => import('./terminal-dock').then(module => ({ default: module.TerminalDock })))
+const DatabaseBrowser = lazy(() => import('./databases').then(module => ({ default: module.DatabaseBrowser })))
 
 const Documents = lazy(() => import('./documents').then((module) => ({ default: module.Documents })))
 const GitWorkflow = lazy(() => import('./git-workflow').then((module) => ({ default: module.GitWorkflow })))
@@ -44,6 +53,7 @@ const moduleSections = {
   ] as const,
   applications: [{ id: 'apps-heading', label: 'Service list', icon: Server }],
   logs: [{ id: 'logs-heading', label: 'Live output', icon: SquareTerminal }],
+  databases: [],
   architecture: [
     { id: 'workspace-services', label: 'Service map', icon: Server, needsWorkspace: true },
     { id: 'folder-structure', label: 'Folder structure', icon: FolderTree },
@@ -111,6 +121,16 @@ export function WorkspaceScreen({
   const [pending, setPending] = useState<Record<string, boolean>>({})
   const [notice, setNotice] = useState<{ text: string; error?: boolean }>()
   const [loaded, setLoaded] = useState(false)
+  const [palette, setPalette] = useState<{ serviceId?: number; favorite?: Favorite }>()
+  const [dockOpen, setDockOpen] = useState(false)
+  const [shellLaunch, setShellLaunch] = useState<{ root: string; request: ShellRequest; nonce: number }>()
+  const [counts, setCounts] = useState<Record<string, number>>({})
+  const [dbLaunch, setDbLaunch] = useState<{ root: string; serviceId?: number; table?: TableRef; nonce: number }>()
+  const [tables, setTables] = useState<TableRef[]>([])
+  const [databaseRoot, setDatabaseRoot] = useState<string>()
+  const nonce = useRef(0)
+  const toggleButton = useRef<HTMLButtonElement>(null)
+  const shellContainer = useRef<HTMLDivElement>(null)
 
   const workspace = workspaces.find((entry) => entry.id === activeId) ?? workspaces[0]
   const settingsWorkspace = workspaces.find((entry) => entry.id === settingsWorkspaceId)
@@ -124,8 +144,66 @@ export function WorkspaceScreen({
   const setupActive = apps.some((app) => working(status[app.id]))
   const setupBusy = pending.setup || pending.batch || apps.some((app) => pending['process-' + app.id])
   const git = workspace && updates[workspace.id]
+  const root = workspace?.path
+  const shellCount = root ? counts[root] ?? 0 : 0
+  const favorites = root ? loadFavorites(root) : []
+
+  useEffect(() => {
+    if (!Object.values(counts).some(Boolean)) return
+    const protect = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', protect)
+    return () => window.removeEventListener('beforeunload', protect)
+  }, [counts])
+
+  useLayoutEffect(() => {
+    void desktop.selectWorkbench(root).catch((error: unknown) => setNotice({ text: errorText(error), error: true }))
+  }, [desktop, root])
+
+  function launchShell(request: ShellRequest) {
+    if (!root) return
+    setShellLaunch({ root, request, nonce: ++nonce.current })
+    setDockOpen(true)
+  }
+
+  function hideDock() {
+    setDockOpen(false)
+    toggleButton.current?.focus()
+  }
+
+  function toggleDock() {
+    if (dockOpen) hideDock()
+    else setDockOpen(true)
+  }
+
+  useEffect(() => {
+    function key(event: KeyboardEvent) {
+      if (!root || event.defaultPrevented || event.isComposing || document.querySelector('[role="dialog"]')) return
+      if (event.ctrlKey && event.code === 'Backquote') {
+        event.preventDefault()
+        if (dockOpen) hideDock()
+        else setDockOpen(true)
+      } else if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k' &&
+        !(event.target instanceof Element && event.target.closest('.xterm'))) {
+        event.preventDefault()
+        setPalette({ serviceId: selection })
+      }
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [root, dockOpen, selection])
+
+  function browse(serviceId?: number, table?: TableRef) {
+    if (!root) return
+    openPage('databases', () => {
+      if (serviceId !== undefined || table) setDbLaunch({ root, serviceId, table, nonce: ++nonce.current })
+    })
+  }
 
   function selectWorkspace(id?: number) {
+    setTables([])
+    setDbLaunch(undefined)
+    setPalette(undefined)
+    setDockOpen(false)
     setActiveId(id)
     setSelection(undefined)
     setGitProjectPath(undefined)
@@ -140,12 +218,15 @@ export function WorkspaceScreen({
     else action()
   }
 
-  function openPage(next: Page) {
+  function openPage(next: Page, onNavigate?: () => void) {
     if (next === page) {
+      onNavigate?.()
       moduleHeading.current?.focus()
       return
     }
     requestNavigation(next === 'settings' ? 'open App settings' : `open ${moduleCards.find((item) => item.id === next)?.label ?? 'Home'}`, () => {
+      if (next === 'databases') setDatabaseRoot(root)
+      onNavigate?.()
       if (next === 'settings' && page !== 'settings') settingsReturn.current = page
       if (page === 'home' && next !== 'home' && next !== 'settings') lastModule.current = next
       focusAfterNavigation.current = true
@@ -163,6 +244,7 @@ export function WorkspaceScreen({
     if (!focusAfterNavigation.current) return
     focusAfterNavigation.current = false
     window.scrollTo(0, 0)
+    shellContainer.current?.scrollTo(0, 0)
     if (page !== 'home') moduleHeading.current?.focus({ preventScroll: true })
     else if (lastModule.current) document.getElementById('module-card-' + lastModule.current)?.focus()
     else document.getElementById('module-home-heading')?.focus({ preventScroll: true })
@@ -412,11 +494,20 @@ export function WorkspaceScreen({
   const gitSummary = git ? gitLabel(git) : 'Compare upstream'
 
   return (
-    <div className={`app-shell module-shell ${page === 'home' ? 'module-shell-home' : 'module-shell-detail'}`}>
+    <div className="workbench">
+    <div ref={shellContainer} className={`app-shell module-shell ${page === 'home' || page === 'databases' ? 'module-shell-home' : 'module-shell-detail'} ${page === 'databases' ? 'database-shell' : ''}`}>
       <button className="module-skip" type="button" onClick={() => document.getElementById('main-content')?.focus()}>Skip to content</button>
       <header className="topbar">
         <Brand />
         <div className="topbar-actions">
+          {workspace && <>
+            <Button size="sm" variant="outline" className="workbench-shortcut" aria-label="Find action" title="Find action (⌘/Ctrl K)" onClick={() => setPalette({ serviceId: selection })}>
+              <Search /><span>Find action</span>
+            </Button>
+            <Button size="sm" ref={toggleButton} variant={dockOpen ? 'default' : 'outline'} className="workbench-shortcut" aria-label={`Terminal, ${shellCount} running`} aria-expanded={dockOpen} title="Terminal (Ctrl + `)" onClick={toggleDock}>
+              <SquareTerminal /><span>Terminal{shellCount > 0 ? ` · ${shellCount}` : ''}</span>
+            </Button>
+          </>}
           <Button variant="ghost" size="icon" aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} title={theme === 'dark' ? 'Light theme' : 'Dark theme'} onClick={onThemeChange}>
             {theme === 'dark' ? <Sun /> : <Moon />}
           </Button>
@@ -437,7 +528,7 @@ export function WorkspaceScreen({
             }}>
               {!workspace && <option value="">{loaded ? 'No workspace selected' : 'Loading workspaces…'}</option>}
               {workspaces.map((item) => <option key={item.id} value={item.id}>
-                {workspaces.some((other) => other.id !== item.id && other.name === item.name) ? `${item.name} · ${item.path}` : item.name}
+                {workspaces.some((other) => other.id !== item.id && other.name === item.name) ? `${item.name} · ${item.path}` : item.name}{counts[item.path] ? ` · ${counts[item.path]} active` : ''}
               </option>)}
             </select>
           </div>
@@ -450,7 +541,7 @@ export function WorkspaceScreen({
       {page === 'settings' && <aside className="sidebar module-sidebar" aria-label="Settings sidebar">
         <Button className="module-back" variant="ghost" onClick={() => openPage(settingsReturn.current)}><ArrowLeft /> Back</Button>
       </aside>}
-      {currentModule && page !== 'home' && page !== 'settings' && <aside className="sidebar module-sidebar" aria-label={`${currentModule.label} sidebar`}>
+      {currentModule && page !== 'home' && page !== 'settings' && page !== 'databases' && <aside className="sidebar module-sidebar" aria-label={`${currentModule.label} sidebar`}>
         <Button className="module-back" variant="ghost" onClick={() => openPage('home')}><ArrowLeft /> Back to Home</Button>
         <nav aria-label={`${currentModule.label} sections`}>
           {page === 'overview' ? moduleSections.overview.map(({ id, label, icon: Icon }) => (
@@ -482,7 +573,12 @@ export function WorkspaceScreen({
         </nav>}
       </aside>}
       <main className="workspace-content" id="main-content" tabIndex={-1}>
-        {currentModule && <div className="page-heading">
+        {page === 'databases' && <div className="database-heading">
+          <Button variant="ghost" size="sm" onClick={() => openPage('home')}><ArrowLeft /> Home</Button>
+          <Database aria-hidden="true" size={18} /><h1 ref={moduleHeading} tabIndex={-1}>Databases</h1>
+          {!workspace && <p>Select a workspace to connect.</p>}
+        </div>}
+        {currentModule && page !== 'databases' && <div className="page-heading">
           <div><h1 ref={moduleHeading} tabIndex={-1}>{currentModule.label}</h1><p>{currentModule.description}</p></div>
           {(page === 'overview' || page === 'applications') && (
             <div className="page-actions">
@@ -513,7 +609,19 @@ export function WorkspaceScreen({
           onAddWorkspace={pickWorkspace}
           onToggleSetup={toggleSetup}
           onManageServices={() => openPage('applications')}
+          shortcuts={workspace && <HomeShortcuts favorites={favorites} workspace={workspace}
+            onChoose={favorite => setPalette({ serviceId: favorite?.serviceId, favorite })}
+            onShell={() => launchShell({})} onDatabase={() => browse()} />}
         />}
+
+        {workspace && (page === 'databases' || databaseRoot === root || tables.length > 0) && (
+          <div hidden={page !== 'databases'} key={workspace.id}>
+            <Suspense fallback={<p role="status">Opening Databases…</p>}>
+              <DatabaseBrowser workspace={workspace} desktop={desktop} onTables={setTables}
+                launch={dbLaunch?.root === root ? dbLaunch : undefined} />
+            </Suspense>
+          </div>
+        )}
 
         {page === 'settings' && <AppSettings desktop={desktop} headingRef={moduleHeading} theme={theme} onThemeChange={onThemeChange} />}
 
@@ -579,7 +687,9 @@ export function WorkspaceScreen({
                 }}
                 onRun={processAction}
                 onOpen={(port) => void runAction('open-' + port, () => desktop.open(port))}
-                onTerminal={(app) => void runAction('terminal-' + app.id, () => desktop.openTerminal(workspace.path, app.id))}
+                onTerminal={app => { setSelection(app.id); launchShell({ serviceId: app.id }) }}
+                onExternal={(app) => void runAction('terminal-' + app.id, () => desktop.openTerminal(workspace.path, app.id))}
+                onDatabase={app => browse(app.id)}
                 onGit={(app) => void runAction('git-' + app.id, () => refreshApplicationGit(app))}
                 onSwitchBranch={openServiceGit}
                 onEnvironment={(app) => setEnvironment({ workspacePath: workspace.path, projectPath: app.path })}
@@ -597,7 +707,7 @@ export function WorkspaceScreen({
         )}
 
         {((page === 'overview' && overviewSection === 'logs-heading') || page === 'logs') && (
-          <LogPanel key={`logs-${workspace?.id ?? 'empty'}`} desktop={desktop} applications={apps} selectedId={selectedApp?.id} onSelect={setSelection} status={status} expanded layout={logLayout} onLayout={chooseLogLayout} />
+          <LogPanel key={`logs-${workspace?.id ?? 'empty'}`} desktop={desktop} root={root} applications={apps} selectedId={selectedApp?.id} onSelect={setSelection} status={status} expanded layout={logLayout} onLayout={chooseLogLayout} />
         )}
 
         {page === 'overview' && overviewSection === 'folder-preview' && <WorkspaceCatalog key={'catalog-' + workspace?.id} desktop={desktop} workspace={workspace} compact onExplore={() => openPage('architecture')} />}
@@ -632,6 +742,14 @@ export function WorkspaceScreen({
           }}>Discard and continue</Button>
         </div>
       </Modal>}
+      {workspace && palette && <CommandPalette workspace={workspace} desktop={desktop} tables={tables}
+        initial={palette} onClose={() => setPalette(undefined)} onShell={launchShell}
+        onPage={openPage} onDatabase={table => browse(undefined, table)} />}
+    </div>
+    {(dockOpen || shellLaunch || Object.keys(counts).length > 0) && <Suspense fallback={<p role="status">Loading terminal…</p>}>
+      <TerminalDock visible={dockOpen && !!workspace} onHide={hideDock} desktop={desktop}
+        workspace={workspace} launch={shellLaunch} onCounts={setCounts} />
+    </Suspense>}
     </div>
   )
 }

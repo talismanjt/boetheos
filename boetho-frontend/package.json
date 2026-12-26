@@ -1,9 +1,11 @@
 {
   "name": "boetho",
   "private": true,
-  "version": "0.9.0",
+  "version": "0.10.0",
   "type": "module",
   "scripts": {
+    "postinstall": "node electron/prepare-pty.cjs",
+    "check:release": "node -e \"require('node:fs').accessSync('../docs/releases/v'+require('./package.json').version+'.md')\"",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
@@ -58,6 +60,8 @@
     "directories": {
       "output": "release/${version}"
     },
+    "npmRebuild": false,
+    "asarUnpack": ["node_modules/node-pty/**/*"],
     "files": [
       "dist/**/*",
       "electron/main.cjs",
@@ -65,6 +69,9 @@
       "electron/processes.cjs",
       "electron/workspaces.cjs",
       "electron/terminal.cjs",
+      "electron/pty-sessions.cjs",
+      "electron/database/*.cjs",
+      "electron/tool-integrations/*.cjs",
       "electron/backend-service.cjs",
       "electron/env-files.cjs",
       "electron/workspace-files.cjs",
@@ -98,5 +105,13 @@
   "overrides": {
     "tar": "^8.1.0",
     "minimatch@>=7 <11.0.8": "^11.0.10"
+  },
+  "dependencies": {
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/addon-search": "0.16.0",
+    "@xterm/xterm": "6.0.0",
+    "mysql2": "3.27.0",
+    "node-pty": "1.1.0",
+    "pg": "8.23.1"
   }
 }

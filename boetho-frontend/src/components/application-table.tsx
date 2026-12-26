@@ -1,4 +1,5 @@
 import { Fragment, useState } from 'react'
+import { Database, ExternalLink } from 'lucide-react'
 import { ArrowUpRight, ChevronLeft, ChevronRight, FileCog, GitBranch, GitPullRequestArrow, MoreHorizontal, Pencil, Play, Search, Server, Square, SquareTerminal, Trash2, X } from 'lucide-react'
 import type { Application, ProcessStatus } from '../model'
 import { working } from '../workspace-view'
@@ -25,6 +26,8 @@ export function ApplicationTable({
   onRun,
   onOpen,
   onTerminal,
+  onExternal,
+  onDatabase,
   onGit,
   onSwitchBranch,
   onEnvironment,
@@ -45,6 +48,8 @@ export function ApplicationTable({
   onRun: (application: Application) => void
   onOpen: (port: number) => void
   onTerminal: (application: Application) => void
+  onExternal: (application: Application) => void
+  onDatabase: (application: Application) => void
   onGit: (application: Application) => void
   onSwitchBranch: (application: Application) => void
   onEnvironment: (application: Application) => void
@@ -165,6 +170,8 @@ export function ApplicationTable({
                   <td colSpan={5}>
                     <div id={actionsId} role="group" aria-label={'More actions for ' + app.name}>
                       <Button variant="ghost" size="sm" onClick={() => onEnvironment(app)}><FileCog /> Environment</Button>
+                      <Button variant="ghost" size="sm" onClick={() => onDatabase(app)}><Database /> Databases</Button>
+                      <Button variant="ghost" size="sm" onClick={() => onExternal(app)}><ExternalLink /> External terminal</Button>
                       <Button variant="ghost" size="sm" onClick={() => onSwitchBranch(app)}><GitBranch /> Switch branch</Button>
                       <Button variant="ghost" size="sm" disabled={pending['git-' + app.id]} onClick={() => onGit(app)}><GitPullRequestArrow /> {pending['git-' + app.id] ? 'Comparing…' : 'Compare Git'}</Button>
                       <Button variant="ghost" size="sm" disabled={isWorking || isPending} onClick={() => onEdit(app)}><Pencil /> Edit service</Button>

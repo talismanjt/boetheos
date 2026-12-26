@@ -40,6 +40,7 @@ function git(cwd, args, timeout = 8_000) {
     env: {
       ...environment,
       LC_ALL: 'C', GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never',
+      GIT_EDITOR: 'true', // Keep rebase --continue noninteractive even with a parent editor override.
       GIT_ALLOW_PROTOCOL: 'https:ssh:file', GIT_NO_REPLACE_OBJECTS: '1',
     },
   })

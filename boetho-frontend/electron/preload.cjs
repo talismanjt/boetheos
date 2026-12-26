@@ -2,6 +2,25 @@ const { contextBridge, ipcRenderer } = require('electron')
 
 const invoke = (channel, ...args) => ipcRenderer.invoke(`boetho:${channel}`, ...args)
 contextBridge.exposeInMainWorld('boetho', {
+  selectWorkbench: root => invoke('workbench-select', root),
+  ptyPlatform: process.platform,
+  ptyCreate: (root, options) => invoke('pty-create', root, options),
+  ptyInput: (root, id, text) => invoke('pty-input', root, id, text),
+  ptyResize: (root, id, cols, rows) => invoke('pty-resize', root, id, cols, rows),
+  ptyClose: (root, id) => invoke('pty-close', root, id),
+  ptyAck: (id, size) => invoke('pty-ack', id, size),
+  onPty: callback => {
+    const receive = (_event, data) => callback(data)
+    ipcRenderer.on('boetho:pty-event', receive)
+    return () => { ipcRenderer.removeListener('boetho:pty-event', receive) }
+  },
+  dbPreview: (root, id, name) => invoke('db-preview', root, id, name),
+  dbChoose: (root, id) => invoke('db-choose', root, id),
+  dbConnect: (root, input) => invoke('db-connect', root, input),
+  dbSwitch: (root, id, database) => invoke('db-switch', root, id, database),
+  dbRead: (root, id, query) => invoke('db-read', root, id, query),
+  dbDisconnect: (root, id) => invoke('db-disconnect', root, id),
+  runTool: (root, id, action) => invoke('tool-run', root, id, action),
   request: (route, options) => invoke('request', route, options),
   selectWorkspace: () => invoke('select-workspace'),
   scanWorkspace: (path) => invoke('scan-workspace', path),

@@ -4,12 +4,14 @@ import type { Application, Desktop, Log, ProcessStatus } from '../model'
 import { logLayouts } from '../workspace-view'
 import type { LogLayout } from '../workspace-view'
 import { Button } from './ui/button'
+import { preferredEditor } from './tools/favorites'
+import { errorText } from '../model'
 
 const layouts = {
-  1: { label: '1 terminal', Icon: Square },
-  2: { label: '2 terminals', Icon: Columns2 },
-  4: { label: '4 terminals', Icon: Grid2X2 },
-  6: { label: '6 terminals', Icon: LayoutGrid },
+  1: { label: '1 stream', Icon: Square },
+  2: { label: '2 streams', Icon: Columns2 },
+  4: { label: '4 streams', Icon: Grid2X2 },
+  6: { label: '6 streams', Icon: LayoutGrid },
 }
 const timeFormat = new Intl.DateTimeFormat(undefined, {
   hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
@@ -34,7 +36,24 @@ function LiveStatus({ status }: { status?: ProcessStatus }) {
   return <span className={'status ' + status.status}><span aria-hidden="true" />{label}</span>
 }
 
-function LogOutput({ desktop, application }: { desktop: Desktop; application?: Application }) {
+function LogOutput({ desktop, application, root }: { desktop: Desktop; application?: Application; root?: string }) {
+  const [editorError, setEditorError] = useState('')
+  function link(message: string) {
+    if (!root || !application) return message
+    const offset = message.indexOf(root)
+    const match = offset === -1
+      ? /(?:^|[\s(])(?:file:\/\/)?((?:[A-Za-z]:)?[^\s():]+\.(?:php|[cm]?[jt]sx?|vue|svelte|css|scss))[:(](\d+)\)?/i.exec(message)
+      : /^(.{1,4096}?\.(?:php|[cm]?[jt]sx?|vue|svelte|css|scss))[:(](\d+)\)?/i.exec(message.slice(offset))
+    if (!match) return message
+    const [, file, line] = match
+    const at = Math.max(offset, 0) + match.index
+    const start = at + match[0].indexOf(file)
+    return <>{message.slice(0, start)}<button className="log-file" title="Open in editor" onClick={() => {
+      setEditorError('')
+      void desktop.runTool(root, application.id, { kind: 'editor', editor: preferredEditor(), file, line: Number(line) })
+        .catch(e => setEditorError(errorText(e)))
+    }}>{message.slice(start, at + match[0].length)}</button>{message.slice(at + match[0].length)}</>
+  }
   const [entries, setEntries] = useState<Log[]>([])
   const [readFailed, setReadFailed] = useState(false)
   const body = useRef<HTMLDivElement>(null)
@@ -86,17 +105,19 @@ function LogOutput({ desktop, application }: { desktop: Desktop; application?: A
       {entries.length ? entries.map((entry, index) => (
         <div className={'log-line log-' + entry.stream} key={entry.time + '-' + index}>
           <time>{timeLabel(entry.time)}</time>
-          <span>{entry.message}</span>
+          <span>{link(entry.message)}</span>
         </div>
       )) : !readFailed && (
         <p className="log-empty"><span aria-hidden="true">$</span> {application ? 'Waiting for process output.' : 'Add an application to see its output here.'}</p>
       )}
+      {editorError && <p role="alert">{editorError}</p>}
     </div>
   )
 }
 
 export function LogPanel({
   desktop,
+  root,
   applications,
   selectedId,
   onSelect,
@@ -106,6 +127,7 @@ export function LogPanel({
   onLayout,
 }: {
   desktop: Desktop
+  root?: string
   applications: Application[]
   selectedId?: number
   onSelect: (id: number) => void
@@ -125,7 +147,7 @@ export function LogPanel({
   return (
     <section className={expanded ? 'panel logs-panel logs-expanded' : 'panel logs-panel'} aria-labelledby="logs-heading">
       <div className="panel-heading logs-heading">
-        <div className="heading-with-icon"><SquareTerminal size={16} /><h2 id="logs-heading">Live logs</h2></div>
+        <div className="heading-with-icon"><SquareTerminal size={16} /><h2 id="logs-heading">Live logs · Read only</h2></div>
         {applications.length > 0 && (
           <div className="logs-tools">
             {!grid && selected && <LiveStatus status={status[selected.id]} />}
@@ -134,7 +156,7 @@ export function LogPanel({
                 {applications.map((app) => <option key={app.id} value={app.id}>{app.name}</option>)}
               </select>
             )}
-            <div className="log-layout" role="group" aria-label="Terminal layout">
+            <div className="log-layout" role="group" aria-label="Stream layout">
               {logLayouts.map((count) => {
                 const { label, Icon } = layouts[count]
                 return (
@@ -159,21 +181,21 @@ export function LogPanel({
         <>
           <div className="log-grid" data-layout={layout}>
             {visible.map((app) => (
-              <section className="log-tile" aria-label={app.name + ' terminal'} key={app.id}>
+              <section className="log-tile" aria-label={app.name + ' stream'} key={app.id}>
                 <div className="log-tile-heading"><h3>{app.name}</h3><LiveStatus status={status[app.id]} /></div>
-                <LogOutput desktop={desktop} application={app} />
+                <LogOutput desktop={desktop} root={root} application={app} />
               </section>
             ))}
           </div>
           {lastPage > 0 && (
-            <div className="log-pagination" aria-label="Terminal pages">
-              <span role="status">{offset + 1}–{offset + visible.length} of {applications.length} terminals</span>
-              <Button variant="ghost" size="icon" aria-label="Previous terminals" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}><ChevronLeft /></Button>
-              <Button variant="ghost" size="icon" aria-label="Next terminals" disabled={currentPage === lastPage} onClick={() => setPage(currentPage + 1)}><ChevronRight /></Button>
+            <div className="log-pagination" aria-label="Stream pages">
+              <span role="status">{offset + 1}–{offset + visible.length} of {applications.length} streams</span>
+              <Button variant="ghost" size="icon" aria-label="Previous streams" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}><ChevronLeft /></Button>
+              <Button variant="ghost" size="icon" aria-label="Next streams" disabled={currentPage === lastPage} onClick={() => setPage(currentPage + 1)}><ChevronRight /></Button>
             </div>
           )}
         </>
-      ) : <LogOutput key={selected?.id ?? 'empty'} desktop={desktop} application={selected} />}
+      ) : <LogOutput key={selected?.id ?? 'empty'} desktop={desktop} root={root} application={selected} />}
     </section>
   )
 }

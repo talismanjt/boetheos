@@ -1,0 +1,66 @@
+import type { DatabaseEngine } from './database-presets'
+
+export type ConnectionInput = {
+  engine: DatabaseEngine
+  database: string
+  host?: string
+  port?: number
+  user?: string
+  password?: string
+  serviceId?: number
+  filename?: string
+  revision?: string
+}
+export type TableRef = { schema: string; name: string }
+export type DbConnection = { id: string; databases: string[]; tables: TableRef[] }
+export type ReadPage = {
+  table: TableRef
+  sort?: { column: string; descending: boolean }
+  filters?: { column: string; op: 'eq' | 'lt' | 'gt' | 'contains' | 'null' | 'notNull'; value?: string }[]
+  cursor?: string
+}
+export type TablePage = {
+  columns: { name: string; type: string; primary: boolean; nullable: boolean }[]
+  indexes: { name: string; columns: string[]; unique: boolean }[]
+  relations: { columns: string[]; target: TableRef; targetColumns: string[] }[]
+  rows: (string | null)[][]
+  next?: string
+  warning?: string
+}
+export type DatabaseBridge = {
+  dbPreview: (root: string, serviceId: number, filename: string) => Promise<ConnectionInput>
+  dbChoose: (root: string, serviceId?: number) => Promise<string | null>
+  dbConnect: (root: string, input: ConnectionInput) => Promise<DbConnection>
+  dbSwitch: (root: string, id: string, database: string) => Promise<DbConnection>
+  dbRead: (root: string, id: string, query: ReadPage) => Promise<TablePage>
+  dbDisconnect: (root: string, id?: string) => Promise<void>
+}
+
+export type ShellRequest = { serviceId?: number; tmux?: string; command?: string; shell?: 'powershell' | 'cmd' }
+export type PtyEvent = { id: string; data?: string; exit?: number }
+export type TerminalBridge = {
+  ptyPlatform: string
+  ptyCreate: (root: string, request: ShellRequest) => Promise<string>
+  ptyInput: (root: string, id: string, data: string) => Promise<void>
+  ptyResize: (root: string, id: string, cols: number, rows: number) => Promise<void>
+  ptyClose: (root: string, id: string) => Promise<void>
+  ptyAck: (id: string, size: number) => Promise<void>
+  onPty: (listener: (event: PtyEvent) => void) => () => void
+}
+
+export type ToolAction =
+  | { kind: 'discover' }
+  | { kind: 'editor'; editor: 'code' | 'cursor' | 'codium'; file: string; line: number }
+  | { kind: 'github' | 'compose' | 'bruno' }
+  | { kind: 'githubOpen'; url: string }
+  | { kind: 'dbeaver'; connection: string }
+  | { kind: 'mailpit'; port: number }
+export type ToolResult = {
+  text: string
+  links?: { label: string; url: string }[]
+  available?: string[]
+  scripts?: string[]
+}
+export type ToolsBridge = {
+  runTool: (root: string, serviceId: number | undefined, action: ToolAction) => Promise<ToolResult>
+}

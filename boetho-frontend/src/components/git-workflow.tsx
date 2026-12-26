@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import { errorText } from '../model'
 import type { Desktop, Workspace } from '../model'
 import { Modal } from './dialog'
+import { GithubChecks } from './tools/tool-result'
 import { layoutHistory } from './git-workflow-model'
 import type { GitAction, GitBranch, GitOrientation, GitSnapshot } from './git-workflow-model'
 import { Button } from './ui/button'
@@ -501,6 +502,8 @@ export function GitWorkflow({ desktop, workspace, initialProject }: { desktop: D
   const projectPath = selected && projects.has(selected) ? selected : workspace.path
   return (
     <div className="git-page">
+      <GithubChecks desktop={desktop} root={workspace.path} key={projectPath}
+        serviceId={workspace.applications.find(app => app.path === projectPath)?.id} />
       {projects.size > 1 && <div className="git-page-header">
         <label>Repository folder<select value={projectPath} onChange={(event) => setSelected(event.target.value)}>
           {Array.from(projects, ([path, name]) => <option key={path} value={path}>{name}</option>)}

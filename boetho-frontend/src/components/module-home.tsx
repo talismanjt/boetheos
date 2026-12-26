@@ -7,6 +7,11 @@ import './module-home.css'
 
 function ModuleIllustration({ id }: { id: ModuleId }) {
   switch (id) {
+    case 'databases':
+      return <span className="module-window module-database-preview">
+        <span className="module-window-bar"><i /><i /><i /></span>
+        <span /><span /><span /><span />
+      </span>
     case 'overview':
       return (
         <span className="module-window module-dashboard">
@@ -68,6 +73,7 @@ export function ModuleHome({
   onAddWorkspace,
   onToggleSetup,
   onManageServices,
+  shortcuts,
 }: {
   workspace?: Workspace
   loaded: boolean
@@ -78,6 +84,7 @@ export function ModuleHome({
   onAddWorkspace: () => void
   onToggleSetup: () => void
   onManageServices: () => void
+  shortcuts?: React.ReactNode
 }) {
   const applications = workspace?.applications ?? []
   const running = applications.filter((app) => status[app.id]?.status === 'running').length
@@ -121,10 +128,11 @@ export function ModuleHome({
           )}
         </div>
       </section>
+      {shortcuts}
       <div className="module-home-tools-heading">
         <div>
           <h2>Workspace tools</h2>
-          <p>Explore logs, files, architecture, and Git without losing your workspace context.</p>
+          <p>Open logs, tables, files and Git for this workspace.</p>
         </div>
       </div>
       <ul className="module-home-grid" role="list" aria-label="Workspace modules">

@@ -1,4 +1,9 @@
 .codex/
+.opencode/
+**/.staged-backend/
+**/coverage/
+**/.next/
+**/build/
 **/node_modules/
 **/vendor/
 **/dist/

@@ -93,7 +93,7 @@ export const playbookChapters: PlaybookChapter[] = [
         title: 'Open a service folder in your terminal',
         steps: [
           'In App settings, choose Choose terminal app. Browse to the terminal’s .app bundle on macOS or its .exe on Windows.',
-          'Use Open terminal on a service row to open the app with the service folder. The terminal controls how it handles folders at startup.',
+          'Use Open terminal on a service row for a new interactive shell inside Boetheos. For a separate window, use the row’s More menu and choose External terminal.',
           'Choose Use default terminal in App settings to restore the built-in choice.',
         ],
       },
@@ -101,10 +101,40 @@ export const playbookChapters: PlaybookChapter[] = [
         title: 'Watch output',
         steps: [
           'Select a service name in Services or open Logs in the sidebar.',
-          'In Live logs, use 1 terminal and the application picker to focus on one process. Choose 2, 4, or 6 terminals to compare services, and use Next terminals to see another group when available.',
-          'Scroll up in a terminal to read earlier output. Return to the bottom to follow new lines.',
+          'In Live logs, use 1 stream and the application picker to focus on one process. Choose 2, 4, or 6 streams to compare services. Scroll up to pause following output.',
+          'Choose an editor in App settings. Click a linked file and line in the output to open it. The editor command must be available on your PATH.',
         ],
         tip: 'For a Failed or Port in use status, read the message in the service row and check its latest output before trying again.',
+      },
+    ],
+  },
+  {
+    id: 'workbench',
+    title: 'Use the workbench',
+    summary: 'Keep a shell open while you inspect tables, follow jobs and run tests.',
+    sections: [
+      {
+        title: 'Work in a shell',
+        steps: [
+          'Choose Terminal or press Ctrl + `, select a folder and choose New shell. Use F6 to reach the controls. Drag the divider or use its arrow keys to resize.',
+          'Hide keeps shells running. Stop Setup affects managed services only. Close ends an ordinary shell. Your shell can change files and data, and may record history.',
+          'On macOS, Attach tmux creates or joins a named session. Use the displayed command in an external terminal to share it. Existing sessions keep their original folder. Detach leaves the session running.',
+        ],
+      },
+      {
+        title: 'Inspect project data',
+        steps: [
+          'Open Databases. Add a local connection or review a saved service environment file. Verify the database and endpoint, then choose Test connection. Local ports can forward to production. Prefer a limited read-only account.',
+          'Choose a table and filter the rows. Use arrows and Enter to inspect a cell. Escape returns to the grid. Follow a related row and use Back to restore your filters.',
+          'Stop cancels the read and disconnects. Changing workspaces also disconnects. Project settings remain unchanged. Masking covers common column names; other values and JSON can still be sensitive.',
+        ],
+      },
+      {
+        title: 'Find actions and tools',
+        body: [
+          'Use ⌘K or Ctrl+K outside the terminal. Check Run in, choose a command, add optional arguments and insert it in a new shell. Press Enter there to run. Pins save command names only.',
+          'Git Workflow can request PR and CI status through gh. Find action also offers DBeaver by saved ID, Mailpit on loopback, Compose status and Bruno. Review a collection before running it: requests can change data.',
+        ],
       },
     ],
   },
