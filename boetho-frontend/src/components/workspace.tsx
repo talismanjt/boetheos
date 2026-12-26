@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { WorkspaceArchitecture, WorkspaceCatalog } from './workspace-catalog'
-import { Database, Search } from 'lucide-react'
+import { Database, House, Search, SlidersHorizontal } from 'lucide-react'
 import type { ShellRequest, TableRef } from '../workbench-model'
 import { CommandPalette, HomeShortcuts } from './command-palette'
 import type { Favorite } from './tools/favorites'
@@ -16,6 +16,7 @@ import { errorText } from '../model'
 import { ApplicationEditor } from './application-editor'
 import { ApplicationTable } from './application-table'
 import { AppSettings } from './app-settings'
+import type { Navigation } from './app-settings'
 import { Brand } from './brand'
 import { EnvironmentEditor } from './environment-editor'
 import { Modal } from './dialog'
@@ -34,6 +35,7 @@ import { WorkspaceOverview } from './workspace-overview'
 import '../workspace-tools.css'
 import './workspace-shell.css'
 import './workbench.css'
+import './module-surfaces.css'
 
 const TerminalDock = lazy(() => import('./terminal-dock').then(module => ({ default: module.TerminalDock })))
 const DatabaseBrowser = lazy(() => import('./databases').then(module => ({ default: module.DatabaseBrowser })))
@@ -42,6 +44,12 @@ const Documents = lazy(() => import('./documents').then((module) => ({ default: 
 const GitWorkflow = lazy(() => import('./git-workflow').then((module) => ({ default: module.GitWorkflow })))
 
 type Page = ModuleId | 'home' | 'settings'
+const navigationKey = 'boetho.navigation'
+const destinations = [
+  { id: 'home', label: 'Home', icon: House },
+  ...moduleCards,
+  { id: 'settings', label: 'App settings', icon: Settings },
+] as const
 type Editor = { application?: Application; fields: ApplicationFields }
 
 const moduleSections = {
@@ -93,11 +101,12 @@ export function WorkspaceScreen({
   onOpenBackend: () => void
 }) {
   const [page, setPage] = useState<Page>('home')
+  const [navigation, setNavigation] = useState<Navigation>(() =>
+    localStorage.getItem(navigationKey) === 'island' ? 'island' : 'sidebar')
   const [section, setSection] = useState<string>()
   const [overviewSection, setOverviewSection] = useState<OverviewSection>('workspace-summary')
   const overviewFocus = useRef(false)
   const settingsReturn = useRef<Exclude<Page, 'settings'>>('home')
-  const lastModule = useRef<ModuleId>(undefined)
   const focusAfterNavigation = useRef(false)
   const moduleHeading = useRef<HTMLHeadingElement>(null)
   const [gitProjectPath, setGitProjectPath] = useState<string>()
@@ -130,7 +139,7 @@ export function WorkspaceScreen({
   const [databaseRoot, setDatabaseRoot] = useState<string>()
   const nonce = useRef(0)
   const toggleButton = useRef<HTMLButtonElement>(null)
-  const shellContainer = useRef<HTMLDivElement>(null)
+  const content = useRef<HTMLElement>(null)
 
   const workspace = workspaces.find((entry) => entry.id === activeId) ?? workspaces[0]
   const settingsWorkspace = workspaces.find((entry) => entry.id === settingsWorkspaceId)
@@ -228,7 +237,6 @@ export function WorkspaceScreen({
       if (next === 'databases') setDatabaseRoot(root)
       onNavigate?.()
       if (next === 'settings' && page !== 'settings') settingsReturn.current = page
-      if (page === 'home' && next !== 'home' && next !== 'settings') lastModule.current = next
       focusAfterNavigation.current = true
       setSection(undefined)
       setPage(next)
@@ -244,9 +252,8 @@ export function WorkspaceScreen({
     if (!focusAfterNavigation.current) return
     focusAfterNavigation.current = false
     window.scrollTo(0, 0)
-    shellContainer.current?.scrollTo(0, 0)
+    content.current?.scrollTo(0, 0)
     if (page !== 'home') moduleHeading.current?.focus({ preventScroll: true })
-    else if (lastModule.current) document.getElementById('module-card-' + lastModule.current)?.focus()
     else document.getElementById('module-home-heading')?.focus({ preventScroll: true })
   }, [page])
 
@@ -485,26 +492,38 @@ export function WorkspaceScreen({
     })
   }
 
-  const workspaceButton = (
-    <Button variant={workspace ? 'outline' : 'default'} disabled={!loaded || pending.folder} onClick={pickWorkspace}>
-      <FolderPlus /> {pending.folder ? 'Opening…' : 'Add workspace'}
-    </Button>
-  )
-
   const gitSummary = git ? gitLabel(git) : 'Compare upstream'
 
   return (
-    <div className="workbench">
-    <div ref={shellContainer} className={`app-shell module-shell ${page === 'home' || page === 'databases' ? 'module-shell-home' : 'module-shell-detail'} ${page === 'databases' ? 'database-shell' : ''}`}>
+    <div className="workbench" data-navigation={navigation}>
+    <div className={`app-shell module-shell ${page === 'databases' ? 'database-shell' : ''}`} data-page={page}>
       <button className="module-skip" type="button" onClick={() => document.getElementById('main-content')?.focus()}>Skip to content</button>
+      <div className="shell-brand"><Brand /></div>
       <header className="topbar">
-        <Brand />
+        <div className="project-controls" role="group" aria-label="Workspace controls">
+          <div className="workspace-picker" title={workspace?.path}>
+            <Folder size={16} aria-hidden="true" />
+            <select aria-label="Current workspace" value={workspace?.id ?? ''} disabled={!workspace} onChange={(event) => {
+              const next = workspaces.find((item) => item.id === Number(event.target.value))
+              if (next && next.id !== workspace?.id) requestNavigation(`switch to ${next.name}`, () => selectWorkspace(next.id))
+            }}>
+              {!workspace && <option value="">{loaded ? 'No workspace' : 'Loading…'}</option>}
+              {workspaces.map((item) => <option key={item.id} value={item.id}>
+                {workspaces.some((other) => other.id !== item.id && other.name === item.name) ? `${item.name} · ${item.path}` : item.name}{counts[item.path] ? ` · ${counts[item.path]} active` : ''}
+              </option>)}
+            </select>
+          </div>
+          <Button variant="ghost" size="icon" aria-label="Workspace settings" title="Workspace settings"
+            disabled={!workspace} onClick={() => setSettingsWorkspaceId(workspace?.id)}><SlidersHorizontal /></Button>
+          <Button variant={workspace ? 'ghost' : 'default'} size="icon" title="Add workspace" aria-label="Add workspace"
+            disabled={!loaded || pending.folder} onClick={pickWorkspace}><FolderPlus /></Button>
+        </div>
         <div className="topbar-actions">
           {workspace && <>
-            <Button size="sm" variant="outline" className="workbench-shortcut" aria-label="Find action" title="Find action (⌘/Ctrl K)" onClick={() => setPalette({ serviceId: selection })}>
-              <Search /><span>Find action</span>
+            <Button size="sm" variant="outline" className="workbench-shortcut" aria-label={`Find action ${desktop.ptyPlatform === 'darwin' ? '⌘ K' : 'Ctrl K'}`} title="Find action (⌘/Ctrl K)" onClick={() => setPalette({ serviceId: selection })}>
+              <Search /><span>Find action</span><kbd>{desktop.ptyPlatform === 'darwin' ? '⌘ K' : 'Ctrl K'}</kbd>
             </Button>
-            <Button size="sm" ref={toggleButton} variant={dockOpen ? 'default' : 'outline'} className="workbench-shortcut" aria-label={`Terminal, ${shellCount} running`} aria-expanded={dockOpen} title="Terminal (Ctrl + `)" onClick={toggleDock}>
+            <Button size="sm" ref={toggleButton} variant={dockOpen ? 'default' : 'outline'} className="workbench-shortcut" aria-label={`Terminal · ${shellCount} running`} aria-expanded={dockOpen} title="Terminal (Ctrl + `)" onClick={toggleDock}>
               <SquareTerminal /><span>Terminal{shellCount > 0 ? ` · ${shellCount}` : ''}</span>
             </Button>
           </>}
@@ -512,38 +531,34 @@ export function WorkspaceScreen({
             {theme === 'dark' ? <Sun /> : <Moon />}
           </Button>
           <Playbook />
-          <Button variant="ghost" size="icon" aria-label="App settings" title="App settings"
-            aria-current={page === 'settings' ? 'page' : undefined} onClick={() => openPage('settings')}><Settings /></Button>
           <Button variant="ghost" size="icon" aria-label="API diagnostics" title="API diagnostics" onClick={onOpenBackend}><Server /></Button>
         </div>
       </header>
-      <div className="module-workspace-bar" role="group" aria-label="Workspace controls">
-        <div className="module-workspace-selection">
-          <label className="sidebar-label" htmlFor="module-workspace-picker">Workspace</label>
-          <div className="workspace-picker" title={workspace?.path}>
-            <Folder size={15} aria-hidden="true" />
-            <select id="module-workspace-picker" aria-label="Current workspace" value={workspace?.id ?? ''} disabled={!workspace} onChange={(event) => {
-              const next = workspaces.find((item) => item.id === Number(event.target.value))
-              if (next && next.id !== workspace?.id) requestNavigation(`switch to ${next.name}`, () => selectWorkspace(next.id))
-            }}>
-              {!workspace && <option value="">{loaded ? 'No workspace selected' : 'Loading workspaces…'}</option>}
-              {workspaces.map((item) => <option key={item.id} value={item.id}>
-                {workspaces.some((other) => other.id !== item.id && other.name === item.name) ? `${item.name} · ${item.path}` : item.name}{counts[item.path] ? ` · ${counts[item.path]} active` : ''}
-              </option>)}
-            </select>
-          </div>
-          <Button variant="outline" size="icon" className="module-workspace-settings" aria-label="Workspace settings" title="Workspace settings"
-            disabled={!workspace} onClick={() => setSettingsWorkspaceId(workspace?.id)}><Settings /></Button>
-          {workspace && <span className="module-workspace-path mono" title={workspace.path}>{workspace.path}</span>}
-        </div>
-        {workspaceButton}
-      </div>
-      {page === 'settings' && <aside className="sidebar module-sidebar" aria-label="Settings sidebar">
-        <Button className="module-back" variant="ghost" onClick={() => openPage(settingsReturn.current)}><ArrowLeft /> Back</Button>
-      </aside>}
-      {currentModule && page !== 'home' && page !== 'settings' && page !== 'databases' && <aside className="sidebar module-sidebar" aria-label={`${currentModule.label} sidebar`}>
-        <Button className="module-back" variant="ghost" onClick={() => openPage('home')}><ArrowLeft /> Back to Home</Button>
-        <nav aria-label={`${currentModule.label} sections`}>
+      <nav className="module-nav" aria-label="Modules">
+        {destinations.map(({ id, label, icon: Icon }) => (
+          <button key={id} type="button" data-module={id} title={label} aria-label={label}
+            aria-current={page === id ? 'page' : undefined} onClick={() => openPage(id)}>
+            <Icon size={17} aria-hidden="true" /><span>{label}</span>
+          </button>
+        ))}
+      </nav>
+      <main ref={content} className="workspace-content" id="main-content" tabIndex={-1}>
+        {page === 'settings' && <Button className="settings-back" variant="ghost" size="sm" onClick={() => openPage(settingsReturn.current)}><ArrowLeft /> Back</Button>}
+        {page === 'databases' && <div className="database-heading">
+          <Database aria-hidden="true" size={18} /><h1 ref={moduleHeading} tabIndex={-1}>Databases</h1>
+          {!workspace && <p>Select a workspace to connect.</p>}
+        </div>}
+        {currentModule && page !== 'databases' && <div className="page-heading">
+          <div><h1 ref={moduleHeading} tabIndex={-1}>{currentModule.label}</h1><p>{currentModule.description}</p></div>
+          {workspace && (page === 'overview' || page === 'applications') && (
+            <Button variant={setupActive ? 'outline' : 'default'} disabled={!apps.length || setupBusy} onClick={toggleSetup}>
+              {setupActive ? <Square /> : <Play />}
+              {pending.setup ? (setupCommand === 'start' ? 'Starting setup…' : 'Stopping setup…') : setupActive ? 'Stop Setup' : 'Start Setup'}
+            </Button>
+          )}
+        </div>}
+        {currentModule && page !== 'home' && page !== 'settings' && moduleSections[page].length > 1 &&
+        <nav className="section-nav" aria-label={`${currentModule.label} sections`}>
           {page === 'overview' ? moduleSections.overview.map(({ id, label, icon: Icon }) => (
             <button key={id} type="button" className={'nav-link' + (overviewSection === id ? ' nav-active' : '')}
               aria-current={overviewSection === id ? 'page' : undefined} onClick={() => openOverviewSection(id)}>
@@ -558,7 +573,7 @@ export function WorkspaceScreen({
               </button>
             )
           })}
-        </nav>
+        </nav>}
         {page === 'logs' && apps.length > 0 && <nav className="module-service-list" aria-label="Log sources">
           <span className="sidebar-label" aria-hidden="true">Services</span>
           {apps.map((app) => {
@@ -571,27 +586,6 @@ export function WorkspaceScreen({
               }}><Server size={16} /><span>{app.name}</span></button>
           })}
         </nav>}
-      </aside>}
-      <main className="workspace-content" id="main-content" tabIndex={-1}>
-        {page === 'databases' && <div className="database-heading">
-          <Button variant="ghost" size="sm" onClick={() => openPage('home')}><ArrowLeft /> Home</Button>
-          <Database aria-hidden="true" size={18} /><h1 ref={moduleHeading} tabIndex={-1}>Databases</h1>
-          {!workspace && <p>Select a workspace to connect.</p>}
-        </div>}
-        {currentModule && page !== 'databases' && <div className="page-heading">
-          <div><h1 ref={moduleHeading} tabIndex={-1}>{currentModule.label}</h1><p>{currentModule.description}</p></div>
-          {(page === 'overview' || page === 'applications') && (
-            <div className="page-actions">
-              {workspace && (
-                <Button variant={setupActive ? 'outline' : 'default'} disabled={!apps.length || setupBusy} onClick={toggleSetup}>
-                  {setupActive ? <Square /> : <Play />}
-                  {pending.setup ? (setupCommand === 'start' ? 'Starting setup…' : 'Stopping setup…') : setupActive ? 'Stop Setup' : 'Start Setup'}
-                </Button>
-              )}
-              {page === 'overview' && <Button variant="outline" onClick={() => openPage('settings')}><Settings /> App settings</Button>}
-            </div>
-          )}
-        </div>}
 
         {notice && <div className={notice.error ? 'notice notice-error' : 'notice'} role={notice.error ? 'alert' : 'status'}>{notice.text}</div>}
         {!loaded && <div className="notice" role="status">{notice?.error ? <Button variant="outline" size="sm" onClick={() => void runAction('reload', reload)} disabled={pending.reload}>Retry connection</Button> : 'Loading workspaces…'}</div>}
@@ -602,9 +596,10 @@ export function WorkspaceScreen({
           status={status}
           setupActive={setupActive}
           setupBusy={setupBusy}
-          onOpen={(module) => {
-            if (module === 'git') setGitProjectPath(undefined)
-            openPage(module)
+          onLogs={(id) => {
+            setSelection(id)
+            chooseLogLayout(1)
+            openPage('logs')
           }}
           onAddWorkspace={pickWorkspace}
           onToggleSetup={toggleSetup}
@@ -623,7 +618,11 @@ export function WorkspaceScreen({
           </div>
         )}
 
-        {page === 'settings' && <AppSettings desktop={desktop} headingRef={moduleHeading} theme={theme} onThemeChange={onThemeChange} />}
+        {page === 'settings' && <AppSettings desktop={desktop} headingRef={moduleHeading} theme={theme} onThemeChange={onThemeChange}
+          navigation={navigation} onNavigation={value => {
+            setNavigation(value)
+            localStorage.setItem(navigationKey, value)
+          }} />}
 
         {page === 'overview' && overviewSection === 'workspace-summary' && <WorkspaceOverview
           applications={apps} workspace={workspace} status={status} loaded={loaded} onShowServices={() => openOverviewSection('apps-heading')} />}

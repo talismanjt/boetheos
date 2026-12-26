@@ -9,7 +9,7 @@ const path = require('node:path')
 // Exercise real React + xterm in a disposable browser profile. No Electron
 // bridge, real shell, tmux server, clipboard access or workspace is involved.
 const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-const fixture = String.raw`
+const dockFixture = String.raw`
 import { createRoot } from 'react-dom/client'
 import { StrictMode, useState } from 'react'
 import { TerminalDock } from './src/components/terminal-dock'
@@ -93,9 +93,57 @@ run().catch(error => errors.push(String(error))).finally(() => fetch('/result', 
 }))
 `
 
-test('terminal dock: narrow layout, early output, focus, paste review, workspace isolation and close', {
-  skip: !fs.existsSync(chrome), timeout: 30000,
-}, async t => {
+const navigationFixture = String.raw`
+import { createRoot } from 'react-dom/client'
+import { WorkspaceScreen } from './src/components/workspace'
+import './src/index.css'
+const errors = []
+const desktop = {
+  selectWorkbench: async () => {},
+  request: async () => ({ workspaces: [{ id: 1, name: 'Demo', path: '/demo', applications: [] }] }),
+  getStatus: async () => ({}),
+  getTerminalSettings: async () => ({ available: false }),
+}
+const $ = selector => document.querySelector(selector)
+const check = (value, message) => { if (!value) throw Error(message) }
+const frame = () => new Promise(requestAnimationFrame)
+const app = createRoot($('#root'))
+async function run() {
+  for (const [index, expected] of ['sidebar', 'island'].entries()) {
+    app.render(<WorkspaceScreen key={index} desktop={desktop} theme="dark" />)
+    while (!$('.home-health')) await frame()
+    check($('.workbench').dataset.navigation === expected, 'navigation on mount')
+    check(document.querySelectorAll('.module-nav button').length === 9, 'all destinations')
+    const first = $('[data-module="home"]').getBoundingClientRect()
+    const next = $('[data-module="overview"]').getBoundingClientRect()
+    check(expected === 'sidebar' ? next.top > first.top : next.left > first.left, 'layout orientation')
+    $('[data-module="settings"]').click()
+    await frame()
+    check(document.activeElement === $('main h1'), 'settings focus')
+    check($('input[name=navigation]:checked').value === expected, 'selected layout')
+    if (!index) {
+      $('input[value="island"]').click()
+      await frame()
+      check($('.workbench').dataset.navigation === 'island', 'live appearance')
+      check($('[data-module="settings"]').ariaCurrent === 'page', 'retain page')
+    }
+  }
+  $('[data-module="applications"]').click()
+  await frame()
+  check($('main h1').textContent === 'Services', 'direct navigation')
+}
+run().catch(error => errors.push(String(error))).finally(() => fetch('/result', {
+  method: 'POST', body: JSON.stringify(errors),
+}))
+`
+
+const options = { skip: !fs.existsSync(chrome), timeout: 30000 }
+test('terminal dock: narrow layout, early output, focus, paste review, workspace isolation and close',
+  options, t => renderFixture(t, dockFixture))
+test('workbench navigation: sidebar default, island orientation, live updates, focus and persistence',
+  options, t => renderFixture(t, navigationFixture))
+
+async function renderFixture(t, fixture) {
   const { build } = await import('vite')
   const root = path.resolve(__dirname, '../..')
   const entry = path.join(root, 'pty-fixture.jsx')
@@ -140,4 +188,4 @@ test('terminal dock: narrow layout, early output, focus, paste review, workspace
     await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 6 })
   })
   assert.deepEqual(JSON.parse(await promise), [])
-})
+}

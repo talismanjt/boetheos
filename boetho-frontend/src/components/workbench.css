@@ -1,14 +1,13 @@
 .workbench { display: flex; flex-direction: column; height: 100dvh; }
-.workbench .app-shell { min-height: 0; flex: 1; overflow: auto; }
-.workbench .module-sidebar { max-height: 100dvh; }
+.workbench .app-shell { flex: 1; }
 .home-shortcuts, .database-heading, .palette-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .home-shortcuts { margin: -6px 0 22px; }
 .home-shortcuts button { max-width: 100%; }
 .home-shortcuts span { overflow: hidden; text-overflow: ellipsis; }
-.database-shell .workspace-content { padding: 0 16px 12px; min-width: 0; }
-.database-heading { margin: 6px 0; }
+.database-shell .workspace-content { padding: 0 16px 14px; }
+.database-heading { margin: 12px 0; }
 .database-heading h1 { font-size: 18px; }
-.database-heading button { color: var(--foreground); }
+.database-shell .db-connected { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
 .palette-body input, .palette-body select { width: 100%; background: var(--background); padding: 7px 10px; border: 1px solid var(--input); color: var(--foreground); border-radius: 6px; }
 .palette-body select { margin-top: 4px; }
 .palette-body { display: grid; gap: 12px; grid-template-columns: minmax(0,1fr); font-size: 14px; }
@@ -22,35 +21,8 @@
 .palette-list button[aria-selected=true] { background: var(--accent); box-shadow: inset 3px 0 var(--ring); }
 .tool-result { margin-top: 8px; max-height: 32vh; overflow: auto; }
 .log-file { text-decoration: underline; text-underline-offset: 3px; cursor: pointer; overflow-wrap: anywhere; text-align: left; }
-@media (max-width: 800px) {
-  .workbench .module-shell-detail { grid-template-rows: 55px auto max-content 1fr; }
-  .workbench .module-sidebar { flex-direction: row; align-items: center; padding: 3px 10px; overflow-x: auto; }
-  .workbench .module-sidebar nav { flex: none; width: auto; border-top: 0; padding: 2px; }
-  .workbench .module-sidebar .module-back { align-self: center; }
-  .workbench-shortcut span { display: none; }
-  .workbench .module-workspace-bar { align-items: center; padding: 6px 12px; gap: 6px; }
-  .workbench .module-workspace-selection { grid-template-rows: 34px; flex: 1; grid-template-columns: minmax(0,1fr) 36px; }
-  .workbench .module-workspace-selection > label { position: absolute; clip-path: inset(50%); }
-  .workbench .module-workspace-settings { grid-row: 1; }
-  .workbench .module-workspace-path { display: none; }
-  .database-shell .workspace-content { padding-inline: 8px; }
-}
-@media (max-width: 500px) {
-  .workbench .module-workspace-bar > [data-slot='button'] { flex: 0 0 auto; }
-  .workbench .topbar-actions button { padding-inline: 6px; }
-}
-@media (max-height: 640px) {
-  .workbench .database-shell { grid-template-rows: 45px auto minmax(0,1fr); }
-  .database-shell .database-heading { margin: 0; }
-  .database-shell .workspace-content { padding-bottom: 0; overflow: auto; }
-  .workbench .database-shell .module-workspace-bar { padding-block: 4px; }
-  .workbench .database-shell .module-workspace-path { display: none; }
-}
-@media (max-height: 640px) and (max-width: 800px) {
-  .workbench .database-shell { grid-template-rows: 45px 44px minmax(0,1fr); }
-  .database-shell .module-workspace-bar { padding-left: 84px; }
-  .database-shell .database-heading { position: absolute; top: 50px; left: 4px; }
-  .database-shell .database-heading > svg { display: none; }
-  .database-shell .database-heading h1 { position: absolute; clip-path: inset(50%); }
+@media (max-height: 640px), (max-width: 700px) {
+  .database-shell .workspace-content { padding: 0 4px 4px; }
+  .database-shell .workspace-content:has(.db-connected) .database-heading { position: absolute; clip-path: inset(50%); }
   .database-shell .db-browser :is(.db-bar, .db-views, .db-paging) { padding-block: 0; }
 }

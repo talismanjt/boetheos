@@ -100,7 +100,7 @@ export const playbookChapters: PlaybookChapter[] = [
       {
         title: 'Watch output',
         steps: [
-          'Select a service name in Services or open Logs in the sidebar.',
+          'Select a service name in Home or Services, or open Logs.',
           'In Live logs, use 1 stream and the application picker to focus on one process. Choose 2, 4, or 6 streams to compare services. Scroll up to pause following output.',
           'Choose an editor in App settings. Click a linked file and line in the output to open it. The editor command must be available on your PATH.',
         ],
@@ -113,6 +113,13 @@ export const playbookChapters: PlaybookChapter[] = [
     title: 'Use the workbench',
     summary: 'Keep a shell open while you inspect tables, follow jobs and run tests.',
     sections: [
+      {
+        title: 'Choose your layout',
+        body: [
+          'Go to App settings → Appearance → Navigation. Sidebar puts modules on the left. Island floats them above the current page. Your choice applies immediately and stays on this device.',
+          'Both layouts keep the workspace picker, Find action and Terminal in the header. At narrow widths, hover over an icon to see its name.',
+        ],
+      },
       {
         title: 'Work in a shell',
         steps: [
@@ -170,7 +177,7 @@ export const playbookChapters: PlaybookChapter[] = [
       {
         title: 'Update existing Markdown',
         steps: [
-          'Open Documents in the sidebar and select an existing Markdown file from the active workspace.',
+          'Open Documents and select an existing Markdown file from the active workspace.',
           'Use Read to browse, Edit to work with the source, or Split to see your draft beside its preview.',
           'Choose Save to write the changes to the project file. If someone edited the file on disk, copy any draft changes you need, use Reload document, then reapply your changes.',
         ],
@@ -186,7 +193,7 @@ export const playbookChapters: PlaybookChapter[] = [
       {
         title: 'Find your place in the repository',
         steps: [
-          'Open Git Workflow in the sidebar. If Repository folder is visible, select the folder that contains the Git repository you want.',
+          'Open Git Workflow. If Repository folder is visible, select the folder that contains the Git repository you want.',
           'Check Branch workflow for your local branch, upstream, working tree, and ahead or behind counts. The Feature and Branch slug come from your current branch. Use the commit history for commit dates, authors, and refs.',
           'Use Fetch in Repository actions to refresh remote refs. Compare upstream in Overview and Services uses the last fetched information.',
         ],

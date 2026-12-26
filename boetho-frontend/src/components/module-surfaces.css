@@ -1,0 +1,317 @@
+/* Keep the module palette local. Radix renders dialog content outside the workbench. */
+.workbench :is([aria-labelledby='workspace-summary'], .applications-panel, .logs-panel,
+  .git-page, .documents-layout, .catalog-layout, .catalog-compact),
+.modal:where(:not(:has(.workspace-settings-path))) {
+  --surface-rule: color-mix(in srgb, var(--foreground) 4%, var(--border));
+  --surface-header: color-mix(in srgb, var(--workbench) 55%, var(--card));
+  --surface-selection: color-mix(in srgb, var(--primary) 9%, var(--card));
+  --surface-inset: 16px;
+  --muted-foreground: color-mix(in srgb, var(--inactive) 89%, var(--foreground));
+}
+
+.workbench :is(.overview-metrics, .overview-ports, .overview-chart, .applications-panel,
+  .git-card, .documents-nav, .documents-reader, .architecture-map, .catalog-panel) {
+  border: 1px solid var(--surface-rule);
+  border-radius: 10px;
+  background: var(--card);
+}
+
+.workbench :is(.overview-ports, .overview-chart, .applications-panel, .catalog-panel,
+  .architecture-map, .documents-nav) > .panel-heading,
+.workbench :is(.git-repository-title, .git-section-heading, .documents-toolbar, .logs-heading) {
+  min-height: 48px;
+  padding: 12px var(--surface-inset);
+  gap: 8px 12px;
+  flex-wrap: wrap;
+}
+
+.workbench :is(.apps-heading, .catalog-heading, .logs-heading, .git-section-heading) h2,
+.workbench :is(.overview-ports, .overview-chart) h3 {
+  font: 700 15px/1.35 var(--font-heading);
+  letter-spacing: -.015em;
+}
+
+.workbench :is(.applications-panel, .git-page, .documents-layout, .catalog-heading,
+  .overview-summary-heading, .logs-panel) [data-slot='button'] {
+  border-radius: 6px;
+  gap: 6px;
+}
+
+.workbench :is(.overview-ports, .overview-chart, .catalog-panel, .architecture-map, .documents-nav) > .panel-heading,
+.workbench :is(.documents-toolbar, .git-repository-title) {
+  background: var(--surface-header);
+  border-radius: 9px 9px 0 0;
+  border-bottom: 1px solid var(--border);
+}
+
+/* Overview: a continuous instrument strip, with status and command breakdowns below. */
+.workbench [aria-labelledby='workspace-summary'] { container: overview / inline-size; }
+.workbench .overview-summary-copy { overflow-wrap: anywhere; }
+.workbench .overview-health-pill { min-height: 28px; font-weight: 500; }
+.workbench .overview-metrics {
+  gap: 1px;
+  overflow: hidden;
+  background: var(--border);
+}
+.workbench .overview-metric {
+  padding: 14px var(--surface-inset);
+  border: 0;
+  border-radius: 0;
+}
+.workbench .overview-metric dt {
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+  font-size: 12px;
+  font-weight: 500;
+}
+.workbench .overview-metric[data-tone] .overview-metric-icon {
+  width: 16px;
+  height: 16px;
+  background: none;
+  border: 0;
+}
+.workbench .overview-metric[data-tone='ports'] .overview-metric-icon { color: var(--accent-foreground); }
+.workbench .overview-metric-icon svg { display: block; color: inherit; }
+.workbench .overview-metric dd { margin-top: 6px; font-size: 26px; font-weight: 600; }
+.workbench .overview-bars { padding: var(--surface-inset); gap: 10px; }
+.workbench .overview-bar-track { height: 6px; }
+.workbench .overview-port-list { padding: 4px 8px; gap: 0; }
+.workbench .overview-port-item { min-height: 42px; padding-inline: 8px; border-radius: 6px; }
+.workbench .overview-port-name { font-weight: 500; overflow-wrap: anywhere; }
+.workbench .overview-port-state { display: flex; align-items: center; gap: 6px; min-width: 90px; }
+.workbench .overview-port-state::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.workbench .overview-ports-empty { padding-top: 14px; }
+.workbench :is(.overview-port-number, .architecture-port) {
+  padding: 3px 7px;
+  border-radius: 5px;
+  font: 12px/1.4 var(--font-code);
+  background: var(--surface-header);
+  color: var(--foreground);
+}
+@container overview (max-width: 650px) {
+  .workbench .overview-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .workbench .overview-metric { padding: 12px; }
+  .workbench .overview-summary-copy { flex-basis: 100%; }
+}
+
+/* Services: preserve the native table and its keyboard-scrollable region. */
+.workbench .applications-panel { container: services / inline-size; }
+.workbench .apps-heading > div:first-child { flex: 1 1 180px; }
+.workbench .apps-heading .panel-actions { max-width: 100%; }
+.workbench .apps-heading .panel-actions button {
+  max-width: 100%;
+  height: auto;
+  min-height: 32px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.workbench .application-list-toolbar { padding: 2px var(--surface-inset) 12px; font-variant-numeric: tabular-nums; }
+.workbench .application-search { flex-basis: 300px; font-size: 13px; }
+.workbench .application-search input::placeholder { color: var(--muted-foreground); }
+.workbench .application-batch {
+  gap: 8px;
+  padding: 8px var(--surface-inset);
+  background: var(--surface-selection);
+  border-top: 1px solid var(--border);
+}
+.workbench .application-batch > span { color: var(--accent-foreground); font-weight: 600; }
+.workbench .application-table-scroll:focus-visible { outline-offset: -2px; }
+.workbench .application-table thead { background: var(--surface-header); font-size: 12px; }
+.workbench .application-table thead th { font-weight: 500; }
+.workbench .application-table thead th:nth-child(3) { width: 64px; }
+.workbench .application-table thead th:nth-child(4) { width: clamp(110px, 17cqi, 210px); }
+.workbench .application-table thead th:last-child { width: 166px; }
+.workbench .application-table tr[data-selected] { height: 60px; }
+.workbench .application-table tr[data-selected='true'] { background: var(--surface-selection); }
+.workbench .application-table tr[data-selected='true'] > td:first-child { box-shadow: inset 3px 0 var(--ring); }
+.workbench .application-table .port { color: var(--foreground); font-size: 12px; }
+.workbench .application-table .application-label { font-weight: 400; }
+.workbench .application-name:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+.workbench .application-issue { font-size: 11px; line-height: 1.45; }
+.workbench .application-table .status { font-size: 12px; font-weight: 500; }
+.workbench .application-table .status.stopped { color: var(--muted-foreground); }
+.workbench .application-table .status.conflict ~ button { display: flex; margin-top: 6px; }
+.workbench .application-table .application-actions { gap: 4px; }
+.workbench .application-table .application-actions [data-slot='button'] { width: 32px; height: 32px; }
+.workbench .application-table .application-run { margin: 0; }
+.workbench .application-run:has(.lucide-play) { color: var(--success); }
+.workbench .application-actions button[aria-expanded='true'] {
+  background: var(--accent);
+  border-color: color-mix(in srgb, var(--primary) 36%, var(--border));
+  color: var(--accent-foreground);
+}
+.workbench .application-table tr:has(+ .application-action-row:not([hidden])):not([data-selected='true']),
+.workbench .application-table .application-action-row > td {
+  background: var(--surface-header);
+}
+.workbench .application-table .application-action-row { height: auto; }
+.workbench .application-action-row > td > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+  gap: 4px 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.workbench .application-action-row button:not(.danger-icon) { color: var(--secondary-foreground); }
+.workbench .application-action-row .danger-icon { color: var(--error); }
+.workbench .application-action-row .danger-icon:hover { background: color-mix(in srgb, var(--error) 9%, var(--card)); }
+@container services (max-width: 640px) {
+  .workbench .apps-heading > div:first-child { flex-basis: 100%; }
+  .workbench .application-identity .application-icon { display: none; }
+  .workbench .application-search { flex: 1 1 160px; }
+  .workbench .application-table { min-width: 486px; }
+  .workbench .application-table thead th:last-child { width: 150px; }
+  .workbench .application-table .application-actions { gap: 2px; }
+  .workbench .application-table .application-actions [data-slot='button'] { width: 30px; }
+}
+
+/* Log output stays dark in both themes, including its status and layout controls. */
+.workbench .logs-panel {
+  container: streams / inline-size;
+  color-scheme: dark;
+  --inactive: var(--terminal-muted);
+  --warning: #fbbf24;
+  --error: #fca5a5;
+  --ring: var(--brand-lavender);
+  border-color: #3f3f46;
+}
+.workbench .logs-heading, .workbench .log-pagination { background: #18181b; }
+.workbench .logs-tools { min-width: 0; }
+.workbench .logs-panel .status { flex: none; font-size: 12px; font-weight: 500; }
+.workbench .logs-panel .compact-select { min-height: 32px; max-width: min(210px, 100%); }
+.workbench .log-layout { background: var(--terminal); }
+.workbench .log-layout [data-slot='button'] { height: 26px; min-width: 36px; font-size: 11px; }
+.workbench .log-layout button[aria-pressed='true'] { box-shadow: inset 0 0 0 1px #a855f77a; }
+.workbench .log-tile-heading { background: #131315; min-height: 38px; }
+.workbench .logs-body { line-height: 1.7; }
+.workbench .log-line { grid-template-columns: 8ch minmax(0, 1fr); gap: 12px; }
+.workbench .log-line:hover { background: #ffffff08; }
+.workbench .log-file { max-width: 100%; color: var(--brand-lavender); }
+.workbench .log-file:hover { color: #fff; }
+@container streams (max-width: 880px) {
+  .workbench .log-grid[data-layout='6'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container streams (max-width: 570px) {
+  .workbench .log-grid[data-layout] { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Git: keep graph and commit row dimensions synchronized with the renderer. */
+.workbench .git-page { display: flex; align-items: center; flex-wrap: wrap; }
+.workbench :is(.git-page, .git-workflow, .git-workflow-grid, .git-tools) { gap: 14px; }
+.workbench .github-checks { min-width: 0; margin-right: auto; }
+.workbench .github-checks:has(.tool-result) { flex-basis: 100%; }
+.workbench .git-page-header label { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.workbench .git-page-header select { max-width: 100%; font-weight: 400; }
+.workbench .git-workflow { flex: 1 0 100%; container: repository / inline-size; }
+.workbench .git-repository-title { flex-wrap: nowrap; padding-block: 8px; border-bottom: 0; }
+.workbench .git-repository-title code { color: var(--foreground); }
+.workbench .git-section-heading > svg { color: var(--accent-foreground); margin-top: 2px; }
+.workbench .git-section-heading > div:first-of-type { flex: 1 1 130px; }
+.workbench .git-branch-toolbar :is(select, strong) {
+  font: 12px/1.5 var(--font-code);
+  text-overflow: ellipsis;
+  min-height: 36px;
+}
+.workbench .git-branch-current strong { background: var(--surface-selection); }
+.workbench :is(.git-commit-detail, .git-card-actions) { background: var(--surface-header); }
+.workbench .git-action-buttons { gap: 8px; }
+.workbench .git-change:has(input:checked) { background: var(--surface-selection); }
+.workbench .git-change-code.conflict, .workbench .git-error svg { color: var(--error); }
+.workbench .git-branches summary { font-weight: 500; }
+.workbench .git-branches summary:hover { background: var(--secondary); }
+.workbench :is(.git-commit-button, .git-branches summary):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.workbench .git-flow-step:not(.git-flow-active) { border-color: transparent; }
+.workbench .git-summary { padding-top: 12px; border-top: 1px solid var(--border); }
+@container repository (max-width: 640px) {
+  .workbench .git-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container repository (max-width: 480px) {
+  .workbench .git-flow-grid { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .workbench .git-flow-step { min-height: 0; }
+  .workbench .git-flow-arrow { transform: rotate(90deg); justify-self: center; }
+  .workbench .git-branch-toolbar { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Documents and Architecture: quiet tree rows and distinct reading surfaces. */
+.workbench :is(.documents-layout, .catalog-layout) { gap: 14px; }
+.workbench .catalog-heading > div { min-width: 0; flex: 1 1 170px; }
+.workbench .catalog-tree-root { padding: 8px; }
+.workbench .catalog-tree .catalog-tree { margin-left: 14px; }
+.workbench .catalog-file { color: var(--secondary-foreground); }
+.workbench .architecture-body { padding-block: 14px 0; }
+.workbench .architecture-root { padding: 10px 12px; background: var(--surface-selection); }
+.workbench .architecture-body ul { gap: 2px; padding-block: 6px; }
+.workbench .architecture-body li {
+  padding: 9px 8px;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+}
+.workbench .architecture-body li:hover { transform: none; background: var(--surface-header); }
+.workbench .architecture-body li svg { color: var(--muted-foreground); }
+.workbench .architecture-body li strong { font-size: 13px; font-weight: 500; }
+.workbench .architecture-body li code { margin-top: 3px; }
+.workbench .architecture-body .catalog-footnote { padding-inline: 0; font-size: 12px; }
+.workbench .architecture-body .catalog-footnote svg { flex: none; }
+.workbench .documents-layout { display: flex; flex-wrap: wrap; container: library / inline-size; }
+.workbench .documents-nav { flex: 1 1 222px; }
+.workbench .documents-nav section { padding: 8px; }
+.workbench .documents-nav button { font-size: 13px; padding: 8px; }
+.workbench .documents-nav button[aria-current='page'] { font-weight: 500; }
+.workbench .documents-nav button small { margin-top: 2px; font: 11px/1.45 var(--font-code); }
+.workbench .documents-nav button[aria-current='page'] small { opacity: 1; }
+.workbench .documents-reader { flex: 999 1 440px; container: reader / inline-size; }
+.workbench .documents-toolbar { padding-block: 8px; }
+.workbench .documents-toolbar > span { color: var(--foreground); }
+.workbench .documents-actions [aria-pressed='true'] { background: var(--accent); color: var(--accent-foreground); }
+.workbench .documents-content textarea:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.workbench .markdown-review { padding: clamp(16px, 4cqi, 36px); line-height: 1.65; }
+.workbench .markdown-review h1 { font-size: clamp(23px, 4cqi, 32px); letter-spacing: -.025em; }
+.workbench .markdown-review pre { border: 1px solid var(--border); background: var(--workbench); }
+.workbench .markdown-review pre code { background: transparent; line-height: 1.6; }
+@container library (max-width: 675px) {
+  .workbench .documents-nav { max-height: 200px; margin: 0; }
+}
+@container reader (max-width: 640px) {
+  .workbench .documents-split { grid-template-columns: minmax(0, 1fr); }
+  .workbench .documents-split textarea { min-height: 220px; border: 0; border-bottom: 1px solid var(--border); }
+}
+
+/* Retain each dialog's width and scroll boundary, including long environment forms. */
+.modal:where(:not(:has(.workspace-settings-path))) {
+  padding: clamp(16px, 3vw, 22px);
+  border-color: var(--surface-rule);
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.modal:where(:not(:has(.workspace-settings-path))) .modal-heading {
+  margin-bottom: 16px;
+  padding: 0 32px 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+.modal:where(:not(:has(.workspace-settings-path))) .modal-title {
+  font-size: 19px;
+  letter-spacing: -.02em;
+}
+.modal:where(:not(:has(.workspace-settings-path))) :is(.modal-actions, .git-modal-actions) {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.modal :is(.git-action-target, .palette-body code) {
+  border: 1px solid var(--border);
+  background: var(--surface-header);
+  padding: 10px 12px;
+  border-radius: 7px;
+}
+.modal .git-action-form textarea:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.modal .palette-list button:focus-visible { outline-offset: -2px; }
