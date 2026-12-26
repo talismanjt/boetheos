@@ -4,11 +4,11 @@ Boetheos includes a native Electron client and its Laravel application. Install 
 
 ## Download
 
-[Boetheos v0.7.0 Beta](https://github.com/talismanjt/boetheos/releases/tag/v0.7.0) · [Source code](https://github.com/talismanjt/boetheos/tree/v0.7.0)
+These are the latest published builds for each platform. For the new Sidebar, Island, interactive shell and database browser, [build the preview from source](Development.md#first-run).
 
 | Platform | Package |
 | --- | --- |
-| macOS, Apple Silicon | [Boetheos 0.7.0 disk image](https://github.com/talismanjt/boetheos/releases/download/v0.7.0/Boetheos-0.7.0-arm64.dmg) |
+| macOS, Apple Silicon | [Boetheos 0.9.0 disk image](https://github.com/talismanjt/boetheos/releases/download/v0.9.0/Boetheos-0.9.0-arm64.dmg) |
 | Windows, x64 | [Boetheos 0.7.0 installer](https://github.com/talismanjt/boetheos/releases/download/v0.7.0/Boetheos-Setup-0.7.0-x64.exe) |
 
 On macOS, open the disk image and drag **Boetheos** to **Applications**. On Windows, run the installer and open **Boetheos** from Start. The internal beta uses an ad-hoc macOS signature and an unsigned Windows installer. Follow your organization's approval process for these builds.
@@ -21,7 +21,7 @@ On macOS, open the disk image and drag **Boetheos** to **Applications**. On Wind
 
 ## Upgrade from an account-based release
 
-Quit the previous app before opening 0.7.0. Boetheos keeps your existing backend database configuration and updates its schema at startup. Previous workspaces and service IDs remain in the single local catalog. The catalog contains workspaces from all former Boetheos accounts. Use a database dedicated to this desktop installation.
+Quit the previous app before upgrading. Boetheos keeps your existing backend database configuration and updates its schema at startup. Previous workspaces and service IDs remain in the single local catalog. The catalog contains workspaces from all former Boetheos accounts. Use a database dedicated to this desktop installation.
 
 Existing PostgreSQL configurations still work. Enable `pdo_pgsql` for PostgreSQL. If you previously chose a custom Laravel source, use the matching updated Boetheos backend source. Keep a pre-upgrade database backup if you plan to roll back to an account-based release.
 
@@ -31,6 +31,6 @@ Open **App settings → Choose terminal app**. On macOS, select an `.app` bundle
 
 ## Build from source
 
-From `boetho-frontend`, run `npm ci`, then `npm run desktop`. Install Composer dependencies and configure `.env` in the sibling `boetho-backend` source folder before opening the desktop app. To build distributables, run `npm run dist:mac` or `npm run dist:win`. These commands stage the backend using the Composer lockfile and package it with the desktop app.
+Follow the [first-run instructions](Development.md#first-run) to configure a dedicated SQLite catalog and start Electron. To build distributables, run `npm run dist:mac` or `npm run dist:win` in `boetho-frontend`. These commands stage the backend using the Composer lockfile and package it with the desktop app.
 
 See the [workspace guide](workspace-guide.md) for service controls and the [release history](releases.md) for verification details.

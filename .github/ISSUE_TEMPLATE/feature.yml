@@ -1,0 +1,22 @@
+name: Suggest a workflow
+description: Tell us about a task you want to make easier.
+body:
+  - type: textarea
+    id: task
+    attributes:
+      label: What are you trying to do?
+      description: Walk us through the steps you take today using a fictional example.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would make that easier in Boetheos?
+      description: Describe the smallest useful change and how you would know it worked.
+    validations:
+      required: true
+  - type: textarea
+    id: boundaries
+    attributes:
+      label: Platforms, tools and permissions
+      description: What should the app ask before reading, running or changing anything? Leave out secrets and real project data.

@@ -1,6 +1,53 @@
 # Developing Boetheos
 
-Use the existing Git root. Install the locked Composer dependencies in `boetho-backend` and run `npm ci` in `boetho-frontend`. Use Node 22.16 or a compatible newer runtime for the desktop tests. See [installation](install.md) for PHP requirements. Run `npm run desktop:dev` for Electron with Vite.
+## First run
+
+Use this path for the **0.10.0 workbench preview**. The steps below were checked on Apple Silicon with PHP 8.5, `pdo_sqlite`, Composer 2, Git and Node.js 22.16 with npm. Install your own project’s tools separately. You can try Boetheos without a PostgreSQL or MySQL server.
+
+**1. Clone the repo and install Laravel dependencies.** If you plan to submit a pull request, clone your fork instead.
+
+```sh
+git clone https://github.com/talismanjt/boetheos.git
+cd boetheos/boetho-backend
+composer install
+cp .env.example .env
+```
+
+Only copy the example on a **fresh checkout**. On Windows, use `Copy-Item .env.example .env` in PowerShell.
+
+**2. Choose a local catalog.** Open `boetho-backend/.env`, change `DB_CONNECTION` to `sqlite` and **remove the entire `DB_DATABASE=boetho` line**. Leaving a blank value also overrides the desktop default. Leave `DB_URL` unset. Check that your shell has no exported database settings pointing elsewhere.
+
+Electron supplies the SQLite file path in its app data directory and runs migrations at startup. Use a dedicated catalog. Never point the backend at a project database. You can inspect project tables separately from **Databases** in the app.
+
+**3. Generate a local key and install the desktop dependencies.** From `boetho-backend`:
+
+```sh
+php artisan key:generate
+cd ../boetho-frontend
+npm ci
+```
+
+**4. Start with an isolated profile.** Use a new folder so automatic catalog migrations and settings stay separate from an existing installation. In a macOS shell, from `boetho-frontend`:
+
+```sh
+profile="$(mktemp -d)"
+npm run desktop -- --user-data-dir="$profile"
+```
+
+Keep the same `$profile` path to reopen that test workspace. A temporary directory may be cleaned up by the OS. On Windows PowerShell, the equivalent command to try is `npm run desktop -- "--user-data-dir=$env:TEMP\boetheos-$([guid]::NewGuid())"`; Windows validation is pending.
+
+The first start may download Electron. Look for **Add your first workspace** on a fresh profile. The **API diagnostics** button shows the status of the Laravel service. Electron launches it for you.
+
+## Everyday development
+
+`npm run desktop` without the flag uses the default profile. `npm run desktop:dev` also uses the default profile and starts Vite on `127.0.0.1:5173` for renderer changes. Restart it after changing main or preload code. If port 5173 is busy or you need isolation, use the built renderer in step 4.
+
+| If you see… | Check… |
+| --- | --- |
+| API won’t start | Is `php` on PATH? Does `php -m` list `pdo_sqlite`? Does API diagnostics point to the sibling `boetho-backend` folder? |
+| A PostgreSQL error on first launch | Recheck the catalog configuration in step 2. Run `php artisan config:clear` in the backend and restart. |
+| Shell fails to open | Run `npm ci` on the target OS with install scripts enabled. Verify that the service directory still exists. The external terminal remains available under More actions. |
+| No commands in Find action | Set **Run in** to the service containing `artisan`, `composer.json` or `package.json`. |
 
 ## Verification
 

@@ -1,92 +1,78 @@
-<p align="center"><img src="boetho-frontend/src/assets/boetho.svg" alt="" width="48" height="48"></p>
+<h1 align="center">
+  <img src="docs/images/boetheos.svg" width="100%" alt="Boetheos · A desktop workbench for local development">
+</h1>
 
-<h1 align="center">Boetheos</h1>
+<p align="center">
+  <strong>Start your stack. Follow a request. Keep your shell open.</strong>
+</p>
 
-<p align="center">An <a href="LICENSE">open-source</a> desktop app for running local development projects on macOS and Windows.</p>
+<p align="center">
+  <a href="#get-boetheos">Downloads</a> &nbsp; · &nbsp;
+  <a href="docs/tour.md">Screenshot tour</a> &nbsp; · &nbsp;
+  <a href="docs/workspace-guide.md">User guide</a> &nbsp; · &nbsp;
+  <a href="ROADMAP.md">Roadmap</a> &nbsp; · &nbsp;
+  <a href="CONTRIBUTING.md">Contribute</a>
+</p>
 
-<p align="center"><strong><a href="#downloads">Downloads</a></strong> &nbsp;·&nbsp; <a href="#screenshots">Screenshots</a> &nbsp;·&nbsp; <a href="#contributing">Contributing</a></p>
+I built Boetheos because starting one project meant opening four terminals: a frontend, a Laravel API, a queue worker and Reverb. Now I save those commands once, start them together and click any service to see what it’s doing.
 
-<p align="center"><strong>v0.8.1</strong> &nbsp;·&nbsp; <a href="docs/workspace-guide.md">Workspace guide</a> &nbsp;·&nbsp; <a href="docs/install.md">Installation</a> &nbsp;·&nbsp; <a href="docs/releases.md">Release notes</a></p>
+[![Boetheos with the Harbor API shell docked below a read-only SQLite table, three open tables and a shipment inspector](docs/images/workbench.png)](docs/tour.md)
 
-I built Boetheos because starting a project often meant opening four terminals: one for the frontend, one for the Laravel API, one for a queue worker, and one for Reverb. Now I can start them together and see what each one is doing.
+> [!NOTE]
+> The screenshots show the **0.10.0 preview on `main`**. [Run it from source](docs/Development.md#first-run) for the integrated terminal, database browser and new layouts. The published installers below are earlier versions.
 
-![Six live service logs side by side in Boetheos](docs/evidence/live-logs-0.3.png)
+## Get Boetheos
 
-<details>
-<summary>Watch the 14-second tour · Live logs, Git history, stashes, and terminal settings</summary>
+| Platform | Published download | What you get |
+| :-- | :-- | :-- |
+| macOS · Apple Silicon | [0.9.0 · DMG](https://github.com/talismanjt/boetheos/releases/download/v0.9.0/Boetheos-0.9.0-arm64.dmg) | Service controls, logs, Git, Markdown and Laravel environment suggestions |
+| Windows · x64 | [0.7.0 beta · EXE](https://github.com/talismanjt/boetheos/releases/download/v0.7.0/Boetheos-Setup-0.7.0-x64.exe) | Service controls, logs, Git stashes and an external terminal picker |
 
-![Live logs and Git history, followed by the v0.7.0 stash dialog and terminal picker](docs/evidence/workspace-tour.gif)
+Install **PHP 8.5** with `pdo_sqlite` and your project’s own tools. Boetheos starts its local Laravel service and prepares a SQLite workspace catalog on first launch. No Boetheos account required.
 
-</details>
+[Installation and upgrades](docs/install.md) · [Release history](docs/releases.md) · [All downloads](https://github.com/talismanjt/boetheos/releases)
 
-## What you can do
+## A morning with Boetheos
 
-- **Run a project.** Pick a folder, review the detected services and ports, then start or stop the whole stack or just the services you need.
-- **Trace a request.** Watch up to six log streams side by side. For example, trigger a notification in the frontend and follow it from the API to the Laravel queue worker.
-- **Change environment variables.** Edit `.env` or `.env.local` in a form with values hidden by default, or switch to the text editor for multiline settings. Laravel projects can preview SQLite, PostgreSQL, and MySQL suggestions in an unsaved draft.
-- **Check Git history.** Follow the commit graph, check the working tree, or stash and restore unfinished changes.
-- **Explore the project.** Browse the folder tree, edit Markdown, or open your preferred terminal in a service’s directory.
+**01 &nbsp; Pick a project.** Choose **Add workspace**, select a trusted folder and review the proposed commands and ports. Save them, then choose **Start Setup**. Start or stop individual services when you only need part of the stack.
 
-### Workbench preview · 0.10.0
+| [Home · Sidebar](docs/images/home.png) | [Home · Island](docs/images/island.png) |
+| :--: | :--: |
+| [![Dark Home with service status, ports and quick actions alongside the left sidebar](docs/images/home.png)](docs/images/home.png) | [![Light Home with the same project and a floating navigation strip](docs/images/island.png)](docs/images/island.png) |
 
-Choose **App settings → Appearance → Navigation** to switch between a left **Sidebar** and a floating **Island** across the top. Both give you direct access to every module. Home shows service health, ports and quick actions. Select a service name to see its logs.
+Change **App settings → Appearance → Navigation** to put modules on the left or across the top. Pick light or dark independently.
 
-This branch adds a docked interactive terminal, local read-only SQLite, PostgreSQL and MySQL browsing, and a searchable action palette. Open a service shell, inspect `failed_jobs`, follow a related row and return to the same prompt. Use **Find action** to review scripts before inserting them in a fresh shell.
+**02 &nbsp; Trace a failed job.** Select a service to open its logs. Compare up to six streams, jump from a stack trace to your editor, or open a shell in the API folder. Press <kbd>⌘</kbd> + <kbd>K</kbd> or <kbd>Ctrl</kbd> + <kbd>K</kbd> outside the shell to find a command. Check the folder and arguments, insert it, then press Enter when you’re ready.
 
-The database browser never saves passwords or edits project settings. Verify local ports before connecting: a tunnel can point to production. Shells and external tools run with your own permissions.
+| [See what’s running](docs/images/overview.png) | [Find a command](docs/images/palette.png) |
+| :--: | :--: |
+| [![Overview showing four running services and two configured ports](docs/images/overview.png)](docs/images/overview.png) | [![Find action showing Artisan commands for Harbor API](docs/images/palette.png)](docs/images/palette.png) |
 
-[Workspace walkthrough](docs/workspace-guide.md) · [Build and verify](docs/Development.md) · [Work on this version](docs/releases/v0.10.0.md)
+**03 &nbsp; Inspect the data.** Open **Databases**, review the target and test the connection. Filter `failed_jobs` by queue, inspect the JSON payload and follow a foreign key when available. Go Back to your filters, then return to the same shell.
 
-## Downloads
+**04 &nbsp; Wrap up.** Review changes in Git Workflow, update the README in split view and choose **Stop Setup**. Managed services stop. Your interactive shell stays open until you close it.
 
-[Boetheos v0.9.0](https://github.com/talismanjt/boetheos/releases/tag/v0.9.0) · [Source code](https://github.com/talismanjt/boetheos/tree/v0.9.0)
+| [Follow a branch](docs/images/git.png) | [Edit project notes](docs/images/documents.png) |
+| :--: | :--: |
+| [![Git Workflow showing a feature branch merging into main](docs/images/git.png)](docs/images/git.png) | [![Markdown source and rendered README side by side](docs/images/documents.png)](docs/images/documents.png) |
 
-| Platform | Package |
-| --- | --- |
-| macOS Apple Silicon | [Download Boetheos 0.9.0 for macOS](https://github.com/talismanjt/boetheos/releases/download/v0.9.0/Boetheos-0.9.0-arm64.dmg) |
-| Windows x64 | [Download Boetheos 0.7.0 for Windows](https://github.com/talismanjt/boetheos/releases/download/v0.7.0/Boetheos-Setup-0.7.0-x64.exe) |
+## What’s growing
 
-The macOS v0.9.0 installer includes Laravel and its PHP dependencies. The Windows x64 download remains v0.7.0. Follow the [installation guide](docs/install.md) to configure PHP once. Boetheos opens directly to Home and starts its private local API. A fresh desktop install stores workspaces in SQLite.
+- **Terminal** — workspace tabs, search, resize, maximize and optional shared tmux sessions on macOS.
+- **Databases** — read-only SQLite, PostgreSQL and MySQL browsing with pinned tables, filters, structure and relationships.
+- **Developer tools** — pinned commands, editor links, GitHub CLI checks and optional DBeaver, Bruno, Mailpit and Compose actions.
 
-## Your first workspace
+The preview has been exercised on Apple Silicon. [See the checks and limitations](docs/evidence/workbench/README.md) or [help test the next release](ROADMAP.md).
 
-1. Install your project’s dependencies. Choose **Add workspace**, select the project folder, and check the suggested commands and ports.
-2. Save the services and choose **Start Setup**. Use **Stop Setup** for the entire workspace, or select rows to start or stop a batch.
-3. Use **Logs** to watch one, two, four, or six live streams. Edit `.env` or open a terminal from any service row. Choose the terminal app in **App settings**.
-4. Open **Architecture** for the folder tree, **Documents** for Markdown, and **Git Workflow** for branch history, branch switches, and stash actions.
-5. Open the book icon in the toolbar for the **Boetheos Playbook**, with setup instructions, everyday workflows, and troubleshooting.
+> [!TIP]
+> The database browser uses session-only credentials. Check local ports for tunnels before connecting. Shells, project scripts and external tools run with your permissions. Use trusted projects and a limited database account.
 
-See [architecture and scalability](docs/architecture.md) for ownership boundaries and the [Enterprise Feature Development sprint](docs/enterprise-sprint.md) for verification and rollout gates.
+## Build with us
 
-## Screenshots
+Found a confusing step? A documentation fix is a great first pull request. We’d also love small reproduction projects and keyboard or Windows testing.
 
-### New in v0.7.0 Beta
+[Report a bug](https://github.com/talismanjt/boetheos/issues/new?template=bug.yml) · [Suggest a workflow](https://github.com/talismanjt/boetheos/issues/new?template=feature.yml) · [Contributor guide](CONTRIBUTING.md)
 
-| [Restore a Git stash](docs/evidence/stash-pop-0.7.png) | [Choose your terminal](docs/evidence/terminal-picker-0.7.png) |
-| --- | --- |
-| ![Pop a named stash onto the current branch](docs/evidence/stash-pop-0.7.png) | ![Terminal app selection in App settings](docs/evidence/terminal-picker-0.7.png) |
-| **Apply** keeps the stash. **Pop** removes it after a successful restore. | Open a service folder in your preferred macOS or Windows terminal. |
+**Inside the repo:** [React + Electron](boetho-frontend) · [Laravel](boetho-backend) · [Architecture](docs/architecture.md) · [Design](DESIGN.md) · [Development](docs/Development.md)
 
-### Workspace views from v0.3.0
-
-| [Markdown documents](docs/evidence/documents-0.3.png) | [Environment variables](docs/evidence/env-editor-0.3.png) |
-| --- | --- |
-| ![Workspace Markdown viewer](docs/evidence/documents-0.3.png) | ![Environment editor with the APP_MODE value masked](docs/evidence/env-editor-0.3.png) |
-| **[Git history](docs/evidence/git-workflow-0.3.png)** | **[Project structure](docs/evidence/architecture-0.3.png)** |
-| ![Branch details, commit graph, and working tree](docs/evidence/git-workflow-0.3.png) | ![Project folders alongside configured services](docs/evidence/architecture-0.3.png) |
-
-## Contributing
-
-Boetheos is released under the [MIT License](LICENSE). Bug reports, documentation fixes, and pull requests are welcome. For a bug report, include your operating system, Boetheos version, and steps to reproduce the issue. Remove secrets from any logs or screenshots.
-
-### Run from source
-
-Prepare the backend using the [installation guide](docs/install.md), then run the desktop client from the source checkout.
-
-```bash
-cd boetho-frontend
-npm ci
-npm run desktop
-```
-
-Use `npm run desktop:dev` while editing the renderer. Run `npm run test:desktop` and `npm run lint` in the frontend, and `php artisan test` in `boetho-backend`. View the [Graphify project graph](graphify-out/graph.html) or its [summary](graphify-out/GRAPH_REPORT.md).
+Released under the [MIT License](LICENSE).

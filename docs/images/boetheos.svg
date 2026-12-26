@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="310" viewBox="0 0 1440 310" role="img" aria-labelledby="title desc">
+  <title id="title">Boetheos</title>
+  <desc id="desc">A desktop workbench for local development. Violet and ice-blue layers form a stack of three panes.</desc>
+  <defs>
+    <linearGradient id="sky" x2="1" y2=".2">
+      <stop stop-color="#101022"/><stop offset=".52" stop-color="#171333"/><stop offset="1" stop-color="#211259"/>
+    </linearGradient>
+    <radialGradient id="glow"><stop stop-color="#7444ff" stop-opacity=".66"/><stop offset="1" stop-color="#4722bd" stop-opacity="0"/></radialGradient>
+    <linearGradient id="edge" x2="1" y2="1"><stop stop-color="#e5fdff"/><stop offset=".43" stop-color="#97edff"/><stop offset=".75" stop-color="#b997ff"/><stop offset="1" stop-color="#7543ef"/></linearGradient>
+    <linearGradient id="glass" x1="0" x2="1" y2=".75"><stop stop-color="#96eaff"/><stop offset=".44" stop-color="#9480ff"/><stop offset="1" stop-color="#4f17ba"/></linearGradient>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.1" fill="#beafff" opacity=".22"/></pattern>
+    <path id="pane" d="M-192 -10 -20 -83 Q0 -92 20 -83 L192 -10 Q214 0 192 10 L20 83 Q0 92 -20 83 L-192 10 Q-214 0 -192 -10Z"/>
+    <path id="spark" d="M0 -13Q1 0 11 0Q1 1 0 13Q-1 1 -11 0Q-1 0 0 -13" fill="#d5faff"/>
+    <clipPath id="frame"><rect width="1440" height="310" rx="28"/></clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="1440" height="310" fill="url(#sky)"/>
+    <ellipse cx="1120" cy="160" rx="600" ry="365" fill="url(#glow)"/>
+    <rect width="1440" height="310" fill="url(#dots)"/>
+    <g fill="none" stroke="url(#edge)" opacity=".36" stroke-width="1.3">
+      <path d="m680 320 825-351M778 338l810-345M910 328l570-243M733-40l842 358M601-42l841 358M900-35l667 283"/>
+    </g>
+    <g transform="translate(1110 103)" stroke="url(#edge)" stroke-width="2">
+      <use href="#pane" y="104" fill="#351199"/>
+      <use href="#pane" y="91" fill="#4c23c7"/>
+      <use href="#pane" y="60" fill="#6136dd"/>
+      <use href="#pane" y="48" fill="#9369ff"/>
+      <use href="#pane" y="10" fill="#5537bc"/>
+      <use href="#pane" fill="url(#glass)"/>
+      <path d="m-57 -20 55 3 -9 25m19 10 54-23" fill="none" stroke="#f5f6ff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <use href="#spark" x="925" y="47"/><use href="#spark" x="1310" y="222"/><use href="#spark" transform="translate(855 194) scale(.62)"/>
+    <g transform="translate(66 67) scale(3.8)">
+      <path fill="#925aff" d="M5 4a1 1 0 0 1 1.49-.87l19 10.7a1 1 0 0 1 0 1.74L12 23.17V29L5 25.09V4Z"/>
+      <path fill="#c9edff" d="M12 7.67l13.49 7.6-8.17 4.6-5.32-3V7.67Z"/>
+      <path fill="#bb90ff" d="m12 23.17 6.1-3.43 6.32 3.56a1 1 0 0 1 0 1.74L12 32v-8.83Z"/>
+    </g>
+    <g font-family="Arial, Helvetica, sans-serif">
+      <text x="188" y="166" font-size="106" font-weight="700" letter-spacing="-5" fill="#fff">Boetheos</text>
+      <text x="85" y="239" font-size="32" letter-spacing=".1" fill="#d7d3f7">A desktop workbench for local development.</text>
+    </g>
+  </g>
+</svg>

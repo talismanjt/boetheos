@@ -1,0 +1,33 @@
+name: Report a bug
+description: Show us where a workflow broke.
+body:
+  - type: markdown
+    attributes:
+      value: "Public report: use fictional data. Remove private paths, credentials, terminal history and database values. For a sensitive security issue, request private contact first."
+  - type: input
+    id: version
+    attributes:
+      label: Boetheos version or commit
+      placeholder: "0.9.0 installer or a short Git commit ID"
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Operating system and CPU
+      placeholder: "macOS on Apple Silicon, Windows on x64…"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: Start with a disposable workspace. Mention the module, layout and tools involved.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What did you expect, and what happened?
+    validations:
+      required: true
