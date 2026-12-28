@@ -1,5 +1,9 @@
 # Boetheos releases
 
+## 0.11.0 · Source preview
+
+Choose ports, review local environment files and refresh the same browser tab after a confirmed branch switch. [Workspace setup and live pages](releases/v0.11.0.md) · [Run from source](Development.md#first-run).
+
 ## 0.10.0 · Source preview
 
 [Daily workbench changes and verification](releases/v0.10.0.md). The public downloads below are unchanged.
