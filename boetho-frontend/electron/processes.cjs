@@ -2,7 +2,7 @@ const { execFile, spawn } = require('node:child_process')
 const { createConnection } = require('node:net')
 const { createInterface } = require('node:readline')
 const { setTimeout: delay } = require('node:timers/promises')
-const { userInfo } = require('node:os')
+const { homedir, userInfo } = require('node:os')
 const path = require('node:path')
 const { promisify } = require('node:util')
 const { inside } = require('./workspaces.cjs')
@@ -13,6 +13,11 @@ const windows = process.platform === 'win32'
 const exec = promisify(execFile)
 const shellPath = [process.env.PATH, '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin']
   .filter(Boolean).join(':')
+// Finder launches don't inherit the terminal's PATH. Prefer the user's shell
+// and existing tools before the standard macOS standalone pnpm directories.
+const pnpmPaths = process.platform === 'darwin'
+  ? [path.join(homedir(), 'Library/pnpm'), path.join(homedir(), 'Library/pnpm/bin')]
+  : []
 let resolvedPath
 
 function developerPath(shell) {
@@ -21,8 +26,12 @@ function developerPath(shell) {
       env: { ...process.env, PATH: shellPath },
       timeout: 4_000,
       maxBuffer: 128 * 1024,
-    }, (_error, stdout) => {
-      resolve(/^BOETHO_PATH=(.+)$/m.exec(stdout)?.[1] ?? shellPath)
+    }, (error, stdout) => {
+      const discovered = !error && /^BOETHO_PATH=(.+)$/m.exec(stdout)?.[1]
+      // Share concurrent lookups, but let a later start retry a failed probe.
+      if (!discovered) resolvedPath = undefined
+      const directories = [...(discovered || shellPath).split(':'), ...pnpmPaths]
+      resolve([...new Set(directories.filter(Boolean))].join(':'))
     })
   })
   return resolvedPath

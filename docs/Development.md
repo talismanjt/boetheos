@@ -47,6 +47,7 @@ The first start may download Electron. Look for **Add your first workspace** on 
 | API won’t start | Is `php` on PATH? Does `php -m` list `pdo_sqlite`? Does API diagnostics point to the sibling `boetho-backend` folder? |
 | A PostgreSQL error on first launch | Recheck the catalog configuration in step 2. Run `php artisan config:clear` in the backend and restart. |
 | Shell fails to open | Run `npm ci` on the target OS with install scripts enabled. Verify that the service directory still exists. The external terminal remains available under More actions. |
+| A managed service cannot find `pnpm` on macOS | Check `command -v pnpm` in Terminal. Boetheos also looks in `~/Library/pnpm` and `~/Library/pnpm/bin` and retries a failed shell lookup on the next start. |
 | No commands in Find action | Set **Run in** to the service containing `artisan`, `composer.json` or `package.json`. |
 
 ## Verification

@@ -74,13 +74,16 @@ test('package commands follow local locks and results are bounded', async (t) =>
 
 test('linked scripts and executables inside the workspace do not supply discovery results', async (t) => {
   const { run, folder, binary, write } = await fixture(t)
+  // macOS can resolve real apps in /Applications even with an empty fixture bin.
+  const baseline = await run({ kind: 'discover' })
   await write('private', '{"scripts":{"private":"true"}}')
   await fs.symlink(path.join(folder, 'private'), path.join(folder, 'package.json'))
   await fs.chmod(path.join(folder, 'private'), 0o755)
   await fs.symlink(path.join(folder, 'private'), binary('gh'))
   const result = await run({ kind: 'discover' })
   assert.deepEqual(result.scripts, [])
-  assert.deepEqual(result.available, [])
+  assert.deepEqual(result.available, baseline.available)
+  assert.equal(result.available.includes('gh'), false)
 })
 
 test('only validated workspace files and lines reach the selected editor as literal argv', async (t) => {

@@ -24,6 +24,8 @@ Workspace catalog     ──► Owned loopback API with run key ────► 
 
 Only generated operations are supported. The adapter checks table eligibility and column metadata, binds values, caps rows and projections, masks common secret columns and omits binary previews. SQLite opens read-only with query-only mode. PostgreSQL and MySQL use read-only transactions and rollback. Opaque cursors expire; keyless results stop after 10,000 rows. The Laravel catalog never stores connection settings or result rows.
 
+Managed services share a shell PATH lookup. A failed lookup falls back for that launch and is retried on the next start. On macOS, standard user pnpm directories follow the existing search path.
+
 Tool discovery reads bounded manifests. Editor links resolve inside the workspace. GitHub, Compose, Bruno, DBeaver and Mailpit require explicit actions. Only use trusted projects: shell commands and API collections can change state.
 
 ## Desktop service lifecycle
