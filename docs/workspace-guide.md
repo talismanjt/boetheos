@@ -30,6 +30,8 @@ Choose **Add workspace** and point it at your project root. Boetheos recognizes 
 
 Use **Start Setup** to start the configured services. While a service is starting or running, the workspace button changes to **Stop Setup**. Start a missing service from its row or use a batch selection. A queue worker can leave the port field blank. Each configured network service needs its own port, and the startup command must use that same port. If another application already owns the port, choose a different one or stop that listener through its own app.
 
+For Next.js, keep one development server per project folder. Set the service port to the port your script actually uses (usually `3000`). Starting a second copy can fail on the `.next/dev` lock even when another port is free.
+
 ## Edit environment files
 
 Open **Edit .env** on a row. **Form** is the default view. Use the **Environment file** picker to review and edit files such as `.env.example`, `.env.local`, and `.env.development.local` in the selected project folder. Values are hidden in **Form** until you choose **Show values**. Use **Text editor** for multiline values or custom formatting. Use **Save** to write changes to the selected file only. If the file changed elsewhere, reload it before saving. Restart any service that reads its configuration only at startup.
