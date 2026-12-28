@@ -5,7 +5,8 @@ import {
 import type { FormEvent } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { errorText } from '../model'
-import type { Desktop, Workspace } from '../model'
+import type { Desktop, ProcessStatus, Workspace } from '../model'
+import type { SwitchPreview } from '../workbench-model'
 import { Modal } from './dialog'
 import { GithubChecks } from './tools/tool-result'
 import { layoutHistory } from './git-workflow-model'
@@ -125,12 +126,15 @@ const actionCopy: Record<Dialog, { title: string; description: string; label: st
   'rebase-abort': { title: 'Abort rebase', description: 'Return to the original branch state. Conflict resolutions made during this rebase will be discarded.', label: 'Abort rebase' },
 }
 
-function GitActionModal({ action, snapshot, switchTarget, onClose, onRun }: {
+function GitActionModal({ action, snapshot, switchTarget, desktop, workspacePath, projectPath, onClose, onRun }: {
+  desktop: Desktop
+  workspacePath: string
+  projectPath: string
   action: Dialog
   snapshot: GitSnapshot
   switchTarget?: GitBranch
   onClose: () => void
-  onRun: (action: GitAction) => void
+  onRun: (action: GitAction, impact?: SwitchPreview) => void
 }) {
   const copy = actionCopy[action]
   const branchOptions = snapshot.branches.filter((branch) => branch.ref !== `refs/heads/${snapshot.branch}`)
@@ -144,6 +148,17 @@ function GitActionModal({ action, snapshot, switchTarget, onClose, onRun }: {
   const chosenBranch = branchOptions.find((branch) => branch.ref === ref)
   const restoringStash = action === 'stash-apply' || action === 'stash-pop'
   const chosenStash = snapshot.stashes.find(({ ref }) => ref === stash)
+  const [impact, setImpact] = useState<Awaited<ReturnType<Desktop['previewSwitch']>>>()
+  const [issue, setIssue] = useState('')
+  useEffect(() => {
+    if (action !== 'switch') return
+    let active = true
+    void desktop.previewSwitch(workspacePath, projectPath).then(
+      value => { if (active) setImpact(value) },
+      error => { if (active) setIssue(errorText(error)) },
+    )
+    return () => { active = false }
+  }, [desktop, workspacePath, projectPath, action])
 
   function confirm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -161,7 +176,8 @@ function GitActionModal({ action, snapshot, switchTarget, onClose, onRun }: {
         if (chosenBranch) onRun({ action, ref, target: chosenBranch.hash })
         break
       case 'switch':
-        if (switchTarget) onRun({ action, ref: switchTarget.ref, target: switchTarget.hash })
+        if (switchTarget && impact) onRun({ action, ref: switchTarget.ref, target: switchTarget.hash,
+          expectedIds: impact.services.map(service => service.id), pages: impact.pages }, impact)
         break
       case 'push':
       case 'pull':
@@ -198,6 +214,9 @@ function GitActionModal({ action, snapshot, switchTarget, onClose, onRun }: {
           <dl className="git-action-target">
             <div><dt>Current branch</dt><dd><code>{snapshot.branch ?? 'Detached HEAD'}</code></dd></div>
             <div><dt>Switch to</dt><dd><code>{switchTarget.name} · {switchTarget.hash.slice(0, 7)}</code></dd></div>
+            <div><dt>Checkout</dt><dd><code>{snapshot.root}</code></dd></div>
+            <div><dt>Restart</dt><dd role="status">{impact ? impact.services.map(service => service.name).join(', ') || 'No active services' : issue || 'Checking active services…'}</dd></div>
+            {impact && <div><dt>Live pages</dt><dd>{impact.pages.join(', ') || 'None linked. Choose Open live page in Services to follow switches.'}</dd></div>}
           </dl>
         )}
         {(action === 'push' || action === 'pull') && (
@@ -232,7 +251,7 @@ function GitActionModal({ action, snapshot, switchTarget, onClose, onRun }: {
         <div className="git-modal-actions">
           <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
           <Button type="submit" disabled={(action === 'stash' && !includeUntracked && snapshot.changes.every(({ code }) => code === '??')) ||
-            (action === 'switch' && !switchTarget) || (restoringStash && !chosenStash)}>{copy.label}</Button>
+            (action === 'switch' && (!switchTarget || !impact)) || (restoringStash && !chosenStash)}>{copy.label}</Button>
         </div>
       </form>
     </Modal>
@@ -289,7 +308,16 @@ function ChangeList({ snapshot, blocked, onAction, onDialog }: {
   )
 }
 
-function RepositoryWorkflow({ desktop, workspacePath, projectPath }: { desktop: Desktop; workspacePath: string; projectPath: string }) {
+type SwitchFeedback = {
+  status: Record<string, ProcessStatus>
+  onLogs: (id: number) => void
+  onRetry: (id: number) => void
+  onCheckout: () => void
+}
+
+function RepositoryWorkflow({ desktop, workspacePath, projectPath, onCheckout, status, onLogs, onRetry }:
+  SwitchFeedback & { desktop: Desktop; workspacePath: string; projectPath: string }) {
+  const [affected, setAffected] = useState<SwitchPreview['services']>([])
   const [snapshot, setSnapshot] = useState<GitSnapshot>()
   const [busy, setBusy] = useState<GitAction['action']>()
   const [loading, setLoading] = useState(false)
@@ -321,9 +349,10 @@ function RepositoryWorkflow({ desktop, workspacePath, projectPath }: { desktop: 
     }
   }
 
-  async function run(action: GitAction) {
+  async function run(action: GitAction, impact?: SwitchPreview) {
     if (!snapshot || busy || loading) return
     setBusy(action.action)
+    setAffected(impact ? [...impact.services, ...impact.linked] : [])
     setDialog(undefined)
     setMessage(undefined)
     try {
@@ -336,6 +365,11 @@ function RepositoryWorkflow({ desktop, workspacePath, projectPath }: { desktop: 
     } catch (error) {
       setMessage({ error: true, text: errorText(error) })
     } finally {
+      if (action.action === 'switch') {
+        onCheckout()
+        setPreviewRef(undefined)
+        setCommitHash(undefined)
+      }
       await refresh(false)
       setBusy(undefined)
     }
@@ -403,6 +437,19 @@ function RepositoryWorkflow({ desktop, workspacePath, projectPath }: { desktop: 
           <pre>{message.text}</pre>
         </div>
       )}
+      {!busy && affected.length > 0 && <section aria-label="Service restart results" className="git-card" aria-live="polite">
+        {affected.map(({ id, name }) => {
+          const run = status[id]
+          const retry = run?.status === 'failed' || run?.status === 'conflict' || (run?.status === 'running' && run.live)
+          const text = run?.message || run?.live || (run?.waitingForPage ? 'Waiting for the local page…'
+            : run?.status === 'starting' ? 'Starting…' : run?.status === 'running' ? 'Running' : 'Stopped · Review before starting')
+          return <div key={id} className="git-restart-row">
+            <span><strong>{name}</strong> · {text}</span>
+            {retry && <Button size="sm" variant="outline" aria-label={`Retry ${name}`} onClick={() => onRetry(id)}>Retry</Button>}
+            <Button size="sm" variant="ghost" aria-label={`View logs for ${name}`} onClick={() => onLogs(id)}>View logs</Button>
+          </div>
+        })}
+      </section>}
       {!snapshot && !message && <p className="git-empty" role="status">Reading repository…</p>}
       {snapshot && (
         <>
@@ -487,12 +534,13 @@ function RepositoryWorkflow({ desktop, workspacePath, projectPath }: { desktop: 
         </>
       )}
       {dialog && snapshot && <GitActionModal action={dialog} snapshot={snapshot} switchTarget={switchTarget}
-        onClose={() => setDialog(undefined)} onRun={(action) => { void run(action) }} />}
+        desktop={desktop} workspacePath={workspacePath} projectPath={projectPath}
+        onClose={() => setDialog(undefined)} onRun={(action, impact) => { void run(action, impact) }} />}
     </div>
   )
 }
 
-export function GitWorkflow({ desktop, workspace, initialProject }: { desktop: Desktop; workspace: Workspace | undefined; initialProject?: string }) {
+export function GitWorkflow({ desktop, workspace, initialProject, ...feedback }: SwitchFeedback & { desktop: Desktop; workspace: Workspace | undefined; initialProject?: string }) {
   const [selected, setSelected] = useState(initialProject)
   if (!workspace) return <p className="git-empty">Open a workspace to inspect its Git repositories.</p>
   const projects = new Map([[workspace.path, 'Workspace folder']])
@@ -509,7 +557,7 @@ export function GitWorkflow({ desktop, workspace, initialProject }: { desktop: D
           {Array.from(projects, ([path, name]) => <option key={path} value={path}>{name}</option>)}
         </select></label>
       </div>}
-      <RepositoryWorkflow key={`${workspace.path}\0${projectPath}`} desktop={desktop} workspacePath={workspace.path} projectPath={projectPath} />
+      <RepositoryWorkflow key={`${workspace.path}\0${projectPath}`} desktop={desktop} workspacePath={workspace.path} projectPath={projectPath} {...feedback} />
     </div>
   )
 }

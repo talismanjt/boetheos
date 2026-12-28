@@ -24,6 +24,13 @@ contextBridge.exposeInMainWorld('boetho', {
   request: (route, options) => invoke('request', route, options),
   selectWorkspace: () => invoke('select-workspace'),
   scanWorkspace: (path) => invoke('scan-workspace', path),
+  reviewPorts: (root, ports, selected, excludeId) => invoke('review-ports', root, ports, selected, excludeId),
+  setupEnvSafety: (root, folder, filename, targets) => invoke('setup-env-safety', root, folder, filename, targets),
+  saveSetupEnv: (root, folder, selected, revision, filename, targets, templateRevision) =>
+    invoke('save-setup-env', root, folder, selected, revision, filename, targets, templateRevision),
+  previewSwitch: (root, project) => invoke('preview-switch', root, project),
+  openLive: (root, target) => invoke('open-live', root, target),
+  retryLive: (root, id) => invoke('retry-live', root, id),
   reviewNextDev: (root, folder, command, port) => invoke('review-next-dev', root, folder, command, port),
   validateProject: (workspacePath, projectPath) => invoke('validate-project', workspacePath, projectPath),
   readEnv: (workspacePath, projectPath) => invoke('read-env', workspacePath, projectPath),

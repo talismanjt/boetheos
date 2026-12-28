@@ -6,6 +6,8 @@ export type ProcessStatus = {
   reason?: 'duplicate' | 'missing-tool' | 'port-in-use' | 'reserved' | 'port-mismatch' | 'slow' | 'early-exit'
   ownerId?: number
   port?: number | null
+  live?: string
+  waitingForPage?: boolean
 }
 
 export type NextDevReview = {
@@ -15,7 +17,34 @@ export type NextDevReview = {
   busy: boolean
 }
 
+export type PortChoice = {
+  port: number
+  state: 'free' | 'selected' | 'assigned' | 'reserved' | 'busy' | 'unknown'
+  owner?: string
+}
+
+export type LiveTarget = { id: number; entry: string; dependencies: number[]; health?: Record<number, string> }
+export type SetupTargets = Record<string, number | boolean | undefined>
+export type SetupFile = {
+  allowed: boolean
+  reason?: string
+  revision?: string | null
+  templateRevision?: string
+  review?: { keys: string[]; warnings: string[]; changes: { key: string; value: string }[]; blocked: boolean }
+}
+export type SwitchPreview = {
+  services: Array<{ id: number; name: string }>
+  linked: Array<{ id: number; name: string }>
+  pages: string[]
+}
+
 export type ServiceBridge = {
+  reviewPorts: (root: string, ports: number[], selected: number[], excludeId?: number) => Promise<PortChoice[]>
+  setupEnvSafety: (root: string, folder: string, filename: string, targets: SetupTargets) => Promise<SetupFile>
+  saveSetupEnv: (root: string, folder: string, selected: string[], revision: string | null, filename: string, targets: SetupTargets, templateRevision?: string) => Promise<{ revision: string }>
+  previewSwitch: (root: string, project: string) => Promise<SwitchPreview>
+  openLive: (root: string, target: LiveTarget) => Promise<void>
+  retryLive: (root: string, id: number) => Promise<void>
   reviewNextDev: (root: string, folder: string, command: string, port: number | null) => Promise<NextDevReview | null>
   freePort: (id: number, port: number) => Promise<boolean>
 }

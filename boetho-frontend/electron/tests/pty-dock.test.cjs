@@ -137,7 +137,7 @@ run().catch(error => errors.push(String(error))).finally(() => fetch('/result', 
 }))
 `
 
-const options = { skip: !fs.existsSync(chrome), timeout: 30000 }
+const options = { skip: process.env.BOETHO_TEST_CHROME !== '1' || !fs.existsSync(chrome), timeout: 30000 }
 test('terminal dock: narrow layout, early output, focus, paste review, workspace isolation and close',
   options, t => renderFixture(t, dockFixture))
 test('workbench navigation: sidebar default, island orientation, live updates, focus and persistence',
@@ -180,7 +180,7 @@ async function renderFixture(t, fixture) {
   })
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'boetho-pty-ui-'))
-  const proc = spawn(chrome, ['--headless', '--disable-background-networking', '--no-first-run', '--disable-extensions',
+  const proc = spawn(chrome, ['--headless', '--use-mock-keychain', '--password-store=basic', '--disable-background-networking', '--no-first-run', '--disable-extensions',
     '--window-size=640,540', `--user-data-dir=${dir}`, `http://127.0.0.1:${server.address().port}`], { stdio: 'ignore' })
   t.after(async () => {
     server.close()

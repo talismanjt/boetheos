@@ -1,0 +1,20 @@
+.modal:has(.workspace-setup) { width: min(640px, calc(100vw - 32px)); }
+.workspace-setup { display: grid; gap: 14px; font-size: 14px; overflow-wrap: anywhere; }
+.workspace-setup > * { min-width: 0; }
+.workspace-setup > label { display: grid; gap: 6px; font-weight: 500; }
+.workspace-setup > label :is(input, select), .workspace-setup > fieldset input:not([type=checkbox]) {
+  width: 100%; min-width: 0; color: var(--foreground); background: var(--background);
+  border: 1px solid var(--border); border-radius: 6px; padding: 8px; font: inherit;
+}
+.workspace-setup > fieldset { padding: 12px; border: 1px solid var(--border); border-radius: 8px; }
+.workspace-setup > fieldset label { display: flex; gap: 8px; align-items: center; min-height: 36px; }
+.workspace-setup > fieldset legend { padding-inline: 4px; font-weight: 600; }
+.workspace-setup > ul { list-style: none; }
+.workspace-setup > ul li { border-bottom: 1px solid var(--border); padding: 8px 0; }
+.workspace-setup > ul code { display: block; margin-top: 4px; }
+.workspace-setup > p:not(.form-error), .workspace-setup > ul code, .workspace-setup > fieldset p {
+  color: var(--muted-foreground); font-size: 13px; line-height: 1.5;
+}
+.workspace-setup .modal-actions { flex-wrap: wrap; }
+.git-restart-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; }
+.git-restart-row span { flex: 1 1 240px; overflow-wrap: anywhere; }

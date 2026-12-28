@@ -1,13 +1,15 @@
 const { execFile, spawn } = require('node:child_process')
-const { access, stat } = require('node:fs/promises')
+const { access, lstat, open, stat } = require('node:fs/promises')
 const { constants } = require('node:fs')
+const { createHash } = require('node:crypto')
 const { createConnection } = require('node:net')
 const { createInterface } = require('node:readline')
 const { setTimeout: delay } = require('node:timers/promises')
 const { homedir, userInfo } = require('node:os')
 const path = require('node:path')
 const { promisify } = require('node:util')
-const { inside, nextDevelopment } = require('./workspaces.cjs')
+const { inside, nextDevelopment, validateLaunchPort } = require('./workspaces.cjs')
+const { checkPort } = require('./port-checks.cjs')
 
 const maxLogs = 500
 const activeStates = new Set(['starting', 'running', 'stopping'])
@@ -251,8 +253,47 @@ async function waitUntilReady(record, slowAfterMs) {
   }
 }
 
-function makeRunner({ slowAfterMs = 30_000 } = {}) {
+// A reviewed command may indirectly run a different script after checkout.
+// Keep only a digest, never the manifest, command arguments or environment.
+async function launchFile(folder, filename) {
+  const file = path.join(folder, filename)
+  const info = await lstat(file).catch(error => {
+    if (error.code !== 'ENOENT') throw error
+    return null
+  })
+  if (!info) return null
+  if (!info.isFile() || info.nlink !== 1 || info.size > 1024 * 1024) throw new Error('Unsafe launch file.')
+  const handle = await open(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0))
+  try {
+    const opened = await handle.stat()
+    if (!opened.isFile() || opened.nlink !== 1 || opened.ino !== info.ino || opened.dev !== info.dev) {
+      throw new Error('Unsafe launch file.')
+    }
+    const bytes = Buffer.alloc(info.size + 1)
+    const { bytesRead } = await handle.read(bytes, 0, bytes.length, 0)
+    const current = await handle.stat()
+    if (bytesRead !== info.size || current.size !== info.size || current.mtimeMs !== info.mtimeMs) {
+      throw new Error('Launch file changed.')
+    }
+    const content = bytes.subarray(0, bytesRead)
+    if (filename.endsWith('.json')) JSON.parse(content.toString('utf8'))
+    return createHash('sha256').update(content).digest('hex')
+  } finally {
+    await handle.close()
+  }
+}
+
+async function launchFingerprint(folder, { command, port }) {
+  const files = /^\s*(php|composer)\s/.test(command) ? ['composer.json', 'artisan']
+    : /^\s*(node|next|npm|pnpm|yarn|bun)\s/.test(command) ? ['package.json']
+      : ['package.json', 'composer.json', 'artisan']
+  const inputs = await Promise.all(files.map(file => launchFile(folder, file)))
+  return createHash('sha256').update(JSON.stringify([folder, command, port, inputs])).digest('hex')
+}
+
+function makeRunner({ slowAfterMs = 30_000, portCheck = checkPort } = {}) {
   const records = new Map()
+  let generation = 0
 
   async function startProcess(app, workspacePath, executable) {
     const { id, command, port } = app
@@ -261,17 +302,21 @@ function makeRunner({ slowAfterMs = 30_000 } = {}) {
       throw new Error('Enter a valid startup command.')
     }
     if (port != null) validatePort(port)
-    if (activeStates.has(records.get(id)?.status)) return
+    const previous = records.get(id)
+    if (activeStates.has(previous?.status)) return
     // A new run can reuse the ID of a previous, unrelated owner after an edit.
     for (const other of records.values()) {
       if (other.ownerId === id) clearIssue(other.id)
     }
     const claimedPort = port != null && !portOwner(port) ? port : null
-    const record = { id, name: app.name, status: 'starting', port: claimedPort, logs: [], child: null, closed: null }
+    const record = { id, name: app.name, status: 'starting', port: claimedPort, logs: [], child: null, closed: null, generation: ++generation }
     records.set(id, record)
     try {
       const cwd = await inside(workspacePath, app.path)
       const next = !executable && await nextDevelopment(cwd, command)
+      if (!executable && !await validateLaunchPort(cwd, command, port) && record.status === 'starting') {
+        return fail(record, 'The launch command or script no longer matches the expected port. Review the service.', 'port-mismatch')
+      }
       if (record.status !== 'starting') return
       if (next) {
         // Claim the canonical folder synchronously, including while a previous
@@ -298,10 +343,21 @@ function makeRunner({ slowAfterMs = 30_000 } = {}) {
       const { env, missing } = await launchEnvironment(shell, cwd, command, executable)
       if (record.status !== 'starting') return
       if (missing) return fail(record, `Boetheos couldn’t find ${missing}. Check its installation, then retry this service.`, 'missing-tool')
-      const occupied = record.port != null && await portOpen(record.port)
+      const availability = record.port == null ? 'free' : await portCheck(record.port)
       if (record.status !== 'starting') return
-      if (occupied) {
+      if (availability === 'busy') {
         return conflict(record, 'port-in-use', `Port ${record.port} is already in use. Stop its listener or review the expected port.`)
+      }
+      if (availability !== 'free') {
+        return fail(record, `Could not verify that port ${record.port} is free. Check the port and retry.`)
+      }
+      // Recheck at spawn too: a queued launch can wait for backend/tool and
+      // port probes. An unsafe manifest blocks auto-relaunch, not manual start.
+      record.fingerprint = await launchFingerprint(cwd, { command, port }).catch(() => null)
+      if (record.status !== 'starting') return
+      if (previous?.restarting && (!record.fingerprint || record.fingerprint !== previous.fingerprint ||
+          record.port !== previous.port || record.nextFolder !== previous.nextFolder)) {
+        return fail(record, 'Launch settings changed during restart. Review the service before starting it.')
       }
 
       const shellArgs = windows ? ['/d', '/s', '/c', `"${command}"`] : ['-c', command]
@@ -447,10 +503,32 @@ function makeRunner({ slowAfterMs = 30_000 } = {}) {
     return records.get(id)?.cwd
   }
 
-  return { start, startExecutable, stop, stopAll, getStatus, getLogs, clearIssue, getWorkingDirectory, isPortReserved, isActive }
+  function getRun(id) {
+    const record = records.get(id)
+    if (!record) return null
+    const { child, port, status, generation } = record
+    return { pid: child?.pid ?? null, port, status, generation }
+  }
+
+  async function prepareRestart(id, { workspacePath, application, launch }) {
+    const record = records.get(id)
+    if (!record?.fingerprint || record.status !== 'stopped' || application.id !== id) return null
+    const cwd = await inside(workspacePath, application.path)
+    if (cwd !== record.cwd || await launchFingerprint(cwd, application) !== record.fingerprint) return null
+    return async () => {
+      record.restarting = true
+      try {
+        return await launch(cwd)
+      } finally {
+        record.restarting = false
+      }
+    }
+  }
+
+  return { start, startExecutable, stop, stopAll, getStatus, getLogs, getRun, clearIssue, getWorkingDirectory, prepareRestart, isPortReserved, isActive }
 }
 
-function makeWorkspaceLifecycle({ stop, isActive, getWorkingDirectory, getStatus }) {
+function makeWorkspaceLifecycle({ stop, isActive, getWorkingDirectory, getStatus, prepareRestart }) {
   const removing = new Set()
   const removingServices = new Set()
   const runs = new Map()
@@ -472,7 +550,7 @@ function makeWorkspaceLifecycle({ stop, isActive, getWorkingDirectory, getStatus
     if (stops.has(application.id)) throw new Error('Wait for this service to stop before starting it.')
     if (current?.key === key && isActive(application.id)) return
 
-    const run = { key, name: application.name, launch, starting: Promise.resolve().then(launch) }
+    const run = { key, name: application.name, workspacePath: workspace.path, application, launch, starting: Promise.resolve().then(launch) }
     runs.set(application.id, run)
     try {
       return await run.starting
@@ -493,40 +571,87 @@ function makeWorkspaceLifecycle({ stop, isActive, getWorkingDirectory, getStatus
     }
   }
 
-  async function switchRepository(belongsToRepository, apply) {
+  async function matchingServices(belongs) {
+    await Promise.allSettled([...stops.values(), ...Array.from(runs.values(), (run) => run.starting)])
+    const matches = []
+    const directories = new Map()
+    for (const [id, run] of runs) {
+      if (!isActive(id)) continue
+      const directory = getWorkingDirectory(id)
+      if (!directories.has(directory)) directories.set(directory, await belongs(directory))
+      if (directories.get(directory)) matches.push({ id, run, directory })
+    }
+    // An early service can exit while Git is inspecting another directory.
+    return matches.filter(({ id, run }) => runs.get(id) === run && isActive(id))
+  }
+
+  async function previewSwitch(belongs) {
+    if (switching) throw new Error('Wait for the Git branch switch to finish before previewing another switch.')
+    return (await matchingServices(belongs)).map(({ id, run }) => ({ id, name: run.name }))
+  }
+
+  async function switchRepository(belongs, apply, { expectedIds, beforeStop } = {}) {
     if (switching || removing.size || removingServices.size) throw new Error('Wait for the other workspace operation before switching branches.')
     switching = Promise.resolve().then(async () => {
-      await Promise.allSettled([...stops.values(), ...Array.from(runs.values(), (run) => run.starting)])
-      const services = []
-      for (const [id, run] of runs) {
-        if (!isActive(id)) continue
-        const directory = getWorkingDirectory(id)
-        if (await belongsToRepository(directory) && isActive(id)) services.push([id, run, directory])
+      const services = await matchingServices(belongs)
+      const ids = services.map(({ id }) => id)
+      if (expectedIds !== undefined && (!Array.isArray(expectedIds) || expectedIds.length !== ids.length ||
+          ids.some(id => !expectedIds.includes(id)))) {
+        throw new Error('The affected services changed. Review and confirm the branch switch again.')
       }
-      const results = await Promise.allSettled(services.map(([id]) => stop(id)))
-      const stopped = services.filter((_, index) => results[index].status === 'fulfilled')
-      const stopFailures = services.filter((_, index) => results[index].status === 'rejected')
+      beforeStop?.(ids)
+      const results = await Promise.allSettled(services.map(async ({ id }) => stop(id)))
+      const stopped = []
+      const stopFailures = []
+      services.forEach((service, index) => {
+        if (results[index].status === 'fulfilled' && !isActive(service.id)) stopped.push(service)
+        else stopFailures.push(service.run.name)
+      })
 
       let result
       let failure
       try {
-        if (stopFailures.length) throw new Error(`Could not stop ${stopFailures.map(([, run]) => run.name).join(', ')}.`)
+        if (stopFailures.length) throw new Error(`Could not stop ${stopFailures.join(', ')}.`)
         result = await apply()
       } catch (error) {
         failure = error
       }
 
-      const restarts = await Promise.allSettled(stopped.map(async ([, run, directory]) => run.launch(directory)))
+      // Never assume a rejected checkout left HEAD or the working tree intact.
+      let verified = !failure
+      if (failure && stopped.length && apply.verifyOriginal) {
+        try {
+          verified = await apply.verifyOriginal()
+        } catch {
+          verified = false
+        }
+      }
+      const directories = new Map()
+      const checks = await Promise.allSettled(stopped.map(async ({ id, run, directory }) => {
+        if (!verified) return null
+        const restart = prepareRestart ? await prepareRestart(id, run) : () => run.launch(directory)
+        if (!restart) return null
+        if (!directories.has(directory)) directories.set(directory, belongs(directory))
+        return await directories.get(directory) ? restart : null
+      }))
+      const restartable = []
+      const paused = []
+      stopped.forEach((service, index) => {
+        if (checks[index].status === 'fulfilled' && checks[index].value) restartable.push({ ...service, restart: checks[index].value })
+        else paused.push(service.run.name)
+      })
+      const restarts = await Promise.allSettled(restartable.map(async ({ restart }) => restart()))
       const status = getStatus()
-      const restartFailures = stopped.filter(([id], index) => restarts[index].status === 'rejected' ||
-        !['starting', 'running'].includes(status[id]?.status)).map(([, run]) => run.name)
-      const requested = stopped.length - restartFailures.length
+      const restartFailures = restartable.filter(({ id }, index) => restarts[index].status === 'rejected' ||
+        !['starting', 'running'].includes(status[id]?.status)).map(({ run }) => run.name)
+      const requested = restartable.length - restartFailures.length
       const serviceOutput = [
         requested ? `Startup requested for ${requested} previously active ${requested === 1 ? 'service' : 'services'}.` : '',
+        paused.length ? `Paused for review: ${paused.join(', ')}. Check the checkout, service folders, manifests, commands and ports before starting.` : '',
         restartFailures.length ? `Could not restart: ${restartFailures.join(', ')}. Check Services and Live logs.` : '',
       ].filter(Boolean).join('\n')
       if (failure) throw new Error([failure.message, serviceOutput].filter(Boolean).join('\n'), { cause: failure })
-      if (restartFailures.length) throw new Error([result.output, serviceOutput].filter(Boolean).join('\n'))
+      if (restartFailures.length || paused.length) throw new Error([result.output, serviceOutput].filter(Boolean).join('\n'))
       return { output: [result.output, serviceOutput].filter(Boolean).join('\n') }
     })
     try {
@@ -574,7 +699,7 @@ function makeWorkspaceLifecycle({ stop, isActive, getWorkingDirectory, getStatus
     }
   }
 
-  return { start, stop: stopService, remove, removeService, switchRepository, waitForSwitch: () => switching }
+  return { start, stop: stopService, remove, removeService, previewSwitch, switchRepository, waitForSwitch: () => switching }
 }
 
 module.exports = { ...makeRunner(), makeRunner, makeWorkspaceLifecycle, validatePort, probe, portOpen, freePort, findProcessOnPort, terminateProcessByPid }

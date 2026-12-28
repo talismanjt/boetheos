@@ -28,6 +28,10 @@ Changing the layout takes effect immediately. The app remembers it on this devic
 
 Choose **Add workspace** and point it at your project root. Boetheos recognizes common frontend scripts and Laravel projects, including typical `frontend` and `backend` subfolders. Laravel Reverb and a queue worker appear as additional suggestions when detected. Review each suggested name, command, directory, and port before adding it. Install each project's own dependencies before its first run.
 
+1. In **Services & ports**, choose **Review ports** to check nearby ports or type a candidate. Saved services reserve their ports even while stopped. Refresh if a listener changes. For a fixed port, edit the project script and rescan or skip that service. Generated Vite commands use strict binding.
+2. **Add workspace & continue** saves the selection. Cancelling before this step leaves the catalog unchanged. Choose the site, then review Environment by folder. For ignored, untracked development files, select local URL and port changes and save each file individually. Creating `.env` copies example keys with unchecked values blank. Verify keys, database settings and any overriding files separately. Saved files stay on disk if you finish later.
+3. **Review setup** lists the commands, ports and file results. Select only HTTP dependencies the site needs. Choose **Start & open live page** or **Finish without starting**. **Services → Resume setup** reviews the saved workspace again.
+
 Use **Start Setup** to start the configured services. While a service is starting or running, the workspace button changes to **Stop Setup**. Start a missing service from its row or use a batch selection. A queue worker can leave the port field blank. Each configured network service needs its own port, and the startup command must use that same port. If another application already owns the port, choose a different one or stop that listener through its own app.
 
 For a simple Next.js development script, the scan keeps a declared port or suggests `3000`. Check the command before adding it. For example, a script containing `next dev --turbopack` can run as `pnpm run dev --port 3000` or `npm run dev -- --port 3000`. If the script already declares a port, keep the expected port in sync with the script. A busy suggestion stays at the original port so you can review local login and API addresses before changing it.
@@ -84,6 +88,14 @@ Press **⌘K** or **Ctrl+K** outside the shell. Check the selected folder and ad
 ## Edit Markdown
 
 Open **Documents** to browse visible `.md` and `.markdown` files in the selected workspace. **Read**, **Edit**, and **Split** modes share the same draft. **Save** writes to the existing Markdown file on disk. You can open the Playbook while editing and return to the same draft. The Markdown preview displays formatted text and links to scanned project documents.
+
+## Follow a branch switch
+
+On a running service, choose **More actions → Open live page**. Supply a local entry path such as `/login` and, if needed, a health path such as `/up` for each dependency. Use safe GET paths that return HTTP success without credentials. Keep the tab open and its address private.
+
+Save any work in the browser before confirming **Switch branch**. The live tab clears the old page and returns to the entry path once the replacement services respond. Only confirmed local switches in Boetheos trigger this workflow. A switch in a separate repository affects the tab only if you linked that service. Startup can pause for changed launch settings. Check the current branch and use **View logs** or **Retry** for the affected service.
+
+The tab supports local HTTP sites. Redirects to another origin, sign-in policies, cached responses and embedding restrictions can affect results. Use **Open directly** or **Open in browser** and refresh manually when needed. Reopening a live page for the same site replaces its previous session.
 
 ## Work with Git
 

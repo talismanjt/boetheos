@@ -4,7 +4,7 @@ const { tmpdir } = require('node:os')
 const { createServer } = require('node:net')
 const path = require('node:path')
 const { test } = require('node:test')
-const { discover, inside, nextDevelopment, prepareApplications } = require('../workspaces.cjs')
+const { assertImportCommand, discover, inside, nextDevelopment, prepareApplications } = require('../workspaces.cjs')
 const { portOpen } = require('../processes.cjs')
 
 test('Next dev suggests a fixed port, preserves declared flags and leaves wrappers and previews alone', async (t) => {
@@ -24,8 +24,68 @@ test('Next dev suggests a fixed port, preserves declared flags and leaves wrappe
     const { applications: [app] } = await discover(root, { portIsBusy: async (value) => value === 3000 })
     assert.equal(app.command, command, dev)
     assert.equal(app.port, port, dev)
+    assert.equal(app.portKind, port === 3000 ? 'next' : port ? 'fixed' : undefined)
+    assert.equal(app.defaultPort, port ?? undefined)
     if (port === 3000) assert.match(app.conflict, /3000.*listening/)
     else assert.equal(app.conflict, undefined)
+  }
+})
+
+test('Vite forwards strict mode to fixed scripts and generates editable strict ports for simple hosts', async t => {
+  const root = await fs.realpath(await fs.mkdtemp(path.join(tmpdir(), 'boetheos-vite-')))
+  t.after(() => fs.rm(root, { recursive: true, force: true }))
+  for (const [manager, dev, command, kind] of [
+    ['npm', 'vite --port 4100', 'npm run dev -- --strictPort', 'fixed'],
+    ['pnpm', 'vite dev --host=localhost --port="4100"', 'pnpm run dev --strictPort', 'fixed'],
+    ['yarn', 'vite --host 127.0.0.1 --port=4100 --strictPort', 'yarn run dev', 'fixed'],
+    ['bun', 'vite --strictPort --port 4100', 'bun run dev', 'fixed'],
+    ['npm', 'vite --host 127.0.0.1', 'npm run dev -- --port 5174 --strictPort', 'vite'],
+    ['pnpm', 'vite serve --host ::1', 'pnpm run dev --port 5174 --strictPort', 'vite'],
+    ['yarn', 'vite --host=localhost', 'yarn run dev --port 5174 --strictPort', 'vite'],
+    ['bun', 'vite --host --open', 'bun run dev --port 5174 --strictPort', 'vite'],
+  ]) {
+    await fs.writeFile(path.join(root, 'package.json'), JSON.stringify({ packageManager: `${manager}@1`, scripts: { dev } }))
+    const { applications: [app] } = await discover(root, { reservedPorts: [4100, 5173] })
+    assert.equal(app.command, command, dev)
+    assert.equal(app.portKind, kind, dev)
+    assert.equal(app.defaultPort, kind === 'fixed' ? 4100 : 5173)
+    assert.equal(app.port, kind === 'fixed' ? 4100 : 5174)
+    assert.equal(Boolean(app.conflict), kind === 'fixed')
+    await assertImportCommand(root, app)
+    await assert.rejects(assertImportCommand(root, { ...app, port: 6000 }), /startup command/)
+    if (command.endsWith('--strictPort')) {
+      await assert.rejects(assertImportCommand(root, { ...app, command: `${manager} run dev` }), /startup command/)
+    }
+  }
+  for (const dev of ['vite preview', 'vite --host $HOST', 'vite --host localhost && node finish.js', 'vite --port $PORT']) {
+    await fs.writeFile(path.join(root, 'package.json'), JSON.stringify({ scripts: { dev } }))
+    const { applications: [app] } = await discover(root)
+    assert.equal(app.command, 'npm run dev', dev)
+    assert.equal(app.portKind, undefined, dev)
+  }
+})
+
+test('rescanning a Vite script preserves prior fixed, portless and generated rows without duplicating them', async t => {
+  const root = await fs.realpath(await fs.mkdtemp(path.join(tmpdir(), 'boetheos-vite-rescan-')))
+  t.after(() => fs.rm(root, { recursive: true, force: true }))
+  for (const [dev, command, port] of [
+    ['vite --port 4100', 'npm run dev', 4100],
+    ['vite --host 127.0.0.1', 'npm run dev', null],
+    ['vite --host localhost', 'npm run dev -- --port 6500 --strictPort', 6500],
+    ['vite --port 4100 --strictPort', 'npm run dev -- --strictPort', 4100],
+  ]) {
+    await fs.writeFile(path.join(root, 'package.json'), JSON.stringify({ scripts: { dev } }))
+    const saved = { id: 1, name: 'Original', path: root, command, port }
+    const workspaces = [{ name: 'Demo', path: root, applications: [saved] }]
+    const { applications: [fresh] } = await discover(root)
+    const { applications: [rescan] } = await discover(root, { workspaces })
+    assert.equal(rescan.command, command)
+    assert.equal(rescan.port, port)
+    assert.equal(rescan.conflict, undefined)
+    const worker = { path: root, command: 'npm run worker', port: null }
+    assert.deepEqual(await prepareApplications(workspaces, root, [fresh, worker], { importing: true }), [worker])
+    assert.equal(saved.command, command)
+    assert.equal(saved.port, port)
   }
 })
 
@@ -132,16 +192,22 @@ test('discovery labels frontend and backend services and allocates distinct list
     await fs.writeFile(path.join(directory, '.env'), 'REVERB_SERVER_PORT=9005\n')
   }
 
-  const { applications } = await discover(root)
+  const { applications } = await discover(root, { portIsBusy: async port => port === 8000 })
   const frontendService = applications.find(({ name }) => name === 'Frontend')
   assert.equal(frontendService.command, 'npm run dev -- --port 5173 --strictPort')
-  assert.equal(applications.filter(({ name }) => name.endsWith('Backend')).length, 2)
+  assert.equal(frontendService.portKind, 'vite')
+  assert.equal(frontendService.defaultPort, 5173)
+  const backends = applications.filter(({ name }) => name.endsWith('Backend'))
+  assert.deepEqual(backends.map(({ port }) => port), [8001, 8002])
+  assert.ok(backends.every(app => app.portKind === 'laravel' && app.defaultPort === 8000))
   const reverb = applications.filter(({ name }) => name.endsWith('Reverb'))
   assert.deepEqual(reverb.map(({ port }) => port), [9005, 9006])
+  assert.ok(reverb.every(app => app.portKind === 'reverb' && app.defaultPort === 9005))
   assert.ok(reverb.every(({ command, port }) => command.endsWith(`--port=${port}`)))
   const queues = applications.filter(({ name }) => name.endsWith('Queue Worker'))
   assert.equal(queues.length, 2)
   assert.ok(queues.every(({ port, command }) => port === null && command.includes('queue:listen')))
+  assert.ok(queues.every(app => app.portKind === undefined && app.defaultPort === undefined))
   const ports = applications.map(({ port }) => port).filter(Boolean)
   assert.equal(new Set(ports).size, ports.length)
 })
@@ -161,10 +227,43 @@ test('scan flags fixed conflicts and moves generated ports around registered and
 
   const { applications } = await discover(root, { reservedPorts: [5173, 5174], portIsBusy: (port) => port === busyPort && portOpen(port) })
   assert.equal(applications[0].port, 5176)
+  assert.equal(applications[0].defaultPort, 5173)
   assert.match(applications[0].command, /--port 5176 --strictPort$/)
+  assert.equal(applications[1].portKind, 'fixed')
+  assert.equal(applications[1].defaultPort, 5175)
   assert.equal(applications[1].conflict, undefined)
   assert.match(applications[2].conflict, /another service/)
   assert.match(applications[3].conflict, /already listening/)
+})
+
+test('discovery ignores unsafe or ambiguous Reverb hints without returning environment content', async t => {
+  const root = await fs.mkdtemp(path.join(tmpdir(), 'boetheos-reverb-'))
+  t.after(() => fs.rm(root, { recursive: true, force: true }))
+  await fs.writeFile(path.join(root, 'artisan'), '')
+  await fs.writeFile(path.join(root, 'composer.json'), JSON.stringify({
+    require: { 'laravel/framework': '^13', 'laravel/reverb': '^1' },
+  }))
+  const env = path.join(root, '.env')
+  const hint = 'REVERB_SERVER_PORT=9010\nPRIVATE=never-disclose\n'
+  async function fallback() {
+    const result = await discover(root)
+    assert.equal(result.applications.find(app => app.portKind === 'reverb').defaultPort, 8080)
+    assert.doesNotMatch(JSON.stringify(result), /never-disclose/)
+  }
+  for (const content of [
+    hint + 'export REVERB_SERVER_PORT=9011', hint + ' '.repeat(256 * 1024),
+    hint + '\0', Buffer.concat([Buffer.from(hint), Buffer.from([0xff])]),
+  ]) {
+    await fs.writeFile(env, content)
+    await fallback()
+  }
+  await fs.writeFile(env, hint)
+  const other = path.join(root, 'other')
+  await fs.link(env, other)
+  await fallback()
+  await fs.unlink(env)
+  await fs.symlink(other, env, 'file')
+  await fallback()
 })
 
 test('scan skips linked folders and manifests, and refuses project paths outside the selected root', async (context) => {

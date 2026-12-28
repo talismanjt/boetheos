@@ -34,7 +34,9 @@ Install **PHP 8.5** with `pdo_sqlite` and your project’s own tools. Boetheos s
 
 ## A morning with Boetheos
 
-**01 &nbsp; Pick a project.** Choose **Add workspace**, select a trusted folder and review the proposed commands and ports. Save them, then choose **Start Setup**. Start or stop individual services when you only need part of the stack.
+**01 &nbsp; Pick a project.** In the 0.11.0 source preview, choose **Add workspace**, select a trusted folder and review commands and available ports. Save your selection, choose any local environment edits and select **Start & open live page**. You can also finish later from **Services → Resume setup**.
+
+Keep the [live page](docs/workspace-guide.md#follow-a-branch-switch) open to follow a confirmed local branch switch in the same tab. For sites that restrict embedding, use **Open in browser** and refresh manually.
 
 The source preview [checks for duplicate Next.js development servers](docs/workspace-guide.md#recover-a-service) across workspaces. If a tool is missing, fix its installation and retry that service while the rest of the stack keeps running.
 

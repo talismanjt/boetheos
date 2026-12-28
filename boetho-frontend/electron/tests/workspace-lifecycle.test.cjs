@@ -7,6 +7,121 @@ const { setImmediate: tick, setTimeout: delay } = require('node:timers/promises'
 const { test } = require('node:test')
 const { makeRunner, makeWorkspaceLifecycle, probe } = require('../processes.cjs')
 
+test('preview includes overlapping registrations and a changed active set requires confirmation before any stop', async () => {
+  const running = new Set()
+  const events = []
+  const lifecycle = makeWorkspaceLifecycle({
+    getWorkingDirectory: id => id === 3 ? '/other' : '/work/app',
+    isActive: id => running.has(id),
+    stop: async id => { events.push(`stop ${id}`); running.delete(id) },
+    getStatus: () => Object.fromEntries([...running].map(id => [id, { status: 'running' }])),
+  })
+  for (const id of [1, 2, 3]) {
+    await lifecycle.start({ id, path: id === 1 ? '/work' : '/work/app' }, { id, name: `App ${id}` }, () => running.add(id))
+  }
+  const belongs = async directory => directory === '/work/app'
+  const apply = async () => {
+    events.push('apply')
+    return { output: 'Switched' }
+  }
+  const beforeStop = ids => events.push(['before', ...ids])
+  assert.deepEqual(await lifecycle.previewSwitch(belongs), [{ id: 1, name: 'App 1' }, { id: 2, name: 'App 2' }])
+  for (const expectedIds of [[], [1], [1, 1], [1, 3], [1, 2, 3], ['1', 2]]) {
+    await assert.rejects(lifecycle.switchRepository(belongs, apply, { expectedIds, beforeStop }), /affected services changed/)
+  }
+  assert.deepEqual(events, [])
+  await assert.rejects(lifecycle.switchRepository(belongs, apply, {
+    beforeStop: () => { throw new Error('Cancelled') }, expectedIds: [2, 1],
+  }), /Cancelled/)
+  assert.deepEqual(events, [])
+  await lifecycle.switchRepository(belongs, apply, { expectedIds: [2, 1], beforeStop })
+  assert.deepEqual(events, [['before', 1, 2], 'stop 1', 'stop 2', 'apply'])
+  assert.deepEqual([...running], [3, 1, 2])
+  await assert.rejects(lifecycle.switchRepository(belongs, async () => { throw new Error('Unknown checkout') }), /Paused for review/)
+  assert.deepEqual([...running], [3])
+})
+
+test('launch changes or unsafe manifests pause only affected services, without reading scripts into diagnostics', async t => {
+  const root = await fs.realpath(await fs.mkdtemp(path.join(tmpdir(), 'boetheos-relaunch-')))
+  const runner = makeRunner()
+  const lifecycle = makeWorkspaceLifecycle(runner)
+  t.after(async () => {
+    await runner.stopAll()
+    await fs.rm(root, { recursive: true, force: true })
+  })
+  const apps = []
+  const names = ['Script', 'Command', 'Port', 'Boundary', 'Oversize', 'Link', 'Stable']
+  for (const [index, name] of names.entries()) {
+    const folder = path.join(root, name)
+    await fs.mkdir(folder)
+    const app = { id: index + 1, name, command: 'npm run dev', port: null, path: folder }
+    apps.push(app)
+    const padding = name === 'Oversize' ? ' '.repeat(1024 * 1024) : ''
+    await fs.writeFile(path.join(folder, 'package.json'), padding + '{"scripts":{"dev":"original"}}')
+    await lifecycle.start({ id: 1, path: root }, app, () => runner.startExecutable(app, root, {
+      file: process.execPath, args: ['-e', 'setInterval(() => {}, 1000)'],
+    }))
+  }
+  const original = apps.map(app => runner.getRun(app.id).generation)
+  let checkout = false
+  await assert.rejects(lifecycle.switchRepository(directory => !checkout || directory !== apps[3].path, async () => {
+    checkout = true
+    await fs.writeFile(path.join(apps[0].path, 'package.json'), '{"scripts":{"dev":"secret-marker"}}')
+    apps[1].command = 'npm run secret-marker'
+    apps[2].port = 8123
+    const linked = path.join(apps[5].path, 'package.json')
+    await fs.unlink(linked)
+    if (process.platform === 'win32') await fs.link(path.join(apps[1].path, 'package.json'), linked)
+    else await fs.symlink(path.join(apps[6].path, 'package.json'), linked)
+    return { output: 'Switched' }
+  }), error => {
+    assert.match(error.message, /Startup requested for 1[\s\S]*Paused for review: Script, Command, Port, Boundary, Oversize, Link/)
+    assert.doesNotMatch(error.message, /secret-marker/)
+    return true
+  })
+  for (const [index, app] of apps.entries()) {
+    const current = runner.getRun(app.id)
+    assert.equal(current.generation === original[index], app.name !== 'Stable')
+    assert.equal(runner.isActive(app.id), app.name === 'Stable')
+    assert.doesNotMatch(JSON.stringify(runner.getLogs(app.id)), /secret-marker/)
+  }
+})
+
+test('a late script change and port takeover during checkout cannot launch replacements', async t => {
+  const root = await fs.realpath(await fs.mkdtemp(path.join(tmpdir(), 'boetheos-restart-race-')))
+  const runner = makeRunner()
+  const lifecycle = makeWorkspaceLifecycle(runner)
+  const listener = createServer()
+  t.after(async () => {
+    if (listener.listening) listener.close()
+    await runner.stopAll()
+    await fs.rm(root, { recursive: true, force: true })
+  })
+  await new Promise(resolve => listener.listen(0, '127.0.0.1', resolve))
+  const port = listener.address().port
+  await new Promise(resolve => listener.close(resolve))
+  const manifest = path.join(root, 'package.json')
+  await fs.writeFile(manifest, '{"scripts":{"dev":"original"}}')
+  for (const app of [
+    { id: 1, path: root, name: 'Script', command: 'npm run dev', port: null },
+    { id: 2, path: root, name: 'Listener', command: 'php artisan serve', port },
+  ]) {
+    await lifecycle.start({ id: 1, path: root }, app, async previousDirectory => {
+      if (previousDirectory && app.id === 1) await fs.writeFile(manifest, '{"scripts":{"dev":"replacement"}}')
+      return runner.startExecutable(app, root, { file: process.execPath, args: ['-e', 'setInterval(() => {}, 1000)'] })
+    })
+  }
+  await assert.rejects(lifecycle.switchRepository(() => true, async () => {
+    await new Promise(resolve => listener.listen(port, '127.0.0.1', resolve))
+    return { output: 'Switched' }
+  }), /Could not restart: Script, Listener/)
+  assert.equal(runner.getRun(1).pid, null)
+  assert.match(runner.getStatus()[1].message, /Launch settings changed/)
+  assert.equal(runner.getRun(2).pid, null)
+  assert.equal(runner.getStatus()[2].reason, 'port-in-use')
+  assert.equal(listener.listening, true)
+})
+
 test('overlapping roots, old portless IDs and restarts share one Next server without blocking other processes', async (t) => {
   const root = await fs.realpath(await fs.mkdtemp(path.join(tmpdir(), 'boetheos-next-run-')))
   const runner = makeRunner()

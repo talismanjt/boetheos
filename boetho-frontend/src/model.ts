@@ -21,8 +21,11 @@ export type Workspace = {
 export type Discovery = {
   name: string
   path: string
+  environment?: Array<{ folder: string; hint: string }>
   applications: Array<ApplicationFields & {
     scripts?: string[]
+    portKind?: 'next' | 'vite' | 'laravel' | 'reverb' | 'fixed'
+    defaultPort?: number
     conflict?: string
     nextPortSource?: 'script' | 'suggested'
     savedNext?: { id: number; name: string; command: string; port: number | null; workspace: string }

@@ -5,7 +5,7 @@ const os = require('node:os')
 const path = require('node:path')
 const { execFileSync } = require('node:child_process')
 const { setTimeout: delay } = require('node:timers/promises')
-const { getGitSnapshot, getGitTrackingStatus, runGitAction } = require('../git-workflow.cjs')
+const { getGitSnapshot, getGitTrackingStatus, repositoryMatcher, runGitAction } = require('../git-workflow.cjs')
 const { makeRunner, makeWorkspaceLifecycle } = require('../processes.cjs')
 
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
@@ -298,6 +298,8 @@ test('Git branch switch restarts only active services in the selected working tr
   await Promise.all([start(1, 'Web', service), start(2, 'Nested', nested), start(3, 'Sibling', sibling), start(4, 'Manual', service)])
   await lifecycle.stop(4)
   const [main, nestedRun, siblingRun] = await Promise.all([output(1, 'main'), output(2, 'nested'), output(3, 'sibling')])
+  const belongs = await repositoryMatcher(workspace, service)
+  assert.deepEqual(await lifecycle.previewSwitch(belongs), [{ id: 1, name: 'Web' }])
   const initial = await snapshot()
   assert.match((await change(initial, 'main')).output, /Already on main/)
   await fs.writeFile(path.join(project, 'untracked.txt'), 'Keep my changes\n')
@@ -310,12 +312,15 @@ test('Git branch switch restarts only active services in the selected working tr
   await fs.writeFile(localConfig, 'local configuration\n')
   await assert.rejects(change(await snapshot(), 'tracks-config'), /would be overwritten[\s\S]*Current checkout: main/)
   assert.equal(await fs.readFile(localConfig, 'utf8'), 'local configuration\n')
+  const restored = await output(1, 'main')
+  assert.notEqual(restored, main)
 
   const otherTree = path.join(parent, 'other-worktree')
   git(project, 'worktree', 'add', otherTree, 'feature')
-  await assert.rejects(change(await snapshot(), 'feature'), /already (?:used by|checked out at) worktree[\s\S]*Startup requested[\s\S]*Current checkout: main/)
-  const restored = await output(1, 'main')
-  assert.notEqual(restored, main)
+  assert.equal(await belongs(otherTree), false)
+  const beforeConflict = runner.getRun(1)
+  await assert.rejects(change(await snapshot(), 'feature'), /already checked out in another worktree[\s\S]*Current checkout: main/)
+  assert.equal(runner.getRun(1).generation, beforeConflict.generation)
   git(project, 'worktree', 'remove', otherTree)
 
   const switched = await change(await snapshot(), 'feature')
@@ -326,9 +331,68 @@ test('Git branch switch restarts only active services in the selected working tr
   assert.equal(await output(3, 'sibling'), siblingRun)
   assert.equal(runner.getStatus()[4].status, 'stopped')
 
-  await assert.rejects(change(await snapshot(), 'removed-service'), /Could not restart: Web[\s\S]*Current checkout: removed-service/)
+  await assert.rejects(change(await snapshot(), 'removed-service'), /Paused for review: Web[\s\S]*Current checkout: removed-service/)
   assert.equal((await snapshot()).branch, 'removed-service')
-  assert.equal(runner.getStatus()[1].status, 'failed')
+  assert.equal(runner.getStatus()[1].status, 'stopped')
+})
+
+test('only a verified unchanged checkout restores services after a partial stop or moved ref', async (t) => {
+  const { workspace, project, snapshot } = await fixture(t)
+  git(project, 'branch', 'feature')
+  git(project, 'commit', '--allow-empty', '-m', 'Advance main')
+  const state = await snapshot()
+  const ref = 'refs/heads/feature'
+  const target = state.branches.find(item => item.ref === ref).hash
+  const request = { revision: state.revision, action: 'switch', ref, target }
+  const running = new Set()
+  const launches = []
+  let failStop = true
+  const lifecycle = makeWorkspaceLifecycle({
+    getWorkingDirectory: () => project,
+    isActive: id => running.has(id),
+    stop: async id => {
+      if (failStop && id === 2) throw new Error('Could not stop')
+      running.delete(id)
+    },
+    getStatus: () => Object.fromEntries([...running].map(id => [id, { status: 'running' }])),
+  })
+  for (const id of [1, 2]) {
+    await lifecycle.start({ id, path: id === 1 ? workspace : project }, { id, name: `App ${id}` }, () => {
+      running.add(id)
+      launches.push(id)
+    })
+  }
+  function change(beforeStop) {
+    return runGitAction(workspace, project, request, (belongs, apply) =>
+      lifecycle.switchRepository(belongs, apply, { expectedIds: [2, 1], beforeStop }))
+  }
+  await assert.rejects(change(), /Could not stop App 2[\s\S]*Startup requested for 1/)
+  assert.deepEqual(launches, [1, 2, 1])
+  assert.equal((await snapshot()).branch, 'main')
+
+  failStop = false
+  await assert.rejects(change(() => git(project, 'update-ref', ref, state.head, target)), /reference moved[\s\S]*Startup requested for 2/)
+  assert.deepEqual(launches, [1, 2, 1, 1, 2])
+  git(project, 'update-ref', ref, target, state.head)
+  await assert.rejects(change(() => git(project, 'switch', '-c', 'external')), /state changed during shutdown[\s\S]*Paused for review: App 1, App 2/)
+  assert.equal((await snapshot()).branch, 'external')
+  assert.equal(running.size, 0)
+  assert.deepEqual(launches, [1, 2, 1, 1, 2])
+})
+
+test('a successful Git command must still leave the requested branch at the reviewed commit', async (t) => {
+  const { project, snapshot, act } = await fixture(t)
+  git(project, 'branch', 'feature')
+  const state = await snapshot()
+  const hooks = path.join(project, '.git', 'hooks')
+  await fs.mkdir(hooks, { recursive: true })
+  git(project, 'config', 'core.hooksPath', hooks)
+  await fs.writeFile(path.join(hooks, 'post-checkout'), '#!/bin/sh\ngit commit -q --allow-empty -m "Advance during checkout"\n', { mode: 0o700 })
+  await assert.rejects(act(state, { action: 'switch', ref: 'refs/heads/feature', target: state.head }),
+    /Could not verify the selected branch[\s\S]*Current checkout: feature/)
+  const actual = await snapshot()
+  assert.equal(actual.branch, 'feature')
+  assert.notEqual(actual.head, state.head)
 })
 
 test('service mutations cannot race a branch switch after its shutdown phase', async () => {
