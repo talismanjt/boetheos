@@ -1,5 +1,25 @@
 import type { DatabaseEngine } from './database-presets'
 
+export type ProcessStatus = {
+  status: 'starting' | 'running' | 'stopped' | 'failed' | 'conflict'
+  message?: string
+  reason?: 'duplicate' | 'missing-tool' | 'port-in-use' | 'reserved' | 'port-mismatch' | 'slow' | 'early-exit'
+  ownerId?: number
+  port?: number | null
+}
+
+export type NextDevReview = {
+  port: number
+  command: string
+  source: 'script' | 'command' | 'suggested'
+  busy: boolean
+}
+
+export type ServiceBridge = {
+  reviewNextDev: (root: string, folder: string, command: string, port: number | null) => Promise<NextDevReview | null>
+  freePort: (id: number, port: number) => Promise<boolean>
+}
+
 export type ConnectionInput = {
   engine: DatabaseEngine
   database: string

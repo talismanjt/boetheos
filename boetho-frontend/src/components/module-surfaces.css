@@ -128,15 +128,30 @@
 .workbench .application-table thead th:nth-child(4) { width: clamp(110px, 17cqi, 210px); }
 .workbench .application-table thead th:last-child { width: 166px; }
 .workbench .application-table tr[data-selected] { height: 60px; }
-.workbench .application-table tr[data-selected='true'] { background: var(--surface-selection); }
-.workbench .application-table tr[data-selected='true'] > td:first-child { box-shadow: inset 3px 0 var(--ring); }
+.workbench .application-table tr[data-selected='true'],
+.workbench .application-table tr[data-selected='true'] + .service-detail { background: var(--surface-selection); }
 .workbench .application-table .port { color: var(--foreground); font-size: 12px; }
 .workbench .application-table .application-label { font-weight: 400; }
 .workbench .application-name:hover strong { text-decoration: underline; text-underline-offset: 3px; }
-.workbench .application-issue { font-size: 11px; line-height: 1.45; }
+.workbench .service-detail { height: auto; }
+.workbench .service-detail > td {
+  padding: 0 var(--surface-inset, 16px) 12px;
+  border-top: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: left;
+  color: var(--muted-foreground);
+}
+.workbench .service-detail > td > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.workbench .service-detail > td > div > span { flex: 1 1 220px; overflow-wrap: anywhere; }
+.workbench .service-detail button { scroll-margin-block: 10px; }
 .workbench .application-table .status { font-size: 12px; font-weight: 500; }
 .workbench .application-table .status.stopped { color: var(--muted-foreground); }
-.workbench .application-table .status.conflict ~ button { display: flex; margin-top: 6px; }
 .workbench .application-table .application-actions { gap: 4px; }
 .workbench .application-table .application-actions [data-slot='button'] { width: 32px; height: 32px; }
 .workbench .application-table .application-run { margin: 0; }
@@ -146,6 +161,7 @@
   border-color: color-mix(in srgb, var(--primary) 36%, var(--border));
   color: var(--accent-foreground);
 }
+.workbench .application-table tr[data-selected='false']:has(+ .service-detail + .application-action-row:not([hidden])),
 .workbench .application-table tr:has(+ .application-action-row:not([hidden])):not([data-selected='true']),
 .workbench .application-table .application-action-row > td {
   background: var(--surface-header);

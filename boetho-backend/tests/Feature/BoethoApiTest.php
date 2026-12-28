@@ -89,6 +89,20 @@ class BoethoApiTest extends TestCase
         $this->assertDatabaseHas('managed_applications', ['id' => $application->id]);
     }
 
+    public function test_manual_creation_allows_identical_portless_queue_workers(): void
+    {
+        $workspace = Workspace::factory()->create();
+        $this->verifyDesktop();
+        $url = "/api/workspaces/{$workspace->id}/applications";
+        $worker = ['name' => 'Worker', 'path' => $workspace->path, 'command' => 'php artisan queue:work'];
+
+        $first = $this->postJson($url, $worker)->assertCreated()->json('application.id');
+        $second = $this->postJson($url, $worker)->assertCreated()->json('application.id');
+
+        $this->assertNotSame($first, $second);
+        $this->assertSame(2, $workspace->applications()->where($worker)->whereNull('port')->count());
+    }
+
     public function test_configured_ports_are_unique_across_the_local_catalog(): void
     {
         $first = Workspace::factory()->create();
@@ -102,9 +116,12 @@ class BoethoApiTest extends TestCase
 
         $secondApplication = $this->postJson("/api/workspaces/{$second->id}/applications", $fields)
             ->assertCreated()->assertJsonPath('application.port', null)->json('application.id');
-        $this->patchJson("/api/applications/{$secondApplication}", ['port' => 5173])
+        $this->patchJson("/api/applications/{$secondApplication}", ['name' => 'Conflicting edit', 'port' => 5173])
             ->assertUnprocessable()->assertJsonValidationErrors('port');
+        $this->assertDatabaseHas('managed_applications', ['id' => $secondApplication, ...$fields, 'port' => null]);
         $this->patchJson("/api/applications/{$firstApplication->id}", ['port' => 5173])
+            ->assertOk()->assertJsonPath('application.port', 5173);
+        $this->patchJson("/api/applications/{$firstApplication->id}", ['name' => 'Renamed frontend'])
             ->assertOk()->assertJsonPath('application.port', 5173);
         $this->patchJson("/api/applications/{$firstApplication->id}", ['port' => null])
             ->assertOk()->assertJsonPath('application.port', null);

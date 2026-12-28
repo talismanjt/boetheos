@@ -52,6 +52,19 @@
 .workspace-scan-service-details .mono, .workspace-scan-added { font-size: 11px; color: var(--muted-foreground); }
 .workspace-scan-service.blocked { background: var(--workbench); }
 .workspace-scan-port { padding: 2px 6px; border-radius: 5px; background: var(--secondary); color: var(--muted-foreground); font-size: 11px; }
+.workspace-scan-port > span { font-family: var(--font-sans); }
+.scan-review { grid-column: 2 / -1; justify-self: start; }
+.next-port-review {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--foreground);
+  font-size: 13px;
+}
+.next-port-review > div { flex: 1 1 240px; min-width: 0; }
+.next-port-review:has(> div:empty) { position: absolute; width: 1px; height: 1px; overflow: hidden; }
+.next-port-review code { display: block; margin-top: 4px; font-size: 12px; overflow-wrap: anywhere; }
 .workspace-scan-hint, .workspace-scan-empty p { color: var(--muted-foreground); font-size: 12px; }
 .workspace-scan-empty, .workspace-scan-loading { padding-block: 14px; }
 .workspace-scan-empty svg { width: 20px; margin-right: 5px; color: var(--muted-foreground); }

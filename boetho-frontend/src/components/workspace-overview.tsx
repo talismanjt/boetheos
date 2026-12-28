@@ -1,15 +1,8 @@
 import { CircleAlert, CirclePlay, Network, Server } from 'lucide-react'
 import type { Application, ProcessStatus, Workspace } from '../model'
+import { serviceLabel, stateLabels } from '../workspace-view'
 import { Button } from './ui/button'
 import './workspace-overview.css'
-
-const stateLabels = {
-  running: 'Running',
-  starting: 'Starting',
-  stopped: 'Stopped',
-  failed: 'Failed',
-  conflict: 'Port in use',
-} as const
 
 const serviceTypes = ['Laravel HTTP', 'Queue worker', 'Reverb', 'JavaScript script', 'Other command'] as const
 
@@ -61,7 +54,7 @@ export function WorkspaceOverview({ applications, workspace, status, loaded, onS
     types.set(type, (types.get(type) ?? 0) + 1)
   }
 
-  const attentionCount = totals.failed + totals.conflict
+  const attentionCount = totals.failed + totals.conflict + applications.filter(app => status[app.id]?.reason === 'slow').length
   const metrics = [
     { label: 'Services', count: applications.length, Icon: Server, tone: 'neutral' },
     { label: 'Running', count: totals.running, Icon: CirclePlay, tone: 'running' },
@@ -111,7 +104,7 @@ export function WorkspaceOverview({ applications, workspace, status, loaded, onS
                 <li className="overview-port-item" key={app.id}>
                   <span className="overview-port-icon" aria-hidden="true"><Server size={16} /></span>
                   <span className="overview-port-name">{app.name}</span>
-                  <span className="overview-port-state" data-state={state}>{stateLabels[state]}</span>
+                  <span className="overview-port-state" data-state={state}>{serviceLabel(status[app.id])}</span>
                   <code className="overview-port-number">:{app.port}</code>
                 </li>
               )

@@ -90,14 +90,6 @@
 }
 .application-action-row [data-slot='button'] svg { width: 15px; height: 15px; }
 .application-action-row + tr:not(.application-action-row) > * { border-top-color: var(--border); }
-.application-issue {
-  display: block;
-  margin-top: 4px;
-  color: var(--muted-foreground);
-  font-size: 10px;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
 
 @media (max-width: 820px) {
   .application-table th:nth-child(4) { width: 86px; }

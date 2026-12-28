@@ -4,8 +4,114 @@ const { tmpdir } = require('node:os')
 const { createServer } = require('node:net')
 const path = require('node:path')
 const { test } = require('node:test')
-const { discover, inside } = require('../workspaces.cjs')
+const { discover, inside, nextDevelopment, prepareApplications } = require('../workspaces.cjs')
 const { portOpen } = require('../processes.cjs')
+
+test('Next dev suggests a fixed port, preserves declared flags and leaves wrappers and previews alone', async (t) => {
+  const root = await fs.mkdtemp(path.join(tmpdir(), 'boetheos-next-'))
+  t.after(() => fs.rm(root, { recursive: true, force: true }))
+  for (const [manager, dev, command, port] of [
+    ['npm', 'next dev --turbopack', 'npm run dev -- --port 3000', 3000],
+    ['pnpm', 'next dev', 'pnpm run dev --port 3000', 3000],
+    ['yarn', 'next dev -H localhost -p 4011', 'yarn run dev', 4011],
+    ['bun', 'next dev --port=4022 --webpack', 'bun run dev', 4022],
+    ['npm', 'next start', 'npm run dev', null],
+    ['npm', 'next dev && node finish.js', 'npm run dev', null],
+    ['pnpm', 'next dev ./other', 'pnpm run dev', null],
+    ['pnpm', 'next dev --port $PORT', 'pnpm run dev', null],
+  ]) {
+    await fs.writeFile(path.join(root, 'package.json'), JSON.stringify({ packageManager: manager + '@1', scripts: { dev } }))
+    const { applications: [app] } = await discover(root, { portIsBusy: async (value) => value === 3000 })
+    assert.equal(app.command, command, dev)
+    assert.equal(app.port, port, dev)
+    if (port === 3000) assert.match(app.conflict, /3000.*listening/)
+    else assert.equal(app.conflict, undefined)
+  }
+})
+
+test('review reads simple scripts without execution and respects the manifest boundary', async (t) => {
+  const root = await fs.mkdtemp(path.join(tmpdir(), 'boetheos-review-'))
+  t.after(() => fs.rm(root, { recursive: true, force: true }))
+  const file = path.join(root, 'package.json')
+  await fs.writeFile(file, JSON.stringify({ scripts: { dev: 'next dev --turbo', start: 'next start', worker: 'node worker.js' } }))
+  assert.equal((await nextDevelopment(root, 'pnpm dev', 3020)).command, 'pnpm dev --port 3020')
+  assert.equal((await nextDevelopment(root, 'npm run dev -- --port 3050')).port, 3050)
+  assert.equal((await nextDevelopment(root, 'next dev --turbopack -p 3100')).port, 3100)
+  for (const command of ['npm run start', 'yarn worker', 'npm run dev || true', 'pnpm run dev\nnext dev', 'next dev --port 0']) {
+    assert.equal(await nextDevelopment(root, command), null, command)
+  }
+  await fs.writeFile(file, JSON.stringify({ scripts: { dev: 'next dev' }, padding: ' '.repeat(1024 * 1024) }))
+  assert.equal(await nextDevelopment(root, 'pnpm run dev'), null)
+  await fs.rename(file, path.join(root, 'external'))
+  await fs.writeFile(path.join(root, 'external'), '{"scripts":{"dev":"next dev"}}')
+  await fs.symlink('external', file, 'file')
+  assert.equal(await nextDevelopment(root, 'pnpm run dev'), null)
+})
+
+test('serialized saves reuse Next dev on import and reject duplicate creates and partial edits across roots', async (t) => {
+  const root = await fs.realpath(await fs.mkdtemp(path.join(tmpdir(), 'boetheos-saves-')))
+  t.after(() => fs.rm(root, { recursive: true, force: true }))
+  const web = path.join(root, 'web')
+  await fs.mkdir(web)
+  await fs.symlink(web, path.join(root, 'alias'), 'junction')
+  await fs.writeFile(path.join(web, 'package.json'), '{"scripts":{"dev":"next dev","start":"next start"}}')
+  const saved = { id: 1, name: 'Member portal', command: 'pnpm run dev', path: web, port: null }
+  const worker = { id: 2, name: 'Worker', command: 'php artisan queue:listen', path: web, port: null }
+  const workspaces = [{ id: 1, name: 'Parent', path: root, applications: [saved, worker] }]
+  const candidate = { name: 'Web', path: path.join(root, 'alias'), command: 'npm run dev -- --port 3000', port: 3000 }
+  const other = { ...candidate, path: web, command: 'pnpm run start', port: 3020 }
+  const batch = await prepareApplications([], root, [candidate, { ...candidate, path: web }], { importing: true })
+  assert.deepEqual(batch, [{ ...candidate, path: web }])
+  assert.deepEqual(await prepareApplications(workspaces, root, [candidate, other], { importing: true }), [other])
+  await assert.rejects(prepareApplications(workspaces, web, [{ ...candidate, path: web }]), /Member portal/)
+  await assert.rejects(prepareApplications(workspaces, root, [{ command: 'pnpm dev' }], { editingId: 2 }), /Member portal/)
+  assert.deepEqual(await prepareApplications(workspaces, root, [candidate], { editingId: 1 }), [{ ...candidate, path: web }])
+  assert.deepEqual(await prepareApplications(workspaces, root, [{ name: 'Renamed' }], { editingId: 1 }), [{ name: 'Renamed' }])
+  for (const port of [null, 3000, 3021]) {
+    await assert.rejects(prepareApplications([], root, [{ ...candidate, command: 'npm run dev', port }]), /Review the Next.js/)
+  }
+  await assert.rejects(prepareApplications(workspaces, root, [{ port: 3000 }], { editingId: 1 }), /Review the Next.js/)
+  await assert.rejects(prepareApplications([], root, [{ ...candidate, port: 3001 }]), /expected port 3000/)
+  await fs.writeFile(path.join(web, 'package.json'), '{"scripts":{"dev":"next dev -p 3567"}}')
+  const declared = { ...candidate, command: 'npm run dev', port: 3567 }
+  assert.deepEqual(await prepareApplications([], root, [declared]), [{ ...declared, path: web }])
+  await assert.rejects(prepareApplications([], root, [{ ...declared, port: 3000 }]), /expected port 3567/)
+  assert.deepEqual(await prepareApplications(workspaces, root, [worker]), [worker])
+  assert.equal(saved.port, null)
+  assert.equal(saved.command, 'pnpm run dev')
+})
+
+test('review keeps both legacy rows and reserves only the configured port on rescan', async (t) => {
+  const root = await fs.realpath(await fs.mkdtemp(path.join(tmpdir(), 'boetheos-review-pair-')))
+  t.after(() => fs.rm(root, { recursive: true, force: true }))
+  const web = path.join(root, 'a-web')
+  const sibling = path.join(root, 'b-web')
+  for (const folder of [web, sibling]) {
+    await fs.mkdir(folder)
+    await fs.writeFile(path.join(folder, 'package.json'), '{"scripts":{"dev":"next dev"}}')
+  }
+  const legacy = { id: 1, path: web, name: 'Legacy', command: 'npm run dev', port: null }
+  const original = { ...legacy, id: 2, name: 'Original' }
+  const catalog = [
+    { name: 'Nested', path: web, applications: [legacy] },
+    { name: 'Workspace', path: root, applications: [original] },
+  ]
+  const reviewed = { command: 'npm run dev -- --port 3080', port: 3080 }
+  await assert.rejects(prepareApplications(catalog, root, [{ ...reviewed, path: web }]), /already saved/)
+  assert.deepEqual(await prepareApplications(catalog, root, [reviewed], { editingId: 2 }), [reviewed])
+  assert.equal(legacy.port, null)
+  assert.equal(original.port, null)
+  catalog[1].applications[0] = { ...original, ...reviewed }
+  await assert.rejects(prepareApplications(catalog, web, [
+    { command: 'npm run dev -- --port 3081', port: 3081 },
+  ], { editingId: 1 }), /Original/)
+  const { applications: [saved, other] } = await discover(root, { workspaces: catalog, reservedPorts: [3080] })
+  assert.equal(saved.savedNext.id, 2)
+  assert.equal(saved.savedNext.port, 3080)
+  assert.equal(saved.savedNext.command, reviewed.command)
+  assert.equal(other.port, 3000)
+  assert.equal(other.conflict, undefined)
+})
 
 test('discovery labels frontend and backend services and allocates distinct listening ports', async (context) => {
   const root = await fs.mkdtemp(path.join(tmpdir(), 'boetheos-discovery-'))

@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { CircleAlert, Folder, LoaderCircle, Server } from 'lucide-react'
-import type { ApplicationFields, Discovery, Workspace } from '../model'
+import type { Application, ApplicationFields, Discovery, ProcessStatus, Workspace } from '../model'
 import { errorText } from '../model'
-import { sameDiscovery } from '../workspace-view'
+import { sameDiscovery, working } from '../workspace-view'
 import { Modal } from './dialog'
 import { Button } from './ui/button'
 import './workspace-scan-dialog.css'
@@ -15,7 +15,12 @@ export type WorkspaceScan =
   | { path: string; status: 'failed'; error: string }
   | { path: string; status: 'ready'; result: Discovery }
 
-function ServicePreview({ result, existing, onSave, onClose, busy, setBusy }: {
+type ReviewProps = {
+  status: Record<string, ProcessStatus>
+  onReview: (application: Application) => void
+}
+
+function ServicePreview({ result, existing, onSave, onClose, busy, setBusy, status, onReview }: ReviewProps & {
   result: Discovery
   existing?: Workspace
   onSave: (result: Discovery, selected: ApplicationFields[]) => Promise<void>
@@ -25,7 +30,7 @@ function ServicePreview({ result, existing, onSave, onClose, busy, setBusy }: {
 }) {
   const services = result.applications.map((service) => ({
     ...service,
-    alreadyAdded: existing?.applications.some((application) => sameDiscovery(application, service)),
+    alreadyAdded: Boolean(service.savedNext) || existing?.applications.some((application) => sameDiscovery(application, service)),
   }))
   const available = services.flatMap((service, index) => service.alreadyAdded || service.conflict ? [] : [index])
   const bulkSelection = available.slice(0, importLimit)
@@ -37,6 +42,7 @@ function ServicePreview({ result, existing, onSave, onClose, busy, setBusy }: {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (busy) return
     setBusy(true)
     setError('')
     try {
@@ -65,7 +71,11 @@ function ServicePreview({ result, existing, onSave, onClose, busy, setBusy }: {
           </div>
           <ul className="workspace-scan-services" aria-label="Detected services">
             {services.map((service, index) => {
-              const note = service.alreadyAdded ? 'Already added' : service.conflict
+              const saved = service.savedNext
+              const portless = saved?.port === null ? existing?.applications.find(app => app.id === saved.id) : undefined
+              const preview = saved?.port != null ? saved : service
+              const note = saved ? `Already added as “${saved.name}” in ${saved.workspace}${saved.port ? '' : ' without a port'}.`
+                : service.alreadyAdded ? 'Already added' : service.conflict
               const relative = service.path.slice(result.path.length).replace(/^[/\\]/, '')
               return (
                 <li className={note ? 'workspace-scan-service blocked' : 'workspace-scan-service'} key={JSON.stringify([service.path, service.name, service.command])}>
@@ -73,7 +83,7 @@ function ServicePreview({ result, existing, onSave, onClose, busy, setBusy }: {
                     id={'scan-service-' + index}
                     type="checkbox"
                     aria-label={'Add ' + service.name}
-                    aria-describedby={note ? 'scan-note-' + index : undefined}
+                    aria-describedby={`scan-command-${index} scan-port-${index}${note ? ` scan-note-${index}` : ''}`}
                     checked={!note && selected.has(index)}
                     disabled={Boolean(note) || busy || (selection.length >= importLimit && !selected.has(index))}
                     onChange={(event) => {
@@ -89,16 +99,24 @@ function ServicePreview({ result, existing, onSave, onClose, busy, setBusy }: {
                   <label className="workspace-scan-service-details" htmlFor={'scan-service-' + index}>
                     <strong>{service.name}</strong>
                     <small className="mono" title={service.path}>{relative || 'Workspace root'}</small>
-                    <code className="mono" title={service.command}>{service.command}</code>
+                    <code id={'scan-command-' + index} className="mono" title={preview.command}>{preview.command}</code>
                     {note && <span id={'scan-note-' + index} className={service.alreadyAdded ? 'workspace-scan-added' : 'workspace-scan-warning'}>{note}</span>}
                   </label>
-                  <span className="workspace-scan-port mono">{service.port === null ? 'No port set' : ':' + service.port}</span>
+                  <span id={'scan-port-' + index} className="workspace-scan-port mono">
+                    {service.nextPortSource && <span>{saved?.port ? 'Saved' : service.nextPortSource === 'script' ? 'Declared' : 'Suggested'} </span>}
+                    {preview.port === null ? 'No port set' : ':' + preview.port}
+                  </span>
+                  {portless && !working(status[portless.id]) && (
+                    <Button type="button" size="sm" className="scan-review" variant="outline" disabled={busy}
+                      aria-label={`Review saved service ${portless.name}`}
+                      onClick={() => onReview(portless)}>Review saved service</Button>
+                  )}
                 </li>
               )
             })}
           </ul>
           <p className="workspace-scan-hint">{conflicts
-            ? 'To use a service with a port conflict, open the workspace and edit its settings under Add service.'
+            ? 'Open the workspace, then choose Services → Add service to review a busy port.'
             : 'Imported services stay stopped until you start them.'}</p>
           {available.length > importLimit && <p className="workspace-scan-hint">Add up to 2,000 services at a time. Scan again to add more.</p>}
         </>
@@ -122,7 +140,7 @@ function ServicePreview({ result, existing, onSave, onClose, busy, setBusy }: {
   )
 }
 
-export function WorkspaceScanDialog({ scan, existing, onRetry, onSave, onClose }: {
+export function WorkspaceScanDialog({ scan, existing, onRetry, onSave, onClose, status, onReview }: ReviewProps & {
   scan: WorkspaceScan
   existing?: Workspace
   onRetry: () => void
@@ -155,7 +173,7 @@ export function WorkspaceScanDialog({ scan, existing, onRetry, onSave, onClose }
             </div>
           </>
         )}
-        {scan.status === 'ready' && <ServicePreview result={scan.result} existing={existing} busy={busy}
+        {scan.status === 'ready' && <ServicePreview result={scan.result} existing={existing} busy={busy} status={status} onReview={onReview}
           setBusy={setBusy} onSave={onSave} onClose={onClose} />}
       </div>
     </Modal>

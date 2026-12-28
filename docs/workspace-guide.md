@@ -30,7 +30,29 @@ Choose **Add workspace** and point it at your project root. Boetheos recognizes 
 
 Use **Start Setup** to start the configured services. While a service is starting or running, the workspace button changes to **Stop Setup**. Start a missing service from its row or use a batch selection. A queue worker can leave the port field blank. Each configured network service needs its own port, and the startup command must use that same port. If another application already owns the port, choose a different one or stop that listener through its own app.
 
-For Next.js, keep one development server per project folder. Set the service port to the port your script actually uses (usually `3000`). Starting a second copy can fail on the `.next/dev` lock even when another port is free.
+For a simple Next.js development script, the scan keeps a declared port or suggests `3000`. Check the command before adding it. For example, a script containing `next dev --turbopack` can run as `pnpm run dev --port 3000` or `npm run dev -- --port 3000`. If the script already declares a port, keep the expected port in sync with the script. A busy suggestion stays at the original port so you can review local login and API addresses before changing it.
+
+**Services → Scan folder** shows saved Next.js servers, including ones in overlapping workspaces. For an older entry with no port, stop it and choose **Review saved service** in its workspace. Check the proposed command, choose **Use port**, then **Save application**. To choose a different port, edit the expected port and check the resulting command. If the port comes from `package.json`, change it there first. Cancelling keeps the existing entry.
+
+If several older entries for one project have no port, use **More actions → Edit service** on the one you want to configure. The other entries stay saved. A rescan shows the configured service and its port. **Start Setup** tries that service first when the entries share a folder.
+
+## Recover a service
+
+Start with the affected row on **Home** or **Services**. You can start that service again from its row while its siblings keep running.
+
+| Status | What to do |
+| --- | --- |
+| **Tool missing** | Check that the named tool is installed and available to your shell. Choose **Retry** on Home. On macOS, a retry can pick up a corrected shell PATH without reopening Boetheos. |
+| **Duplicate** | Choose **View logs** to see the active Next.js server, even in a different workspace. Stop it before starting another entry for that folder. Existing rows stay saved. |
+| **Reserved** | Another Boetheos service or the desktop app needs this port. Review the owner or choose a different port. |
+| **Port in use** | Check the listener and preferably stop it in its own app. **Free port** in Services asks before stopping an identified process. Cancel if you don’t recognize it. |
+| **Check port** | Stop and edit the service so the command and expected port agree. |
+| **Still starting** | After 30 seconds the app shows which port it is waiting for. Check the logs. Monitoring continues, so a slow server can recover on its own. |
+| **Exited early** | The process ended before its port opened. Review its logs, correct the startup problem and try again. |
+
+For a network service, **Running** means a local TCP listener was detected. Check the actual page or API endpoint separately. For a worker without a port it means the process stayed alive. Older recognized Next.js entries use the declared port or `3000` for that run without changing the catalog.
+
+Boetheos guards simple `next dev` commands and recognized package scripts by their real project folder. Complex wrappers, separately started terminals, `next start` previews and parallel workers remain independent. Check those manually if a project reports a lock. Boetheos leaves project lock files alone.
 
 ## Edit environment files
 

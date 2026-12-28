@@ -1,29 +1,28 @@
+import { Fragment } from 'react'
 import { FolderOpen, FolderPlus, Play, Server, Square } from 'lucide-react'
 import type { Application, ProcessStatus, Workspace } from '../model'
+import { serviceDetail, serviceLabel, servicePort } from '../workspace-view'
 import { Button } from './ui/button'
 import './module-home.css'
 
-const stateLabels = {
-  running: 'Running',
-  starting: 'Starting',
-  stopped: 'Stopped',
-  failed: 'Failed',
-  conflict: 'Port in use',
-} satisfies Record<ProcessStatus['status'], string>
-
-function ServiceHealth({ applications, status, onLogs }: {
+function ServiceHealth({ applications, status, onLogs, onRetry, busy }: {
   onLogs: (id: number) => void
+  onRetry: (app: Application) => void
+  busy: boolean
   applications: Application[]
   status: Record<string, ProcessStatus>
 }) {
-  const services = applications.map(({ id, name, port }) => ({
-    id, name,
-    port: Number.isInteger(port) ? port : null,
-    state: status[id]?.status ?? 'stopped',
+  const services = applications.map((app) => ({
+    app,
+    port: servicePort(app.port, status[app.id]),
+    state: status[app.id]?.status ?? 'stopped',
+    detail: serviceDetail(status[app.id], app.port),
+    ownerId: status[app.id]?.ownerId,
+    reason: status[app.id]?.reason,
   }))
   const running = services.filter(({ state }) => state === 'running').length
-  const attention = services.filter(({ state }) => state === 'failed' || state === 'conflict').length
-  const ports = services.filter(({ port }) => port !== null).length
+  const attention = services.filter(({ state, reason }) => state === 'failed' || state === 'conflict' || reason === 'slow').length
+  const ports = applications.filter(({ port }) => Number.isInteger(port)).length
 
   return (
     <section className="home-health" aria-labelledby="home-health-heading">
@@ -41,12 +40,24 @@ function ServiceHealth({ applications, status, onLogs }: {
               <tr><th scope="col">Service</th><th scope="col">Port</th><th scope="col">Status</th></tr>
             </thead>
             <tbody>
-              {services.map(({ id, name, port, state }) => (
-                <tr key={id}>
-                  <th scope="row"><button type="button" title={`View ${name} logs`} aria-label={`View ${name} logs`} onClick={() => onLogs(id)}>{name}</button></th>
-                  <td>{port === null ? <><span aria-hidden="true">—</span><span className="sr-only">Not configured</span></> : <code>:{port}</code>}</td>
-                  <td><span className="home-service-state" data-state={state}>{stateLabels[state]}</span></td>
-                </tr>
+              {services.map(({ app, port, state, detail, ownerId, reason }) => (
+                <Fragment key={app.id}>
+                  <tr>
+                    <th scope="row"><button type="button" id={`home-logs-${app.id}`} title={`View ${app.name} logs`} aria-label={`View ${app.name} logs`} onClick={() => onLogs(app.id)}>{app.name}</button></th>
+                    <td>{port === null ? <><span aria-hidden="true">—</span><span className="sr-only">Not configured</span></> : <code>:{port}</code>}</td>
+                    <td><span className="home-service-state" data-state={state} aria-describedby={detail ? `home-detail-${app.id}` : undefined}>{serviceLabel(status[app.id])}</span></td>
+                  </tr>
+                  {detail && <tr className="service-detail"><td colSpan={3}>
+                    <div>
+                      <span id={`home-detail-${app.id}`}>{detail}</span>
+                      {ownerId && <Button variant="outline" size="sm" aria-label={`View logs for the active service blocking ${app.name}`} onClick={() => onLogs(ownerId)}>View logs</Button>}
+                      {reason === 'missing-tool' && <Button variant="outline" size="sm" disabled={busy} aria-label={`Retry ${app.name}`} onClick={() => {
+                        document.getElementById(`home-logs-${app.id}`)?.focus()
+                        onRetry(app)
+                      }}>Retry</Button>}
+                    </div>
+                  </td></tr>}
+                </Fragment>
               ))}
             </tbody>
           </table>
@@ -65,6 +76,7 @@ export function ModuleHome({
   setupActive,
   setupBusy,
   onLogs,
+  onRetry,
   onAddWorkspace,
   onToggleSetup,
   onManageServices,
@@ -76,6 +88,7 @@ export function ModuleHome({
   setupActive: boolean
   setupBusy: boolean
   onLogs: (id: number) => void
+  onRetry: (app: Application) => void
   onAddWorkspace: () => void
   onToggleSetup: () => void
   onManageServices: () => void
@@ -112,7 +125,7 @@ export function ModuleHome({
         </div>
       </section>
       {workspace && <div className="home-dashboard">
-        <ServiceHealth applications={applications} status={status} onLogs={onLogs} />
+        <ServiceHealth applications={applications} status={status} onLogs={onLogs} onRetry={onRetry} busy={setupBusy} />
         <section className="home-tools" aria-labelledby="home-tools-heading">
           <h2 id="home-tools-heading">Quick actions</h2>
           {shortcuts}

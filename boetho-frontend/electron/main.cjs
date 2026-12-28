@@ -4,7 +4,7 @@ const fs = require('node:fs/promises')
 const { constants } = require('node:fs')
 const { randomBytes } = require('node:crypto')
 const { pathToFileURL } = require('node:url')
-const { discover, inside } = require('./workspaces.cjs')
+const { discover, inside, nextDevelopment, prepareApplications } = require('./workspaces.cjs')
 const processes = require('./processes.cjs')
 const { readEnv, saveEnv, listEnvVariants, readEnvVariant, detectProjectFramework } = require('./env-files.cjs')
 const { createBackendService, findBackendFolder, inspectFolder } = require('./backend-service.cjs')
@@ -210,7 +210,7 @@ handle('request', (route, options) => {
       return workspaceLifecycle.removeService(id, () => request(route, options))
     }
     const { workspaces } = await request('/api/workspaces')
-    const body = { ...options.body }
+    let body = { ...options.body }
     let workspaceId
     if (savingWorkspace) {
       if (body.path !== pickedRoot && !workspaces.some((workspace) => workspace.path === body.path)) {
@@ -219,30 +219,26 @@ handle('request', (route, options) => {
       if (await inside(body.path, body.path) !== body.path) throw new Error('Select this folder again to update its location.')
       if (Array.isArray(body.applications)) {
         if (body.applications.length > 2000) throw new Error('Import at most 2,000 services at a time.')
-        const applications = []
-        for (const application of body.applications) {
-          assertDesktopPort(application?.port)
-          applications.push({ ...application, path: await inside(body.path, application?.path) })
-        }
-        body.applications = applications
+        body.applications = await prepareApplications(workspaces, body.path, body.applications, { importing: true })
+        for (const application of body.applications) assertDesktopPort(application.port)
       }
     } else {
       const id = Number(route.split('/')[3])
       const workspace = workspaces.find((entry) => create ? entry.id === id : entry.applications.some((service) => service.id === id))
       if (!workspace) throw new Error('This service or workspace is unavailable.')
       workspaceId = workspace.id
-      if ('path' in body) {
-        body.path = await inside(workspace.path, body.path)
-        if (update && registeredApplications.get(id)?.application.path !== body.path) {
-          if (sessions.has(workspace.path, id)) throw new Error('Close service terminals before changing its folder.')
-          void databases.disconnect(workspace.path, undefined, id)
-        }
-      }
+      const [prepared] = await prepareApplications(workspaces, workspace.path, [body], { editingId: update ? id : undefined })
+      body = prepared
       assertDesktopPort(body.port)
+      if (update && 'path' in body && registeredApplications.get(id)?.application.path !== body.path) {
+        if (sessions.has(workspace.path, id)) throw new Error('Close service terminals before changing its folder.')
+        void databases.disconnect(workspace.path, undefined, id)
+      }
     }
     const result = await request(route, { ...options, body })
     if (result.application) {
       workspaceEpoch++
+      processes.clearIssue(result.application.id)
       registerApplications(workspaceId, [result.application])
     }
     return result
@@ -251,10 +247,14 @@ handle('request', (route, options) => {
   return saving
 })
 
+function isDesktopPort(port) {
+  return port === backendService.port() || (devURL && port === 5173)
+}
+
 function assertDesktopPort(port) {
   if (port == null) return
   processes.validatePort(port)
-  if (port === backendService.port() || (devURL && port === 5173)) {
+  if (isDesktopPort(port)) {
     throw new Error(`Port ${port} is reserved by Boetheos. Choose a different port.`)
   }
 }
@@ -281,9 +281,16 @@ handle('scan-workspace', async (workspacePath) => {
   reservedPorts.add(backendService.port())
   if (devURL) reservedPorts.add(5173)
   return discover(workspacePath, {
-    reservedPorts,
+    reservedPorts, workspaces,
     portIsBusy: (port) => processes.isPortReserved(port) || processes.portOpen(port),
   })
+})
+handle('review-next-dev', async (workspacePath, projectPath, command, port) => {
+  const folder = await inside(ownedWorkspace(workspacePath), projectPath)
+  const next = await nextDevelopment(folder, command, port)
+  if (!next) return null
+  const busy = processes.isPortReserved(next.port) || await processes.portOpen(next.port)
+  return { ...next, busy }
 })
 for (const [channel, action] of [
   ['read-env', readEnv],
@@ -537,8 +544,23 @@ handle('stop', (applicationId) => {
   if (!registeredApplications.has(applicationId)) throw new Error('This service is unavailable.')
   return workspaceLifecycle.stop(applicationId)
 })
-handle('status', processes.getStatus)
-handle('free-port', (port) => processes.freePort(port))
+handle('status', () => processes.getStatus(isDesktopPort))
+handle('free-port', async (id, port) => {
+  const freed = await processes.freePort(port, {
+    eligible: () => {
+      const state = processes.getStatus(isDesktopPort)[id]
+      return !shuttingDown && !changingBackend && registeredApplications.has(id) &&
+        state?.reason === 'port-in-use' && state.port === port
+    },
+    confirm: (pid) => dialog.showMessageBoxSync(window, {
+      type: 'warning', buttons: ['Cancel', 'Free port'], defaultId: 0, cancelId: 0,
+      message: `Stop process ${pid} on port ${port}?`,
+      detail: 'This can close an application outside Boetheos. Save its work first.',
+    }) === 1,
+  })
+  if (freed) processes.clearIssue(id)
+  return freed
+})
 handle('logs', processes.getLogs)
 handle('check-updates', (projectPath, workspacePath) => getGitTrackingStatus(ownedWorkspace(workspacePath), projectPath))
 handle('open', async (port) => {

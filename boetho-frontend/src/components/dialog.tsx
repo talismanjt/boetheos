@@ -8,19 +8,29 @@ export function Modal({
   title,
   description,
   onClose,
+  returnFocus,
+  focusOnOpen,
   children,
 }: {
   title: string
   description: string
   onClose: () => void
+  returnFocus?: HTMLElement | null
+  focusOnOpen?: () => HTMLElement | null
   children: ReactNode
 }) {
-  const opener = useRef(document.activeElement)
+  const opener = useRef(returnFocus ?? document.activeElement)
   return (
     <Dialog.Root open onOpenChange={(open) => { if (!open) onClose() }}>
       <Dialog.Portal>
         <Dialog.Overlay className="modal-overlay" />
-        <Dialog.Content className="modal" onCloseAutoFocus={(event) => {
+        <Dialog.Content className="modal" onOpenAutoFocus={(event) => {
+          const target = focusOnOpen?.()
+          if (target) {
+            event.preventDefault()
+            target.focus()
+          }
+        }} onCloseAutoFocus={(event) => {
           if (opener.current instanceof HTMLElement && opener.current.isConnected) {
             event.preventDefault()
             opener.current.focus()

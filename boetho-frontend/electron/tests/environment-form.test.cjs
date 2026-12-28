@@ -4,7 +4,7 @@ const {
   environmentSource, mergeEnvironmentSuggestions, parseEnvironment, textareaSource, validEnvironmentVariable,
 } = require('../../src/environment-form.ts')
 const { databaseSuggestions } = require('../../src/database-presets.ts')
-const { commandWithPort, sameDiscovery } = require('../../src/workspace-view.ts')
+const { commandWithPort, sameDiscovery, serviceLabel, serviceDetail, servicePort, startServices } = require('../../src/workspace-view.ts')
 
 test('environment form round-trips BOM, mixed endings, comments, quoting, and opaque multiline values', () => {
   const source = '\uFEFF# file\r\n  export APP_NAME = "hello # world"  # note\nSECRET="first\r\nHIDDEN=not-an-entry\nlast"\r\nEMPTY= # optional\rCUSTOM=unquoted#opaque'
@@ -98,4 +98,55 @@ test('only recognized discovery port flags are synchronized and separate PHP ser
   const changed = { ...app, name: 'Renamed API', port: 8002, command: commandWithPort(php, 8000, 8002) }
   assert.equal(sameDiscovery(changed, app), true)
   assert.equal(sameDiscovery({ name: 'Reverb', path: '/shared', port: 8080, command: reverb }, app), false)
+})
+
+test('Next port edits only rewrite reviewed flags and a rescan recognizes saved server IDs', () => {
+  for (const command of ['pnpm run dev --port 3000', 'npm run dev -- --port 3000', 'next dev -p 3000 --turbo', 'next dev -p "3000"', "next dev --port='3000' --webpack"]) {
+    assert.equal(commandWithPort(command, 3000, 4000), command)
+    assert.equal(commandWithPort(command, 3000, 4000, true), command.replace('3000', '4000'))
+    assert.equal(commandWithPort(command, 2000, 4000, true), command)
+  }
+  const legacy = { id: 5, name: 'Web', path: '/web', command: 'pnpm dev', port: null }
+  const scanned = { ...legacy, path: '/real/web', command: 'pnpm run dev --port 3000', port: 3000, savedNext: { id: 5 } }
+  assert.equal(sameDiscovery(legacy, scanned), true)
+  assert.equal(sameDiscovery({ ...legacy, id: 6 }, scanned), false)
+})
+
+test('status labels separate duplicate, reserved, occupied and process-only services', () => {
+  for (const [reason, label] of [['duplicate', 'Duplicate'], ['port-in-use', 'Port in use'], ['reserved', 'Reserved']]) {
+    assert.equal(serviceLabel({ status: 'conflict', reason }), label)
+  }
+  assert.equal(serviceLabel({ status: 'failed', reason: 'missing-tool' }), 'Tool missing')
+  assert.equal(serviceLabel({ status: 'starting', reason: 'slow' }), 'Still starting')
+  assert.match(serviceDetail({ status: 'running', port: null }), /No port/)
+  assert.equal(serviceDetail({ status: 'running', port: 3000 }), undefined)
+  assert.equal(servicePort(null, { status: 'running', port: 3000 }), 3000)
+  assert.match(serviceDetail({ status: 'running', port: 3000 }, null), /for this run/)
+  assert.equal(servicePort(null, { status: 'stopped', port: 3000 }), null)
+  assert.equal(servicePort(3098, { status: 'stopped', port: 3000 }), 3098)
+})
+
+test('setup launches the configured sibling before an alias and keeps unrelated workers independent on failure', async () => {
+  const web = { id: 1, path: '/alias', port: null }
+  const worker = { id: 2, path: '/api', port: null }
+  const reviewed = { id: 3, path: '/web', port: 3200 }
+  const pending = Promise.withResolvers()
+  const checked = []
+  const attempts = []
+  const results = startServices([web, worker, reviewed, { ...worker, id: 4 }], '/', {
+    async validateProject(root, path) {
+      checked.push(path)
+      return path === '/alias' ? '/web' : path
+    },
+    async start(app) {
+      attempts.push(app.id)
+      if (app.id === reviewed.id) await pending.promise
+    },
+  })
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(checked, ['/alias', '/api', '/web'])
+  assert.deepEqual(attempts, [3, 2, 4])
+  pending.reject(new Error('Launch failed'))
+  assert.deepEqual((await results).map(item => item.status), ['fulfilled', 'fulfilled', 'rejected', 'fulfilled'])
+  assert.deepEqual(attempts, [3, 2, 4, 1])
 })

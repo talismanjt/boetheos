@@ -7,6 +7,81 @@ const { setImmediate: tick, setTimeout: delay } = require('node:timers/promises'
 const { test } = require('node:test')
 const { makeRunner, makeWorkspaceLifecycle, probe } = require('../processes.cjs')
 
+test('overlapping roots, old portless IDs and restarts share one Next server without blocking other processes', async (t) => {
+  const root = await fs.realpath(await fs.mkdtemp(path.join(tmpdir(), 'boetheos-next-run-')))
+  const runner = makeRunner()
+  const lifecycle = makeWorkspaceLifecycle(runner)
+  t.after(async () => {
+    await runner.stopAll()
+    await fs.rm(root, { recursive: true, force: true })
+  })
+  const web = path.join(root, 'web')
+  const other = path.join(root, 'other')
+  const sockets = [createServer(), createServer()]
+  await Promise.all(sockets.map(s => new Promise(resolve => s.listen(0, '127.0.0.1', resolve))))
+  for (const [index, folder] of [web, other].entries()) {
+    const port = sockets[index].address().port
+    const bin = path.join(folder, 'node_modules', '.bin')
+    await fs.mkdir(bin, { recursive: true })
+    await fs.writeFile(path.join(folder, 'package.json'), JSON.stringify({
+      scripts: { dev: `next dev --turbopack --port ${port}`, start: 'next start' },
+    }))
+    await fs.writeFile(path.join(folder, 'fixture.cjs'), `
+      if (process.argv[2] === 'dev') {
+        require('node:fs').appendFileSync('launches', 'dev\\n')
+        process.on('SIGTERM', () => setTimeout(() => process.exit(), 350))
+        require('node:net').createServer().listen(${port}, '127.0.0.1')
+      }
+      setInterval(() => {}, 1000)
+    `)
+    await fs.writeFile(path.join(bin, 'next'), '#!/bin/sh\nexec node fixture.cjs "$@"\n', { mode: 0o700 })
+    await fs.writeFile(path.join(bin, 'next.cmd'), '@node fixture.cjs %*\r\n')
+  }
+  await Promise.all(sockets.map(s => new Promise(resolve => s.close(resolve))))
+  await fs.symlink(web, path.join(root, 'alias'), 'junction')
+  function launch(id, folder, command = 'npm run dev', base = root) {
+    const app = { id, name: 'Service ' + id, path: folder, command, port: null }
+    return lifecycle.start({ id: base === root ? 1 : 2, path: base }, app, () => runner.start(app, base))
+  }
+  const waitFor = async (predicate) => {
+    const end = Date.now() + 10000
+    while (!predicate() && Date.now() < end) await delay(25)
+    assert.ok(predicate(), JSON.stringify(runner.getStatus()))
+  }
+  await Promise.all([
+    launch(1, path.join(root, 'alias')), launch(1, path.join(root, 'alias')),
+    launch(2, web, 'npm run dev', web), launch(3, other), launch(4, web, 'npm run start'),
+    launch(5, web, 'node fixture.cjs worker'), launch(6, web, 'node fixture.cjs worker'),
+  ])
+  const owner = runner.isActive(1) ? 1 : 2
+  const duplicate = 3 - owner
+  assert.equal(runner.getStatus()[duplicate].reason, 'duplicate')
+  assert.equal(runner.getStatus()[duplicate].ownerId, owner)
+  await waitFor(() => [owner, 3, 4, 5, 6].every(id => runner.getStatus()[id].status === 'running'))
+  assert.equal(await fs.readFile(path.join(web, 'launches'), 'utf8'), 'dev\n')
+  assert.equal(runner.getStatus()[5].port, null)
+  assert.ok(runner.getStatus()[owner].port)
+  await runner.start({ id: 8, path: web, command: 'npm run dev', port: runner.getStatus()[owner].port }, root)
+  assert.equal(runner.getStatus()[8].reason, 'duplicate')
+  assert.equal(runner.getStatus()[8].ownerId, owner)
+  await lifecycle.switchRepository(cwd => cwd === web, async () => ({ output: 'Switched' }))
+  await waitFor(() => runner.getStatus()[owner].status === 'running')
+  assert.equal(await fs.readFile(path.join(web, 'launches'), 'utf8'), 'dev\ndev\n')
+  const stopping = lifecycle.stop(owner)
+  await tick()
+  await launch(7, web)
+  assert.equal(runner.getStatus()[7].reason, 'duplicate')
+  await stopping
+  assert.equal(runner.getStatus()[7].status, 'stopped')
+  await launch(owner, web, 'node fixture.cjs worker', owner === 2 ? web : root)
+  assert.equal(runner.getStatus()[7].status, 'stopped', 'a different process with the same ID must not revive stale conflicts')
+  await launch(7, web)
+  assert.equal(runner.getStatus()[7].status, 'starting')
+  await lifecycle.stop(7)
+  assert.equal(runner.isActive(7), false)
+  assert.equal(runner.isActive(3), true)
+})
+
 test('workspace removal waits for pending starts and blocks new starts only in its own workspace', async () => {
   const workspace = { id: 1, path: '/work' }
   const other = { id: 2, path: '/work' }
