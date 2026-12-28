@@ -48,15 +48,18 @@ The first start may download Electron. Look for **Add your first workspace** on 
 | A PostgreSQL error on first launch | Recheck the catalog configuration in step 2. Run `php artisan config:clear` in the backend and restart. |
 | Shell fails to open | Run `npm ci` on the target OS with install scripts enabled. Verify that the service directory still exists. The external terminal remains available under More actions. |
 | A managed service cannot find `pnpm` on macOS | Check `command -v pnpm` in Terminal. Boetheos also looks in `~/Library/pnpm` and `~/Library/pnpm/bin` and retries a failed shell lookup on the next start. |
+| A Next.js service is blocked or still starting | Check the real project directory and script flags. Use **View logs** for the active owner, then [review the saved port](workspace-guide.md#recover-a-service). |
 | No commands in Find action | Set **Run in** to the service containing `artisan`, `composer.json` or `package.json`. |
 
 ## Verification
 
 - Frontend: `npm run lint`, `npm run build`, `npm run test:desktop`, `npm run check:release`.
+- For focused startup tests in `boetho-frontend`, run `node --experimental-strip-types --test electron/tests/{processes,workspace-lifecycle,workspaces,environment-form,backend-service}.test.cjs` in Bash or Zsh. Use a disposable workspace for duplicate IDs, symlink aliases and branch restarts. Keep existing catalogs and project locks intact. See the [packaged startup results](evidence/workbench/README.md#managed-service-startup-2026-12-28).
 - `node --test electron/tests/pty-dock.test.cjs` uses an isolated Chrome profile on macOS and skips when Chrome is absent. Check Sidebar and Island in the package as well: change the layout while a table is filtered and a shell is running, return to Databases, verify both states and check the saved preference after a reload.
 - Backend: `php artisan test --compact`. No project database is required.
 - The server tests opt in with `BOETHO_TEST_PG_PORT` and `BOETHO_TEST_MYSQL_PORT`. Use only disposable loopback instances with a `boetho_test` database. Optional variables replace `_PORT` with `_USER` and `_PASSWORD`. The tests create and drop fixtures, verify denied writes, and try invalid users. Never use a development or production server.
 - Run `npm run dist:mac` on Apple Silicon or `npm run dist:win` on Windows x64. Electron Builder uses the Node-API prebuilds included in node-pty. Rebuild is disabled because the existing tar override breaks node-gyp extraction. The install hook restores execute permission on the macOS spawn helper. Reassess native dependencies before adding any ABI-specific addons.
+- To preserve an existing Mac build, use `npm run dist:mac -- --config.directories.output="$(mktemp -d)"`. Test the unpacked app using a fresh profile and a synthetic Next.js, Laravel, worker and Vite workspace. Check real HTTP responses independently of the TCP status. Confirm that retrying one missing launcher leaves healthy services alone and that stopping the setup preserves the terminal and unrelated listeners.
 - Launch the packaged executable with `--user-data-dir=<absolute disposable folder>`. Check an interactive shell, Ctrl+C, resize, a full-screen command, shared tmux detach on macOS, and a real table at the same time. Verify logs, keyboard focus, filtered relationships, cancellation, workspace isolation and quit. Use only synthetic records for evidence. Never use the owner’s catalog for smoke tests.
 
 See [architecture](architecture.md) and [workspace guide](workspace-guide.md). Keep credentials, terminal contents and result values out of logs, saved preferences and automated reports.

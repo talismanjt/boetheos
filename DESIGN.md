@@ -4,6 +4,8 @@ The existing React components and `boetho-frontend/src/index.css` define the vis
 
 - **Navigation:** Sidebar uses a 218px left column and collapses to an icon rail at 900px. Island floats above the page in its own row. Use the same labeled buttons and selected state for both. Keep the workspace picker, Find action, Terminal and utility controls in one header.
 - **Home:** show the workspace path, setup controls, service health and shortcuts. Keep ports beside the relevant services. Service names open logs. Secondary navigation belongs directly below each module heading.
+- **Service recovery:** pair short status labels with wrapping guidance beneath the affected row. Keep the selection tint across the row and its details. Name the affected service in accessible action labels. **View logs** on a duplicate opens the active service. Reserve **Free port** for an external listener and default its confirmation to Cancel.
+- **Port review:** distinguish a suggested port from a declared one, preview the command and put keyboard focus on the expected port when reviewing a saved service. Keep transient runtime ports separate from configured port counts.
 
 - **Hierarchy:** Raleway for headings, Roboto for controls and copy, JetBrains Mono for paths, data and commands. Keep the active workspace and action target visible.
 - **Color:** dark background `#09090b`, card `#18181b`, light background `#fafafa`, light card `#fff`, primary `#7c3aed`. Use semantic tokens for state and focus. The terminal stays dark `#0c0c0e` in both themes.

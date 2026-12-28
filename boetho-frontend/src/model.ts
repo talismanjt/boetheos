@@ -1,5 +1,6 @@
 import type { GitActionRequest, GitSnapshot } from './components/git-workflow-model'
-import type { DatabaseBridge, TerminalBridge, ToolsBridge } from './workbench-model'
+import type { DatabaseBridge, ProcessStatus, ServiceBridge, TerminalBridge, ToolsBridge } from './workbench-model'
+export type { ProcessStatus } from './workbench-model'
 
 export type ApplicationFields = {
   name: string
@@ -20,13 +21,13 @@ export type Workspace = {
 export type Discovery = {
   name: string
   path: string
-  applications: Array<ApplicationFields & { scripts?: string[]; conflict?: string }>
+  applications: Array<ApplicationFields & {
+    scripts?: string[]
+    conflict?: string
+    nextPortSource?: 'script' | 'suggested'
+    savedNext?: { id: number; name: string; command: string; port: number | null; workspace: string }
+  }>
   warning?: string
-}
-
-export type ProcessStatus = {
-  status: 'starting' | 'running' | 'stopped' | 'failed' | 'conflict'
-  message?: string
 }
 
 export type Log = {
@@ -70,7 +71,7 @@ export type TerminalSettings = {
   isDefault: boolean
 }
 
-export type Desktop = DatabaseBridge & TerminalBridge & ToolsBridge & {
+export type Desktop = DatabaseBridge & TerminalBridge & ToolsBridge & ServiceBridge & {
   selectWorkbench: (root?: string) => Promise<void>
   selectWorkspace: () => Promise<string | null>
   scanWorkspace: (path: string) => Promise<Discovery>
@@ -103,7 +104,6 @@ export type Desktop = DatabaseBridge & TerminalBridge & ToolsBridge & {
   getStatus: () => Promise<Record<string, ProcessStatus>>
   getLogs: (id: number) => Promise<Log[]>
   open: (port: number) => Promise<void>
-  freePort?: (port: number) => Promise<boolean>
   checkUpdates: (path: string, workspacePath: string) => Promise<GitStatus>
 }
 

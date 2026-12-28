@@ -1,11 +1,13 @@
 const { execFile, spawn } = require('node:child_process')
+const { access, stat } = require('node:fs/promises')
+const { constants } = require('node:fs')
 const { createConnection } = require('node:net')
 const { createInterface } = require('node:readline')
 const { setTimeout: delay } = require('node:timers/promises')
 const { homedir, userInfo } = require('node:os')
 const path = require('node:path')
 const { promisify } = require('node:util')
-const { inside } = require('./workspaces.cjs')
+const { inside, nextDevelopment } = require('./workspaces.cjs')
 
 const maxLogs = 500
 const activeStates = new Set(['starting', 'running', 'stopping'])
@@ -37,6 +39,43 @@ function developerPath(shell) {
   return resolvedPath
 }
 
+// Check only literal launchers. Never evaluate a saved command or run a
+// project's scripts to find out whether a package manager is available.
+async function hasLauncher(name, env, cwd) {
+  const search = windows ? env.Path ?? env.PATH : env.PATH
+  const directories = (search ?? '').split(path.delimiter)
+  const extensions = windows ? (env.PATHEXT || '.EXE;.CMD;.BAT;.COM').split(';') : ['']
+  if (windows && !env.NoDefaultCurrentDirectoryInExePath) directories.unshift(cwd)
+  for (const dir of directories) {
+    for (const extension of extensions) {
+      const file = path.resolve(cwd, windows ? dir.replace(/^"|"$/g, '') : dir, name + extension)
+      try {
+        if (!(await stat(file)).isFile()) continue
+        await access(file, constants.X_OK)
+        return true
+      } catch {
+        // Continue through the same PATH the child receives.
+      }
+    }
+  }
+  return false
+}
+
+async function launchEnvironment(shell, cwd, command, executable) {
+  const cached = resolvedPath
+  const env = { ...process.env, ...(!windows && { PATH: await developerPath(shell) }), ...executable?.env }
+  const launcher = !executable && !/[;&|`$<>\r\n]/.test(command) &&
+    /^(npm|pnpm|yarn|bun|php|composer|node|next)(?=\s|$)/.exec(command.trim())?.[1]
+  if (!launcher || await hasLauncher(launcher, env, cwd)) return { env }
+  if (!windows && cached && resolvedPath) {
+    // Another concurrent launch may already have replaced the stale lookup.
+    if (cached === resolvedPath) resolvedPath = undefined
+    env.PATH = await developerPath(shell)
+    if (await hasLauncher(launcher, env, cwd)) return { env }
+  }
+  return { missing: launcher }
+}
+
 function validatePort(port) {
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error('Set a port between 1 and 65535.')
@@ -60,7 +99,7 @@ function probe(port, host) {
 
 /**
  * Finds all active process IDs (PIDs) listening on a given TCP port.
- * macOS uses `lsof -ti :port`, Windows uses `netstat -ano`.
+ * Only TCP listeners qualify; clients connected to this port must survive.
  * @param {number} port
  * @returns {Promise<number[]>}
  */
@@ -70,7 +109,8 @@ async function findProcessOnPort(port) {
 
   try {
     if (windows) {
-      const { stdout } = await exec('netstat', ['-ano'], { windowsHide: true, timeout: 3000 })
+      const netstat = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'netstat.exe')
+      const { stdout } = await exec(netstat, ['-ano'], { windowsHide: true, timeout: 3000 })
       const lines = stdout.split(/\r?\n/)
       const portRegex = new RegExp(`[:\\s]${port}\\s+.*LISTENING\\s+(\\d+)`, 'i')
       for (const line of lines) {
@@ -81,18 +121,17 @@ async function findProcessOnPort(port) {
         }
       }
     } else {
-      try {
-        const { stdout } = await exec('lsof', ['-ti', `:${port}`], { timeout: 3000 })
-        for (const rawPid of stdout.split(/\s+/)) {
-          const pid = Number.parseInt(rawPid.trim(), 10)
-          if (Number.isSafeInteger(pid) && pid > 0) pids.add(pid)
-        }
-      } catch (err) {
-        if (err.code !== 1) throw err
+      const lsof = process.platform === 'darwin' ? '/usr/sbin/lsof' : 'lsof'
+      const { stdout } = await exec(lsof, ['-nP', '-t', `-iTCP:${port}`, '-sTCP:LISTEN'], { timeout: 3000 })
+      for (const rawPid of stdout.split(/\s+/)) {
+        const pid = Number(rawPid)
+        if (Number.isSafeInteger(pid) && pid > 0) pids.add(pid)
       }
     }
-  } catch (error) {
-    console.error(`Failed to inspect port ${port}:`, error.message)
+  } catch {
+    // Missing tools, insufficient permissions and disappearing sockets all
+    // leave ownership uncertain. Never act on partial output.
+    return []
   }
 
   return Array.from(pids)
@@ -109,38 +148,40 @@ async function terminateProcessByPid(pid) {
 
   if (windows) {
     const taskkill = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe')
-    await exec(taskkill, ['/pid', String(pid), '/t', '/f'], {
+    await exec(taskkill, ['/pid', String(pid), '/f'], {
       windowsHide: true,
       timeout: 5000,
     })
   } else {
     try {
       process.kill(pid, 'SIGTERM')
-      await delay(500)
-      process.kill(pid, 'SIGKILL')
     } catch (error) {
       if (error.code !== 'ESRCH') throw error
     }
   }
 }
 
-/**
- * Detects and terminates any process occupying the target port.
- * @param {number} port
- * @returns {Promise<boolean>} true if port was freed, false if already free
- */
-async function freePort(port) {
-  if (!(await portOpen(port))) return false
-
-  const pids = await findProcessOnPort(port)
-  if (pids.length === 0) return false
-
-  for (const pid of pids) {
-    await terminateProcessByPid(pid)
+// A port may change hands while a confirmation dialog is open. Act on one
+// confirmed listener only, and never escalate against a reused PID.
+async function freePort(port, { confirm, eligible, inspect = findProcessOnPort, terminate = terminateProcessByPid }) {
+  validatePort(port)
+  const changed = 'The listener changed. Retry the service and check its port again.'
+  if (!eligible()) throw new Error(changed)
+  if (!(await portOpen(port))) return true
+  const listeners = await inspect(port)
+  if (listeners.length !== 1 || !eligible()) {
+    throw new Error(`Could not identify a single listener on port ${port}. Stop it in its own application.`)
   }
-
-  await delay(300)
-  return !(await portOpen(port))
+  const [pid] = listeners
+  if (await confirm(pid) !== true) return false
+  const current = await inspect(port)
+  if (current.length !== 1 || current[0] !== pid || !eligible()) throw new Error(changed)
+  await terminate(pid)
+  for (let attempt = 0; attempt < 10; attempt++) {
+    await delay(100)
+    if (!await portOpen(port)) return true
+  }
+  throw new Error(`Port ${port} is still in use. Stop the listener in its own application.`)
 }
 
 async function portOpen(port) {
@@ -153,9 +194,15 @@ function writeLog(record, stream, message) {
   if (record.logs.length > maxLogs) record.logs.shift()
 }
 
-function fail(record, message) {
+function fail(record, message, reason) {
   record.status = 'failed'
+  record.reason = reason
   record.message = message
+  writeLog(record, 'system', message)
+}
+
+function conflict(record, reason, message, ownerId) {
+  Object.assign(record, { status: 'conflict', reason, message, ownerId })
   writeLog(record, 'system', message)
 }
 
@@ -177,23 +224,26 @@ async function waitForProcessClose(record) {
   ])
 }
 
-async function waitUntilReady(record, port) {
+async function waitUntilReady(record, slowAfterMs) {
+  const { port } = record
   if (port == null) {
     await delay(800)
     if (record.status === 'starting') record.status = 'running'
     return
   }
-  const deadline = Date.now() + 30_000
+  const deadline = Date.now() + slowAfterMs
   while (record.status === 'starting') {
     if (await portOpen(port)) {
       if (record.status === 'starting') {
         record.status = 'running'
+        record.reason = undefined
         record.message = undefined
         writeLog(record, 'system', `Listening on port ${port}.`)
       }
       return
     }
     if (record.status === 'starting' && !record.message && Date.now() >= deadline) {
+      record.reason = 'slow'
       record.message = `Still waiting for port ${port}. Check the configured port and logs.`
       writeLog(record, 'system', record.message)
     }
@@ -201,7 +251,7 @@ async function waitUntilReady(record, port) {
   }
 }
 
-function makeRunner() {
+function makeRunner({ slowAfterMs = 30_000 } = {}) {
   const records = new Map()
 
   async function startProcess(app, workspacePath, executable) {
@@ -212,30 +262,46 @@ function makeRunner() {
     }
     if (port != null) validatePort(port)
     if (activeStates.has(records.get(id)?.status)) return
-    const reserved = port != null && isPortReserved(port)
-    const record = { status: 'starting', port, logs: [], child: null, closed: null, message: undefined }
-    records.set(id, record)
-    if (reserved) {
-      record.status = 'conflict'
-      record.message = `Port ${port} is reserved by another Boetheos application.`
-      writeLog(record, 'system', record.message)
-      return
+    // A new run can reuse the ID of a previous, unrelated owner after an edit.
+    for (const other of records.values()) {
+      if (other.ownerId === id) clearIssue(other.id)
     }
+    const claimedPort = port != null && !portOwner(port) ? port : null
+    const record = { id, name: app.name, status: 'starting', port: claimedPort, logs: [], child: null, closed: null }
+    records.set(id, record)
     try {
       const cwd = await inside(workspacePath, app.path)
-      const shell = windows ? (process.env.ComSpec || 'cmd.exe') : (process.env.SHELL || userInfo().shell || '/bin/sh')
-      const env = {
-        ...process.env,
-        ...(!windows && { PATH: await developerPath(shell) }),
-        ...executable?.env,
+      const next = !executable && await nextDevelopment(cwd, command)
+      if (record.status !== 'starting') return
+      if (next) {
+        // Claim the canonical folder synchronously, including while a previous
+        // server is still starting or stopping. Workers never claim folders.
+        const owner = Array.from(records.values()).find(item => item.nextFolder === cwd && activeStates.has(item.status))
+        if (owner) {
+          return conflict(record, 'duplicate', `Next.js is already active as “${owner.name ?? 'another service'}”.`, owner.id)
+        }
+        if (port != null && next.port !== port) {
+          const expected = next.source === 'suggested' ? 'defaults to' : 'specifies'
+          return fail(record, `Next.js ${expected} port ${next.port}. Edit the command or expected port to match.`, 'port-mismatch')
+        }
+        record.nextFolder = cwd
       }
-      const occupied = port != null && await portOpen(port)
+      // A saved port takes priority over an inferred one. For late claims,
+      // check the current owner after resolving the real project folder.
+      const expectedPort = port ?? next?.port
+      if (record.port === null && expectedPort != null) {
+        const taken = portOwner(expectedPort)
+        record.port = expectedPort
+        if (taken) return conflict(record, 'reserved', `Port ${expectedPort} is reserved by “${taken.name ?? 'another Boetheos service'}”.`, taken.id)
+      }
+      const shell = windows ? (process.env.ComSpec || 'cmd.exe') : (process.env.SHELL || userInfo().shell || '/bin/sh')
+      const { env, missing } = await launchEnvironment(shell, cwd, command, executable)
+      if (record.status !== 'starting') return
+      if (missing) return fail(record, `Boetheos couldn’t find ${missing}. Check its installation, then retry this service.`, 'missing-tool')
+      const occupied = record.port != null && await portOpen(record.port)
       if (record.status !== 'starting') return
       if (occupied) {
-        record.status = 'conflict'
-        record.message = `Port ${port} is already in use.`
-        writeLog(record, 'system', record.message)
-        return
+        return conflict(record, 'port-in-use', `Port ${record.port} is already in use. Stop its listener or review the expected port.`)
       }
 
       const shellArgs = windows ? ['/d', '/s', '/c', `"${command}"`] : ['-c', command]
@@ -249,7 +315,7 @@ function makeRunner() {
       })
       record.child = child
       record.cwd = cwd
-      writeLog(record, 'system', `$ ${command}`)
+      writeLog(record, 'system', executable ? command : 'Starting service.')
       for (const [stream, input] of [['stdout', child.stdout], ['stderr', child.stderr]]) {
         createInterface({ input, crlfDelay: Infinity }).on('line', (line) => writeLog(record, stream, line))
       }
@@ -266,7 +332,9 @@ function makeRunner() {
             return
           }
         }
-        if (code === 0) {
+        if (record.status === 'starting' && record.port != null) {
+          fail(record, `Process exited (${terminationSignal ?? code}) before port ${record.port} opened. Check the logs.`, 'early-exit')
+        } else if (code === 0) {
           record.status = 'stopped'
           record.message = undefined
           writeLog(record, 'system', 'Process stopped.')
@@ -281,7 +349,7 @@ function makeRunner() {
           reject(error)
         })
       })
-      void waitUntilReady(record, port)
+      void waitUntilReady(record, slowAfterMs)
     } catch (error) {
       if (!['stopped', 'failed'].includes(record.status)) fail(record, error.message)
       throw error
@@ -296,8 +364,12 @@ function makeRunner() {
     return startProcess(app, workspacePath, executable)
   }
 
+  function portOwner(port) {
+    return Array.from(records.values()).find((item) => item.port === port && activeStates.has(item.status))
+  }
+
   function isPortReserved(port) {
-    return Array.from(records.values()).some((item) => item.port === port && activeStates.has(item.status))
+    return Boolean(portOwner(port))
   }
 
   function isActive(id) {
@@ -330,6 +402,7 @@ function makeRunner() {
     record.status = 'stopping'
     record.stopping = terminate(record).then(() => {
       record.status = 'stopped'
+      record.reason = undefined
       record.message = undefined
       writeLog(record, 'system', 'Process stopped.')
     }).catch((error) => {
@@ -345,22 +418,36 @@ function makeRunner() {
     await Promise.allSettled(Array.from(records.keys(), stop))
   }
 
-  function getStatus() {
-    return Object.fromEntries(Array.from(records, ([id, record]) => [id, {
-      status: record.status === 'stopping' ? 'stopped' : record.status,
-      message: record.message,
-    }]))
+  function getStatus(isDesktopPort = () => false) {
+    return Object.fromEntries(Array.from(records, ([id, record]) => {
+      if (record.status === 'stopping' || (record.ownerId && !isActive(record.ownerId))) return [id, { status: 'stopped' }]
+      const { status, message, reason, ownerId, port } = record
+      if (reason === 'port-in-use') {
+        const owner = portOwner(port)
+        if (owner || isDesktopPort(port)) {
+          return [id, { status, port, reason: 'reserved', ownerId: owner?.id, message: `Port ${port} is reserved by Boetheos.` }]
+        }
+      }
+      return [id, { status, message, reason, ownerId, port }]
+    }))
   }
 
   function getLogs(id) {
     return records.get(id)?.logs ?? []
   }
 
+  function clearIssue(id) {
+    const record = records.get(id)
+    if (record && !isActive(id)) {
+      Object.assign(record, { status: 'stopped', reason: undefined, message: undefined, ownerId: undefined, port: null })
+    }
+  }
+
   function getWorkingDirectory(id) {
     return records.get(id)?.cwd
   }
 
-  return { start, startExecutable, stop, stopAll, getStatus, getLogs, getWorkingDirectory, isPortReserved, isActive }
+  return { start, startExecutable, stop, stopAll, getStatus, getLogs, clearIssue, getWorkingDirectory, isPortReserved, isActive }
 }
 
 function makeWorkspaceLifecycle({ stop, isActive, getWorkingDirectory, getStatus }) {

@@ -89,6 +89,112 @@ function validPort(port) {
   return Number.isInteger(port) && port > 0 && port <= 65535
 }
 
+// Only interpret literal, single-project Next CLI invocations. Wrappers, shell
+// expressions and positional project directories keep their custom behavior.
+function nextOptions(args) {
+  let port = null
+  for (let i = 0; i < args.length; i++) {
+    const flag = args[i]
+    if (/^--(?:turbo|turbopack|webpack|experimental-https|disable-source-maps)$/.test(flag)) continue
+    const option = /^(--port|-p|--hostname|-H)(?:=(.+))?$/.exec(flag)
+    if (!option) return null
+    const value = option[2] ?? args[++i]
+    if (!value) return null
+    if (option[1] === '--hostname' || option[1] === '-H') {
+      if (!/^[a-zA-Z0-9.:_-]+$/.test(value)) return null
+    } else {
+      const literal = /^(["']?)(\d{1,5})\1$/.exec(value)
+      if (port !== null || !literal || !validPort(Number(literal[2]))) return null
+      port = Number(literal[2])
+    }
+  }
+  return { port }
+}
+
+async function nextDevelopment(folder, command, requestedPort, manifest) {
+  if (typeof command !== 'string' || command.length > 4096 || /[\r\n]/.test(command)) return null
+  command = command.trim()
+  const [manager, ...args] = command.split(/[ \t]+/)
+  let script = command
+  let forwarded = []
+  if (manager !== 'next') {
+    if (!['npm', 'pnpm', 'yarn', 'bun'].includes(manager)) return null
+    const run = args[0] === 'run'
+    if (run) args.shift()
+    const name = args.shift()
+    if (!name || !/^[\w][\w:.-]*$/.test(name) || (!run && !['dev', 'start'].includes(name))) return null
+    if (manager === 'npm' && ((!run && name !== 'start') || (args.length && args.shift() !== '--'))) return null
+    const pkg = manifest ?? await readManifest(folder, 'package.json')
+    script = pkg?.scripts?.[name]
+    if (typeof script !== 'string' || script.length > 4096 || /[\r\n]/.test(script)) return null
+    forwarded = args
+  }
+  const [bin, action, ...flags] = script.trim().split(/[ \t]+/)
+  if (bin !== 'next' || action !== 'dev') return null
+  const base = nextOptions(flags)
+  const extra = nextOptions(forwarded)
+  if (!base || !extra || (base.port && extra.port)) return null
+  if (base.port || extra.port) {
+    return { command, port: base.port ?? extra.port, source: base.port && manager !== 'next' ? 'script' : 'command' }
+  }
+  const port = validPort(requestedPort) ? requestedPort : 3000
+  const separator = manager === 'npm' && !command.split(/\s+/).includes('--') ? ' --' : ''
+  return { command: `${command}${separator} --port ${port}`, port, source: 'suggested' }
+}
+
+async function savedNextServers(workspaces, editingId) {
+  const saved = new Map()
+  for (const workspace of workspaces) {
+    for (const app of workspace.applications) {
+      if (app.id === editingId || !/^\s*(?:next|npm|pnpm|yarn|bun)\s/.test(app.command)) continue
+      const folder = await inside(workspace.path, app.path).catch(() => null)
+      // An older catalog can contain several portless rows for one project.
+      // Prefer the reviewed entry when there is one.
+      const previous = saved.get(folder)
+      if (!folder || (previous && (previous.port != null || app.port == null))) continue
+      if (await nextDevelopment(folder, app.command)) {
+        saved.set(folder, { id: app.id, name: app.name, command: app.command, port: app.port, workspace: workspace.name })
+      }
+    }
+  }
+  return saved
+}
+
+// Called inside the desktop write queue, using a fresh catalog snapshot. Do
+// not turn a partial PATCH into a full overwrite or rewrite old services.
+async function prepareApplications(workspaces, root, applications, { editingId, importing = false } = {}) {
+  const original = editingId && workspaces.filter(w => w.path === root)
+    .flatMap(w => w.applications).find(app => app.id === editingId)
+  const accepted = []
+  let saved
+  for (const fields of applications) {
+    const app = { ...original, ...fields }
+    const folder = await inside(root, app.path)
+    const next = await nextDevelopment(folder, app.command, app.port)
+    if (next) {
+      saved ??= await savedNextServers(workspaces, editingId)
+      const existing = saved.get(folder)
+      if (existing) {
+        if (importing) continue
+        // Let the user repair one existing server in place when all other
+        // copies are portless. Never convert a worker or move a server here.
+        const inPlace = existing.port == null && original &&
+          (await inside(root, original.path).catch(() => null)) === folder && await nextDevelopment(folder, original.command)
+        if (!inPlace) {
+          throw new Error(`Next.js is already saved as “${existing.name}” in ${existing.workspace}. Edit that service instead.`)
+        }
+      }
+      const unchanged = original && original.path === folder && original.command === app.command && original.port === app.port
+      if (!unchanged && (app.port !== next.port || next.source === 'suggested')) {
+        throw new Error(`Review the Next.js startup command and expected port ${next.port} before saving.`)
+      }
+      saved.set(folder, app)
+    }
+    accepted.push('path' in fields ? { ...fields, path: folder } : fields)
+  }
+  return accepted
+}
+
 function nodeRole(folder, manifest, script) {
   if (/^(?:vite|next|nuxt|astro|react-scripts)\b/.test(script)) return 'Frontend'
   const name = `${path.basename(folder)} ${typeof manifest.name === 'string' ? manifest.name : ''}`
@@ -114,6 +220,9 @@ async function assignPorts(candidates, reservedPorts, portIsBusy) {
 
   for (const { application, autoPort } of candidates) {
     if (autoPort != null || application.port == null) continue
+    // The catalog already reserves the saved port. Its scan suggestion is
+    // disabled and must not claim a second, unused port from a sibling.
+    if (application.savedNext?.port != null) continue
     const conflict = await unavailable(application.port)
     if (conflict) application.conflict = conflict
     else used.add(application.port)
@@ -142,9 +251,10 @@ async function assignPorts(candidates, reservedPorts, portIsBusy) {
   return candidates.map(({ application }) => application)
 }
 
-async function discover(workspacePath, { reservedPorts = [], portIsBusy = async () => false } = {}) {
+async function discover(workspacePath, { reservedPorts = [], portIsBusy = async () => false, workspaces = [] } = {}) {
   const root = await fs.realpath(workspacePath)
   const applications = []
+  let saved
   const pending = [{ folder: root, depth: 0 }]
   let unreadable = 0
   let checked = 0
@@ -193,6 +303,8 @@ async function discover(workspacePath, { reservedPorts = [], portIsBusy = async 
       const manager = await preferredManager(folder, manifest)
       const command = `${manager} run ${scripts[0]}`
       const script = manifest.scripts[scripts[0]].trim()
+      const next = await nextDevelopment(folder, command, null, manifest)
+      if (next) saved ??= await savedNextServers(workspaces)
       const declared = script.match(/(?:^|\s)--port(?:=|\s+)['"]?(\d+)['"]?(?=\s|$)/)
       const short = /^(?:next|vite)\b/.test(script) && script.match(/(?:^|\s)-p(?:=|\s+)['"]?(\d+)['"]?(?=\s|$)/)
       const declaredPort = Number((declared || short)?.[1])
@@ -200,7 +312,9 @@ async function discover(workspacePath, { reservedPorts = [], portIsBusy = async 
       applications.push({
         application: {
           name: projectName(folder, manifest.name, nodeRole(folder, manifest, script)),
-          path: folder, command, scripts, port: validPort(declaredPort) ? declaredPort : null,
+          path: folder, command: next?.command ?? command, scripts,
+          port: next?.port ?? (validPort(declaredPort) ? declaredPort : null),
+          ...(next && { nextPortSource: next.source, savedNext: saved.get(folder) }),
         },
         ...(simpleVite && !validPort(declaredPort) ? {
           autoPort: 5173,
@@ -233,4 +347,4 @@ async function discover(workspacePath, { reservedPorts = [], portIsBusy = async 
   }
 }
 
-module.exports = { inside, discover }
+module.exports = { inside, discover, nextDevelopment, prepareApplications }

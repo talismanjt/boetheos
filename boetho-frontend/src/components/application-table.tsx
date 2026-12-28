@@ -2,12 +2,8 @@ import { Fragment, useState } from 'react'
 import { Database, ExternalLink } from 'lucide-react'
 import { ArrowUpRight, ChevronLeft, ChevronRight, FileCog, GitBranch, GitPullRequestArrow, MoreHorizontal, Pencil, Play, Search, Server, Square, SquareTerminal, Trash2, X } from 'lucide-react'
 import type { Application, ProcessStatus } from '../model'
-import { working } from '../workspace-view'
+import { serviceDetail, serviceLabel, servicePort, working } from '../workspace-view'
 import { Button } from './ui/button'
-
-const labels: Record<ProcessStatus['status'], string> = {
-  starting: 'Starting', running: 'Running', stopped: 'Stopped', failed: 'Failed', conflict: 'Port in use',
-}
 
 const pageSize = 25
 
@@ -23,6 +19,7 @@ export function ApplicationTable({
   onClear,
   onBatch,
   onViewLogs,
+  onFreePort,
   onRun,
   onOpen,
   onTerminal,
@@ -44,7 +41,8 @@ export function ApplicationTable({
   onCheckPage: (ids: number[], checked: boolean) => void
   onClear: () => void
   onBatch: (start: boolean) => void
-  onViewLogs: (application: Application) => void
+  onViewLogs: (id: number) => void
+  onFreePort: (id: number, port: number) => void
   onRun: (application: Application) => void
   onOpen: (port: number) => void
   onTerminal: (application: Application) => void
@@ -60,7 +58,7 @@ export function ApplicationTable({
   const [page, setPage] = useState(0)
   const [openActionsId, setOpenActionsId] = useState<number>()
   const query = search.trim().toLowerCase()
-  const results = query ? applications.filter((app) => [app.name, app.path, app.command, String(app.port ?? '')]
+  const results = query ? applications.filter((app) => [app.name, app.path, app.command, String(servicePort(app.port, status[app.id]) ?? '')]
     .some((value) => value.toLowerCase().includes(query))) : applications
   const lastPage = Math.max(0, Math.ceil(results.length / pageSize) - 1)
   const currentPage = Math.min(page, lastPage)
@@ -121,6 +119,9 @@ export function ApplicationTable({
               const isWorking = working(state)
               const isPending = pending.setup || pending.batch || pending['process-' + app.id]
               const stateName = state?.status ?? 'stopped'
+              const detail = serviceDetail(state, app.port)
+              const effectivePort = servicePort(app.port, state)
+              const occupiedPort = state?.reason === 'port-in-use' ? state.port : null
               const actionsId = `service-actions-${app.id}`
               const actionsOpen = openActionsId === app.id
               return (
@@ -131,7 +132,7 @@ export function ApplicationTable({
                     <div className="application-identity">
                       <span className="application-icon" aria-hidden="true"><Server size={16} /></span>
                       <div className="application-label">
-                        <button type="button" className="application-name" onClick={() => onViewLogs(app)} aria-label={'Show logs for ' + app.name}>
+                        <button type="button" className="application-name" onClick={() => onViewLogs(app.id)} aria-label={'Show logs for ' + app.name}>
                           <strong>{app.name}</strong>
                         </button>
                         <small className="mono" title={app.command}>{app.command}</small>
@@ -139,25 +140,21 @@ export function ApplicationTable({
                       </div>
                     </div>
                   </th>
-                  <td className="port mono">{app.port ?? '—'}</td>
+                  <td className="port mono">{effectivePort ?? '—'}</td>
                   <td>
-                    <span className={'status ' + stateName}><span aria-hidden="true" />{labels[stateName]}</span>
-                    {state?.message && <small className="application-issue">{state.message}</small>}
-                    {stateName === 'conflict' && (
-                      <Button variant="destructive" size="sm" onClick={() => { void window.boetho?.freePort?.(app.port ?? 0) }} title="Free port">
-                        Free port
-                      </Button>
-                    )}
+                    <span className={'status ' + stateName} aria-describedby={detail ? `service-detail-${app.id}` : undefined}>
+                      <span aria-hidden="true" />{serviceLabel(state)}
+                    </span>
                   </td>
                   <td>
                     <div className="application-actions">
-                      <Button variant="outline" size="icon" className="application-run" aria-label={(isWorking ? 'Stop ' : 'Start ') + app.name} title={isWorking ? 'Stop' : 'Start'} disabled={isPending} onClick={() => onRun(app)}>
+                      <Button variant="outline" size="icon" id={`service-run-${app.id}`} className="application-run" aria-label={(isWorking ? 'Stop ' : 'Start ') + app.name} title={isWorking ? 'Stop' : 'Start'} disabled={isPending} onClick={() => onRun(app)}>
                         {isWorking ? <Square /> : <Play />}
                       </Button>
                       <Button variant="ghost" size="icon" aria-label={'Open terminal for ' + app.name} title="Open terminal" disabled={pending['terminal-' + app.id]} onClick={() => onTerminal(app)}>
                         <SquareTerminal />
                       </Button>
-                      <Button variant="ghost" size="icon" aria-label={'Open ' + app.name} title="Open in browser" disabled={state?.status !== 'running' || !app.port} onClick={() => { if (app.port) onOpen(app.port) }}>
+                      <Button variant="ghost" size="icon" aria-label={'Open ' + app.name} title="Open in browser" disabled={state?.status !== 'running' || !effectivePort} onClick={() => { if (effectivePort) onOpen(effectivePort) }}>
                         <ArrowUpRight />
                       </Button>
                       <Button variant={actionsOpen ? 'outline' : 'ghost'} size="icon" aria-label={'More actions for ' + app.name} title="More actions"
@@ -166,6 +163,18 @@ export function ApplicationTable({
                     </div>
                   </td>
                 </tr>
+                {detail && <tr className="service-detail"><td colSpan={5}>
+                  <div>
+                    <span id={`service-detail-${app.id}`}>{detail}</span>
+                    {state?.message && <Button variant="outline" size="sm"
+                      aria-label={`View logs for ${state.ownerId ? 'the active service blocking ' : ''}${app.name}`}
+                      onClick={() => onViewLogs(state.ownerId ?? app.id)}>View logs</Button>}
+                    {occupiedPort && (
+                      <Button variant="destructive" size="sm" aria-label={`Free port ${occupiedPort} for ${app.name}`} disabled={isPending || pending['free-' + app.id]}
+                        onClick={() => onFreePort(app.id, occupiedPort)}>Free port</Button>
+                    )}
+                  </div>
+                </td></tr>}
                 <tr className="application-action-row" hidden={!actionsOpen}>
                   <td colSpan={5}>
                     <div id={actionsId} role="group" aria-label={'More actions for ' + app.name}>

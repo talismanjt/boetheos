@@ -26,3 +26,5 @@ instructions in nested `AGENTS.md` files as well.
 Keep privileged operations in `boetho-frontend/electron` and renderer contracts in `src/workbench-model.ts`. Use disposable profiles and databases for verification; see `docs/Development.md`. Keep managed services separate from PTYs and use generated read-only database operations. Preserve the existing Laravel catalog. Never log credentials, filter literals or terminal input.
 
 Keep Sidebar and Island on the same navigation registry and route changes through the unsaved-document guard. Check both appearances with the dock open.
+
+Use `nextDevelopment` for scan, edit, catalog writes and startup. Inspect bounded manifests without running scripts. Reserve recognized Next.js development servers by real project folder through shutdown. Keep parallel workers and custom commands independent. Preserve saved rows, commands and ports until reviewed. Never remove project locks or stop external listeners automatically.

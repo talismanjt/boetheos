@@ -24,7 +24,7 @@ Workspace catalog     ──► Owned loopback API with run key ────► 
 
 Only generated operations are supported. The adapter checks table eligibility and column metadata, binds values, caps rows and projections, masks common secret columns and omits binary previews. SQLite opens read-only with query-only mode. PostgreSQL and MySQL use read-only transactions and rollback. Opaque cursors expire; keyless results stop after 10,000 rows. The Laravel catalog never stores connection settings or result rows.
 
-Managed services share a shell PATH lookup. A failed lookup falls back for that launch and is retried on the next start. On macOS, standard user pnpm directories follow the existing search path.
+Managed services share a shell PATH lookup. A failed lookup falls back for that launch and is retried on the next start. On macOS, standard user pnpm directories follow the existing search path. A missing literal launcher triggers one refresh of a previously cached lookup. The check inspects executables in the service environment and never runs project scripts as probes. The user chooses when to retry.
 
 Tool discovery reads bounded manifests. Editor links resolve inside the workspace. GitHub, Compose, Bruno, DBeaver and Mailpit require explicit actions. Only use trusted projects: shell commands and API collections can change state.
 
@@ -35,6 +35,14 @@ On startup, Electron locates the configured Laravel source or prepares a writabl
 The local PHP service and workspace database retain independent upgrade and recovery paths. A new bundled PHP source uses its own writable release folder. The app can reuse a previous bundled environment or a configured source checkout against the existing database. Fresh installations keep their SQLite catalog in the desktop app's user data directory.
 
 ## Workspace and process boundaries
+
+`electron/workspaces.cjs` recognizes literal `next dev` commands and simple npm, pnpm, Yarn and Bun script invocations. It reads up to 1 MiB from a regular `package.json` and skips symlinks. Discovery, editor review, saves and starts use the same parser. Wrappers, shell expressions and ambiguous project targets keep their custom behavior.
+
+In the serialized Electron write queue, imports reuse the existing server by canonical project directory. Create and edit validate the resulting fields against a fresh catalog, excluding the edited ID. When other copies have no port, the user can configure one existing server in place. A rescan prefers that entry. In a batch, services with saved ports get the first launch attempt in their directory. Laravel retains its locked import and port checks. There is no migration or automatic rewrite of saved services.
+
+`electron/processes.cjs` reserves the directory across workspaces before spawn and keeps it through shutdown. Starting a second recognized server reports the active service ID. Branch restarts repeat the checks. A portless worker gets a process-liveness check after 800 ms. For configured services and recognized Next.js servers, readiness requires a loopback TCP connection. The 30-second warning keeps polling; a premature exit fails even with exit code zero. HTTP health is a separate check.
+
+The renderer receives status, reason, guidance, owner ID and the effective port. An explicit **Free port** request must match a current listener conflict. Electron checks for one listener, asks for confirmation, then rechecks its PID and managed reservations before attempting to stop it. Stop Setup only targets owned service processes.
 
 | Component | Responsibility |
 | --- | --- |

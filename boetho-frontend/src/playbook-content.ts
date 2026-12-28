@@ -57,6 +57,7 @@ export const playbookChapters: PlaybookChapter[] = [
         title: 'Review detected services',
         body: [
           'Boetheos looks for supported JavaScript startup scripts and Laravel projects. When detected, Laravel Reverb and queue workers appear as separate suggestions.',
+          'For a simple Next.js development script, check the declared port or the suggested 3000. A rescan keeps the saved service. Use Review saved service to configure an older entry without a port.',
         ],
         steps: [
           'Choose Add workspace for a new folder, or choose Scan folder in Services to look for new services in the active workspace.',
@@ -86,7 +87,9 @@ export const playbookChapters: PlaybookChapter[] = [
         body: [
           'Use Start Setup and Stop Setup on Overview or Services for the current workspace. The button reads Stop Setup while any service is starting or running.',
           'For a subset, select service rows in the table and choose Start selected or Stop selected. The play or stop button on a row controls that service alone.',
-          'To change a running service’s command or port, stop it, use Edit application on its row, then start it again.',
+          'To change a running service’s command or port, stop it, choose More actions → Edit service on its row, then start it again.',
+          'A web service stays in Starting until its expected port opens. For a worker without a port, Running means the process is alive. If a Next.js server is already active, choose View logs to inspect it.',
+          'If Home shows Tool missing, check the named tool’s installation, then choose Retry on that row. The other services keep running.',
         ],
       },
       {

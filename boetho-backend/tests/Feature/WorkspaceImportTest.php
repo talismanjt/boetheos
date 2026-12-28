@@ -80,6 +80,45 @@ class WorkspaceImportTest extends TestCase
         $this->assertDatabaseCount('managed_applications', 2);
     }
 
+    public function test_import_keeps_the_first_normalized_service_in_a_batch_and_preserves_edits_on_retry(): void
+    {
+        $this->verifyDesktop();
+        $path = '/projects/example';
+        $service = [
+            'name' => 'API',
+            'path' => $path,
+            'command' => 'php artisan serve --host=127.0.0.1 --port=8000',
+            'port' => 8000,
+        ];
+        $payload = [
+            'name' => 'Example',
+            'path' => $path,
+            'applications' => [
+                $service,
+                [...$service, 'command' => 'php artisan serve --host=127.0.0.1 --port=8001', 'port' => 8001],
+            ],
+        ];
+
+        $id = $this->postJson('/api/workspaces', $payload)
+            ->assertCreated()
+            ->assertJsonCount(1, 'workspace.applications')
+            ->assertJsonPath('workspace.applications.0.port', 8000)
+            ->json('workspace.applications.0.id');
+
+        $edits = [
+            'name' => 'Local API',
+            'command' => 'php artisan serve --host=127.0.0.1 --port=8010',
+            'port' => 8010,
+        ];
+        $this->patchJson("/api/applications/{$id}", $edits)->assertOk();
+
+        $this->postJson('/api/workspaces', $payload)
+            ->assertOk()
+            ->assertJsonCount(1, 'workspace.applications')
+            ->assertJsonPath('workspace.applications.0.id', $id);
+        $this->assertDatabaseHas('managed_applications', ['id' => $id, ...$edits]);
+    }
+
     public function test_import_returns_422_for_cross_workspace_port_conflict_without_creating_a_workspace(): void
     {
         $workspace = Workspace::factory()->create();

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Columns2, Grid2X2, LayoutGrid, Square, SquareTerminal } from 'lucide-react'
 import type { Application, Desktop, Log, ProcessStatus } from '../model'
-import { logLayouts } from '../workspace-view'
+import { logLayouts, serviceLabel } from '../workspace-view'
 import type { LogLayout } from '../workspace-view'
 import { Button } from './ui/button'
 import { preferredEditor } from './tools/favorites'
@@ -32,8 +32,7 @@ function sameEntries(current: Log[], next: Log[]) {
 function LiveStatus({ status }: { status?: ProcessStatus }) {
   if (status?.status === 'running') return <span className="status live"><span aria-hidden="true" />Live</span>
   if (!status || status.status === 'stopped') return <span className="status"><span aria-hidden="true" />Stopped</span>
-  const label = { starting: 'Starting', failed: 'Failed', conflict: 'Port in use' }[status.status]
-  return <span className={'status ' + status.status}><span aria-hidden="true" />{label}</span>
+  return <span className={'status ' + status.status}><span aria-hidden="true" />{serviceLabel(status)}</span>
 }
 
 function LogOutput({ desktop, application, root }: { desktop: Desktop; application?: Application; root?: string }) {
