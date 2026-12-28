@@ -28,3 +28,7 @@ Keep privileged operations in `boetho-frontend/electron` and renderer contracts 
 Keep Sidebar and Island on the same navigation registry and route changes through the unsaved-document guard. Check both appearances with the dock open.
 
 Use `nextDevelopment` for scan, edit, catalog writes and startup. Inspect bounded manifests without running scripts. Reserve recognized Next.js development servers by real project folder through shutdown. Keep parallel workers and custom commands independent. Preserve saved rows, commands and ports until reviewed. Never remove project locks or stop external listeners automatically.
+
+Keep live pages local and read-only. Verify the managed listener and current run before announcing HTTP readiness. Preserve embedding restrictions and direct open. For setup, send approved key names through IPC and derive edits in Electron after checking revisions and Git ignore rules. Never include environment contents or live page URLs in diagnostics.
+
+Run desktop checks with Chrome automation disabled by default. Only opt into the disposable browser tests with explicit approval. Never create or change a macOS Keychain for verification.

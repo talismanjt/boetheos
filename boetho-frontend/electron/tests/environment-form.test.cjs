@@ -1,7 +1,8 @@
 const assert = require('node:assert/strict')
 const { test } = require('node:test')
 const {
-  environmentSource, mergeEnvironmentSuggestions, parseEnvironment, textareaSource, validEnvironmentVariable,
+  environmentSource, mergeEnvironmentSuggestions, parseEnvironment, setupProjects,
+  textareaSource, validEnvironmentVariable,
 } = require('../../src/environment-form.ts')
 const { databaseSuggestions } = require('../../src/database-presets.ts')
 const { commandWithPort, sameDiscovery, serviceLabel, serviceDetail, servicePort, startServices } = require('../../src/workspace-view.ts')
@@ -84,6 +85,37 @@ test('Laravel database presets provide reviewed SQLite, PostgreSQL, and MySQL va
   for (const preset of Object.values(databaseSuggestions)) {
     assert.equal(preset.some(({ key }) => key.includes('PASSWORD')), false)
   }
+})
+
+test('setup groups canonical folders and uses only a reviewed site and unambiguous saved API port', async () => {
+  const apps = [
+    { id: 1, path: '/root/api', command: 'php artisan serve --host=127.0.0.1 --port=8002', port: 8002 },
+    { id: 2, path: '/root/api', command: 'php artisan queue:work --no-interaction', port: null },
+    { id: 3, path: '/root/alias', command: 'php artisan reverb:start --host=127.0.0.1 --port=8090', port: 8090 },
+    { id: 4, path: '/root/web', command: 'npm run dev -- --port 3002', port: 3002 },
+  ]
+  const visited = []
+  const desktop = {
+    async validateProject(root, path) { return path === '/root/alias' ? '/root/api' : path },
+    async detectProjectFramework(root, folder) {
+      visited.push(folder)
+      return folder === '/root/api' ? 'laravel' : null
+    },
+    async reviewNextDev() { return { port: 3002 } },
+  }
+  const [root, api, web] = await setupProjects('/root', apps, 4, desktop)
+  assert.deepEqual(visited, ['/root', '/root/api', '/root/web'])
+  assert.equal(root.targets.app, undefined)
+  assert.equal(api.targets.app, 8002)
+  assert.equal(api.targets.reverb, 8090)
+  assert.equal(api.targets.frontend, 3002)
+  assert.equal(web.targets.site, 3002)
+  assert.equal(web.targets.api, 8002)
+  const multiple = await setupProjects('/root', [...apps, { ...apps[0], path: '/root/other' }], 4, desktop)
+  assert.equal(multiple[2].targets.api, undefined)
+  assert.equal(multiple[1].targets.frontend, undefined)
+  const vite = { id: 5, path: '/root', command: 'npm run dev -- --port 5174 --strictPort', port: 5174 }
+  assert.equal((await setupProjects('/root', [vite], 5, desktop))[0].targets.site, 5174)
 })
 
 test('only recognized discovery port flags are synchronized and separate PHP services can share a folder', () => {

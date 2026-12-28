@@ -37,7 +37,8 @@ export type GitSnapshot = {
 type GitAction =
   | { action: 'fetch' | 'publish'; remote: string }
   | { action: 'push' | 'pull'; remote: string; ref: string }
-  | { action: 'rebase' | 'switch'; ref: string; target: string }
+  | { action: 'rebase'; ref: string; target: string }
+  | { action: 'switch'; ref: string; target: string; expectedIds: number[]; pages: string[] }
   | { action: 'create-branch'; ref: string }
   | { action: 'commit'; message: string }
   | { action: 'stash'; message: string; includeUntracked: boolean }

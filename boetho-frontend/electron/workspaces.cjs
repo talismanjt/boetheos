@@ -25,15 +25,28 @@ async function inside(workspacePath, projectPath) {
 
 async function readConfig(folder, filename) {
   const location = path.join(folder, filename)
+  const hint = filename === '.env'
+  const limit = hint ? 256 * 1024 : maxConfigBytes
+  const regular = (info) => info.isFile() && (!hint || info.nlink === 1n) && info.size <= limit
   let handle
   try {
-    if (!(await fs.lstat(location)).isFile()) return null
+    const before = await fs.lstat(location, { bigint: true })
+    if (!regular(before)) return null
     handle = await fs.open(location, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0))
-    const info = await handle.stat()
-    if (!info.isFile() || info.size > maxConfigBytes) return null
-    const buffer = Buffer.alloc(info.size)
-    const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0)
-    return buffer.toString('utf8', 0, bytesRead)
+    const info = await handle.stat({ bigint: true })
+    if (!regular(info) || info.dev !== before.dev || info.ino !== before.ino) return null
+    const buffer = Buffer.alloc(Number(info.size) + 1)
+    let length = 0
+    while (length < buffer.length) {
+      const { bytesRead } = await handle.read(buffer, length, buffer.length - length, null)
+      if (!bytesRead) break
+      length += bytesRead
+    }
+    const current = await fs.lstat(location, { bigint: true })
+    if (!regular(current) || current.dev !== info.dev || current.ino !== info.ino ||
+        current.ctimeNs !== info.ctimeNs || current.mtimeNs !== info.mtimeNs || BigInt(length) !== current.size) return null
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(buffer.subarray(0, length))
+    return text.includes('\0') ? null : text
   } catch {
     return null
   } finally {
@@ -81,7 +94,9 @@ function projectName(folder, manifestName, role) {
 
 async function reverbPort(folder) {
   const text = await readConfig(folder, '.env')
-  const port = Number(text?.match(/^\s*REVERB_SERVER_PORT\s*=\s*['"]?(\d+)['"]?\s*(?:#.*)?$/m)?.[1])
+  const hints = text?.split(/\r?\n/).filter(line => /^\s*(?:export\s+)?REVERB_SERVER_PORT\s*=/.test(line))
+  if (hints?.length !== 1) return 8080
+  const port = Number(hints[0].match(/^\s*REVERB_SERVER_PORT\s*=\s*(['"]?)(\d{1,5})\1\s*(?:#.*)?$/)?.[2])
   return validPort(port) ? port : 8080
 }
 
@@ -160,12 +175,75 @@ async function savedNextServers(workspaces, editingId) {
   return saved
 }
 
+// Recognize a single Vite development invocation, not a wrapper, preview,
+// positional project directory or shell expression. --host has an optional value.
+function viteOptions(script) {
+  if (typeof script !== 'string' || script.length > 4096 || /[\r\n]/.test(script)) return null
+  const [bin, ...args] = script.trim().split(/[ \t]+/)
+  if (bin !== 'vite') return null
+  if (['dev', 'serve'].includes(args[0])) args.shift()
+  let port = null
+  let strict = false
+  for (let i = 0; i < args.length; i++) {
+    const option = /^--([\w-]+)(?:=(.+))?$/.exec(args[i])
+    if (!option) return null
+    const [, flag, value] = option
+    if (flag === 'host') {
+      if (value === undefined && (args[i + 1] === undefined || args[i + 1].startsWith('--'))) continue
+      if (!/^(["']?)[\w.:-]+\1$/.test(value ?? args[++i])) return null
+    } else if (flag === 'port') {
+      const literal = /^(["']?)(\d{1,5})\1$/.exec(value ?? args[++i])
+      if (port !== null || !literal || !validPort(Number(literal[2]))) return null
+      port = Number(literal[2])
+    } else if (flag === 'strictPort') {
+      if (value !== undefined && value !== 'true') return null
+      strict = true
+    } else if (flag === 'no-strictPort' || (value !== undefined && !/^[\w.-]+$/.test(value))) {
+      return null
+    }
+  }
+  return { port, strict }
+}
+
+// A previous scan could have saved just `npm run dev` for an explicit
+// host or fixed port. Reuse that row, without rewriting its reviewed flags.
+function viteBase({ command, port }) {
+  const match = /^(npm|pnpm|yarn|bun) run (dev|start)(?:( --)?(?: --port (\d+))? --strictPort)?$/.exec(command)
+  if (!match) return null
+  const base = `${match[1]} run ${match[2]}`
+  if (base !== command && (match[1] === 'npm') !== Boolean(match[3])) return null
+  if (match[4] && Number(match[4]) !== port) return null
+  return base
+}
+
+function savedViteServices(workspaces, root) {
+  const saved = new Map()
+  for (const app of workspaces.find(workspace => workspace.path === root)?.applications ?? []) {
+    const base = viteBase(app)
+    if (base) saved.set(`${app.path}\0${base}`, app)
+  }
+  return saved
+}
+
+// Recognize the exact bind flags emitted by discovery. Leave wrappers and
+// arbitrary project commands under the user's control.
+async function validateLaunchPort(folder, command, port) {
+  const artisan = /^php artisan (?:serve|reverb:start) --host=127\.0\.0\.1 --port=(\d+)$/.exec(command)
+  if (artisan) return Number(artisan[1]) === port
+  const strict = /^(npm|pnpm|yarn|bun) run (dev|start)( --)?(?: --port (\d+))? --strictPort$/.exec(command)
+  if (!strict || (strict[1] === 'npm') !== Boolean(strict[3])) return true
+  const manifest = await readManifest(folder, 'package.json')
+  const vite = viteOptions(manifest?.scripts?.[strict[2]])
+  return !!vite && validPort(port) && (strict[4] ? !vite.port && Number(strict[4]) === port : vite.port === port)
+}
+
 // Called inside the desktop write queue, using a fresh catalog snapshot. Do
 // not turn a partial PATCH into a full overwrite or rewrite old services.
 async function prepareApplications(workspaces, root, applications, { editingId, importing = false } = {}) {
   const original = editingId && workspaces.filter(w => w.path === root)
     .flatMap(w => w.applications).find(app => app.id === editingId)
   const accepted = []
+  const savedVite = importing && savedViteServices(workspaces, root)
   let saved
   for (const fields of applications) {
     const app = { ...original, ...fields }
@@ -189,6 +267,12 @@ async function prepareApplications(workspaces, root, applications, { editingId, 
         throw new Error(`Review the Next.js startup command and expected port ${next.port} before saving.`)
       }
       saved.set(folder, app)
+    } else if (importing && savedVite.size) {
+      const base = viteBase(app)
+      if (base && savedVite.has(`${folder}\0${base}`)) {
+        const manifest = await readManifest(folder, 'package.json')
+        if (viteOptions(manifest?.scripts?.[base.split(' ')[2]])) continue
+      }
     }
     accepted.push('path' in fields ? { ...fields, path: folder } : fields)
   }
@@ -206,20 +290,102 @@ function nodeRole(folder, manifest, script) {
   return 'Frontend'
 }
 
+// Read the same bounded inputs at scan and at import. Never trust kind, default
+// or other renderer metadata to decide which commands can be regenerated.
+async function projectCandidates(folder, hasArtisan, requestedPort) {
+  const candidates = []
+  const composer = hasArtisan ? await readManifest(folder, 'composer.json') : null
+  if (typeof composer?.require?.['laravel/framework'] === 'string') {
+    const name = projectName(folder, composer.name, 'Backend')
+    candidates.push({
+      application: { name, path: folder, portKind: 'laravel', defaultPort: 8000 },
+      commandFor: (port) => `php artisan serve --host=127.0.0.1 --port=${port}`,
+    })
+    if (composer.require['laravel/reverb'] || composer['require-dev']?.['laravel/reverb'] ||
+        await fs.stat(path.join(folder, 'config/reverb.php')).then((file) => file.isFile(), () => false)) {
+      candidates.push({
+        // Only scan needs a hint. Import checks the reviewed explicit bind flag.
+        application: { name: `${name} · Reverb`, path: folder, portKind: 'reverb',
+          ...(requestedPort === undefined && { defaultPort: await reverbPort(folder) }) },
+        commandFor: (port) => `php artisan reverb:start --host=127.0.0.1 --port=${port}`,
+      })
+    }
+    const composerScripts = Object.values(composer.scripts ?? {}).flat()
+    const queue = composerScripts.some((script) => typeof script === 'string' && /\bqueue:listen\b/.test(script))
+      ? 'queue:listen' : 'queue:work'
+    candidates.push({
+      application: {
+        name: `${name} · Queue Worker`, path: folder, command: `php artisan ${queue} --no-interaction`, port: null,
+      },
+    })
+  }
+
+  const manifest = await readManifest(folder, 'package.json')
+  const scripts = ['dev', 'start'].filter((script) => typeof manifest?.scripts?.[script] === 'string')
+  if (scripts.length) {
+    const manager = await preferredManager(folder, manifest)
+    const command = `${manager} run ${scripts[0]}`
+    const script = manifest.scripts[scripts[0]].trim()
+    const next = await nextDevelopment(folder, command, requestedPort, manifest)
+    const declared = script.match(/(?:^|\s)--port(?:=|\s+)['"]?(\d+)['"]?(?=\s|$)/)
+    const short = /^(?:next|vite)\b/.test(script) && script.match(/(?:^|\s)-p(?:=|\s+)['"]?(\d+)['"]?(?=\s|$)/)
+    const declaredPort = Number((declared || short)?.[1])
+    const vite = viteOptions(manifest.scripts[scripts[0]])
+    const forward = `${command}${manager === 'npm' ? ' --' : ''}`
+    const application = {
+      name: projectName(folder, manifest.name, nodeRole(folder, manifest, script)),
+      path: folder, command: next?.command ?? command, scripts,
+      port: next?.port ?? vite?.port ?? (validPort(declaredPort) ? declaredPort : null),
+    }
+    if (next) application.nextPortSource = next.source
+    if (application.port != null) {
+      application.portKind = next?.source === 'suggested' ? 'next' : 'fixed'
+      application.defaultPort = next?.source === 'suggested' ? 3000 : application.port
+    }
+    if (vite?.port) {
+      if (!vite.strict) application.command = `${forward} --strictPort`
+      candidates.push({ application, viteBase: command })
+    } else if (vite) {
+      candidates.push({
+        application: { ...application, portKind: 'vite', defaultPort: 5173 },
+        commandFor: (port) => `${forward} --port ${port} --strictPort`,
+        viteBase: command,
+      })
+    } else {
+      candidates.push({ application })
+    }
+  }
+  return candidates
+}
+
+async function assertImportCommand(root, app) {
+  const folder = await inside(root, app.path)
+  if (folder !== app.path) throw new Error('A project folder moved. Scan the workspace again.')
+  const hasArtisan = await fs.lstat(path.join(folder, 'artisan')).then(file => file.isFile(), () => false)
+  const candidates = await projectCandidates(folder, hasArtisan, app.port ?? null)
+  const matches = candidates.some(({ application, commandFor }) => commandFor
+    ? validPort(app.port) && commandFor(app.port) === app.command
+    : application.port === (app.port ?? null) && application.command === app.command)
+  if (!matches) throw new Error(`Review the startup command and port for “${app.name}”. Scan the workspace again.`)
+}
+
 async function assignPorts(candidates, reservedPorts, portIsBusy) {
   const used = new Set(reservedPorts)
   const busy = new Set()
+  for (const { application, savedVite } of candidates) {
+    if (savedVite && application.port != null) used.add(application.port)
+  }
 
   async function unavailable(port) {
     if (used.has(port)) return `Port ${port} is reserved or assigned to another service.`
     if (busy.has(port) || await portIsBusy(port)) {
       busy.add(port)
-      return `Port ${port} is already listening on this machine.`
+      return `Port ${port} could not be verified as free. It may be reserved or already listening on this machine.`
     }
   }
 
-  for (const { application, autoPort } of candidates) {
-    if (autoPort != null || application.port == null) continue
+  for (const { application, commandFor, savedVite } of candidates) {
+    if (commandFor || savedVite || application.port == null) continue
     // The catalog already reserves the saved port. Its scan suggestion is
     // disabled and must not claim a second, unused port from a sibling.
     if (application.savedNext?.port != null) continue
@@ -228,8 +394,9 @@ async function assignPorts(candidates, reservedPorts, portIsBusy) {
     else used.add(application.port)
   }
 
-  for (const { application, autoPort, commandFor } of candidates) {
-    if (autoPort == null) continue
+  for (const { application, commandFor } of candidates) {
+    if (!commandFor) continue
+    const autoPort = application.defaultPort
     let port = autoPort
     let assigned = false
     for (let attempt = 0; attempt < maxPortAttempts; attempt++) {
@@ -254,6 +421,8 @@ async function assignPorts(candidates, reservedPorts, portIsBusy) {
 async function discover(workspacePath, { reservedPorts = [], portIsBusy = async () => false, workspaces = [] } = {}) {
   const root = await fs.realpath(workspacePath)
   const applications = []
+  const environment = []
+  const savedVite = savedViteServices(workspaces, root)
   let saved
   const pending = [{ folder: root, depth: 0 }]
   let unreadable = 0
@@ -271,56 +440,25 @@ async function discover(workspacePath, { reservedPorts = [], portIsBusy = async 
       unreadable++
       continue
     }
-    const manifest = await readManifest(folder, 'package.json')
-    const scripts = ['dev', 'start'].filter((script) => typeof manifest?.scripts?.[script] === 'string')
-    const composer = entries.some((entry) => entry.isFile() && entry.name === 'artisan')
-      ? await readManifest(folder, 'composer.json') : null
-    if (typeof composer?.require?.['laravel/framework'] === 'string') {
-      const name = projectName(folder, composer.name, 'Backend')
-      applications.push({
-        application: { name, path: folder },
-        autoPort: 8000,
-        commandFor: (port) => `php artisan serve --host=127.0.0.1 --port=${port}`,
-      })
-      if (composer.require['laravel/reverb'] || composer['require-dev']?.['laravel/reverb'] ||
-          await fs.stat(path.join(folder, 'config/reverb.php')).then((file) => file.isFile(), () => false)) {
-        applications.push({
-          application: { name: `${name} · Reverb`, path: folder },
-          autoPort: await reverbPort(folder),
-          commandFor: (port) => `php artisan reverb:start --host=127.0.0.1 --port=${port}`,
-        })
-      }
-      const composerScripts = Object.values(composer.scripts ?? {}).flat()
-      const queue = composerScripts.some((script) => typeof script === 'string' && /\bqueue:listen\b/.test(script))
-        ? 'queue:listen' : 'queue:work'
-      applications.push({
-        application: {
-          name: `${name} · Queue Worker`, path: folder, command: `php artisan ${queue} --no-interaction`, port: null,
-        },
-      })
+    const hasArtisan = entries.some((entry) => entry.isFile() && entry.name === 'artisan')
+    const candidates = await projectCandidates(folder, hasArtisan)
+    if (folder === root || candidates.length) {
+      const file = entries.find(entry => entry.name === '.env') ?? entries.find(entry => entry.name === '.env.example')
+      environment.push({ folder, hint: !file ? 'No .env or example' :
+        file.isFile() ? `${file.name} found` : `${file.name} requires manual review` })
     }
-    if (scripts.length) {
-      const manager = await preferredManager(folder, manifest)
-      const command = `${manager} run ${scripts[0]}`
-      const script = manifest.scripts[scripts[0]].trim()
-      const next = await nextDevelopment(folder, command, null, manifest)
-      if (next) saved ??= await savedNextServers(workspaces)
-      const declared = script.match(/(?:^|\s)--port(?:=|\s+)['"]?(\d+)['"]?(?=\s|$)/)
-      const short = /^(?:next|vite)\b/.test(script) && script.match(/(?:^|\s)-p(?:=|\s+)['"]?(\d+)['"]?(?=\s|$)/)
-      const declaredPort = Number((declared || short)?.[1])
-      const simpleVite = /^vite(?:\s+(?:dev|serve))?(?:\s+--[\w-]+(?:=[\w.-]+)?)*$/.test(script)
-      applications.push({
-        application: {
-          name: projectName(folder, manifest.name, nodeRole(folder, manifest, script)),
-          path: folder, command: next?.command ?? command, scripts,
-          port: next?.port ?? (validPort(declaredPort) ? declaredPort : null),
-          ...(next && { nextPortSource: next.source, savedNext: saved.get(folder) }),
-        },
-        ...(simpleVite && !validPort(declaredPort) ? {
-          autoPort: 5173,
-          commandFor: (port) => `${command}${manager === 'npm' ? ' --' : ''} --port ${port} --strictPort`,
-        } : {}),
-      })
+    for (const candidate of candidates) {
+      if (candidate.application.nextPortSource) {
+        saved ??= await savedNextServers(workspaces)
+        candidate.application.savedNext = saved.get(folder)
+      }
+      const previous = candidate.viteBase && savedVite.get(`${folder}\0${candidate.viteBase}`)
+      if (previous) {
+        const application = { ...candidate.application, command: previous.command, port: previous.port }
+        applications.push({ application, savedVite: true })
+        continue
+      }
+      applications.push(candidate)
     }
     for (const entry of entries) {
       if (!entry.isDirectory() || entry.name.startsWith('.') || skipped.has(entry.name)) continue
@@ -338,6 +476,7 @@ async function discover(workspacePath, { reservedPorts = [], portIsBusy = async 
   return {
     name: path.basename(root) || root,
     path: root,
+    environment,
     applications: await assignPorts(applications.sort((a, b) =>
       a.application.path.localeCompare(b.application.path)), reservedPorts, portIsBusy),
     ...(unreadable || skippedDepth ? {
@@ -347,4 +486,4 @@ async function discover(workspacePath, { reservedPorts = [], portIsBusy = async 
   }
 }
 
-module.exports = { inside, discover, nextDevelopment, prepareApplications }
+module.exports = { inside, discover, nextDevelopment, validateLaunchPort, prepareApplications, assertImportCommand, validPort }

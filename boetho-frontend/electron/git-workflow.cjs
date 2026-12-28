@@ -64,11 +64,23 @@ async function repository(workspacePath, projectPath) {
 
 async function belongsToRepository(root, directory) {
   if (!directory) return false
-  const relative = path.relative(root, directory)
-  if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) return false
-  const { stdout } = await git(directory, ['rev-parse', '--show-toplevel'])
+  const outside = (dir) => {
+    const relative = path.relative(root, dir)
+    return relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)
+  }
+  const folder = await fs.realpath(directory).catch(error => {
+    if (outside(directory)) return null
+    throw error
+  })
+  if (!folder || outside(folder)) return false
+  const { stdout } = await git(folder, ['rev-parse', '--show-toplevel'])
   const serviceRoot = await fs.realpath(stdout.replace(/\r?\n$/, ''))
   return lockKey(serviceRoot) === lockKey(root)
+}
+
+async function repositoryMatcher(workspacePath, projectPath) {
+  const root = await repository(workspacePath, projectPath)
+  return (directory) => belongsToRepository(root, directory)
 }
 
 function splitRows(stdout, size) {
@@ -88,14 +100,16 @@ async function gitOptional(root, args) {
 }
 
 async function gitState(root) {
-  const [status, head, branch, index, stashLog, gitDir] = await Promise.all([
+  const [status, head, headRef, index, stashLog, gitDir] = await Promise.all([
     git(root, ['status', '--porcelain=v1', '-z', '--untracked-files=all', '--ignore-submodules=all']),
     gitOptional(root, ['rev-parse', '--verify', 'HEAD']),
-    gitOptional(root, ['symbolic-ref', '--short', '-q', 'HEAD']),
+    gitOptional(root, ['symbolic-ref', '-q', 'HEAD']),
     git(root, ['diff', '--cached', '--raw', '--no-abbrev', '-z', '--no-ext-diff', '--no-textconv', '--']),
     git(root, ['stash', 'list', `-${stashLimit + 1}`, '-z', '--format=%gd%x00%H%x00%gs']),
     git(root, ['rev-parse', '--absolute-git-dir']),
   ])
+  // --short can produce "heads/main" when a tag also has the name "main".
+  const branch = headRef.replace(/^refs\/heads\//, '')
   const operationCandidates = [
     ['rebase', 'rebase-merge'], ['rebase', 'rebase-apply'], ['merge', 'MERGE_HEAD'],
     ['cherry-pick', 'CHERRY_PICK_HEAD'], ['revert', 'REVERT_HEAD'],
@@ -272,6 +286,7 @@ async function actionArgs(root, state, request) {
     }
     case 'switch':
       await exactRef(root, ref, target, 'refs/heads/')
+      if (ref.startsWith('refs/heads/-')) throw new Error('Choose a local branch without a leading dash.')
       return ['switch', '--no-guess', '--no-overwrite-ignore', '--', ref.slice('refs/heads/'.length)]
     case 'create-branch':
       if (!state.head) throw new Error('Create an initial commit before starting a feature branch.')
@@ -331,6 +346,14 @@ async function gitActionOutput(root, args) {
   return { output: safeOutput([stdout, stderr].filter(Boolean).join('\n')) }
 }
 
+async function checkWorktrees(root, ref) {
+  // NUL delimiters prevent a path or lock reason from looking like a branch.
+  const { stdout } = await git(root, ['worktree', 'list', '--porcelain', '-z'])
+  if (stdout.split('\0').includes(`branch ${ref}`)) {
+    throw new Error('This branch is already checked out in another worktree. Choose a different branch.')
+  }
+}
+
 async function runGitAction(workspacePath, projectPath, request, switchServices) {
   if (!request || typeof request !== 'object') throw new Error('Choose a Git action.')
   const root = await repository(workspacePath, projectPath)
@@ -342,22 +365,37 @@ async function runGitAction(workspacePath, projectPath, request, switchServices)
     if (request.revision !== state.revision) throw new Error('Repository state changed. Refresh and review before retrying.')
     const args = await actionArgs(root, state, request)
     if (request.action !== 'switch') return await gitActionOutput(root, args)
-    if (request.ref === `refs/heads/${state.branch}`) return { output: `Already on ${state.branch}.` }
-    if (!switchServices) return await gitActionOutput(root, args)
+    if (state.branch && request.ref === `refs/heads/${state.branch}`) return { output: `Already on ${state.branch}.` }
     try {
-      return await switchServices((directory) => belongsToRepository(root, directory), async () => {
+      await checkWorktrees(root, request.ref)
+      const belongs = (directory) => belongsToRepository(root, directory)
+      async function checkout(folder = root) {
+        if (lockKey(await repository(workspacePath, folder)) !== key) throw new Error('The working tree moved.')
+        return gitState(root)
+      }
+      async function apply() {
         // Service shutdown takes time. Check again for changes made outside Boetheos.
-        const current = await gitState(root)
+        const current = await checkout(projectPath)
         if (state.revision !== current.revision) throw new Error('Repository state changed during shutdown. Refresh and review before retrying.')
-        try {
-          return await gitActionOutput(root, await actionArgs(root, current, request))
-        } catch (error) {
+        await checkWorktrees(root, request.ref)
+        const result = await gitActionOutput(root, await actionArgs(root, current, request)).catch(error => {
           throw actionError(error)
+        })
+        const after = await checkout()
+        if (!after.branch || `refs/heads/${after.branch}` !== request.ref || after.head !== request.target ||
+            after.operation || after.changes.length) {
+          throw new Error('Could not verify the selected branch, commit and clean working tree. Review the checkout.')
         }
-      })
+        return result
+      }
+      // A failed shutdown never calls apply. Give the lifecycle the same
+      // original-checkout proof for that case and for a rejected Git command.
+      apply.verifyOriginal = async () => (await checkout(projectPath)).revision === state.revision
+      return await (switchServices ? switchServices(belongs, apply) : apply())
     } catch (error) {
-      const branch = await gitOptional(root, ['symbolic-ref', '--short', '-q', 'HEAD']).catch(() => null)
-      const current = branch === null ? '' : `\nCurrent checkout: ${branch || 'detached HEAD'}.`
+      const branch = await git(root, ['symbolic-ref', '-q', 'HEAD'])
+        .then(({ stdout }) => stdout.trim().replace(/^refs\/heads\//, ''), failure => failure.code === 1 ? 'detached HEAD' : 'unknown')
+      const current = `\nCurrent checkout: ${branch}.`
       throw new Error(actionError(error).message + current, { cause: error })
     }
   } catch (error) {
@@ -367,4 +405,4 @@ async function runGitAction(workspacePath, projectPath, request, switchServices)
   }
 }
 
-module.exports = { getGitSnapshot, getGitTrackingStatus, runGitAction }
+module.exports = { getGitSnapshot, getGitTrackingStatus, repositoryMatcher, runGitAction }

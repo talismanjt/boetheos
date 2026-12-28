@@ -29,6 +29,8 @@ import { sameDiscovery, savedLogLayout, savedWorkspaceId, startServices, working
 import type { LogLayout } from '../workspace-view'
 import { Button } from './ui/button'
 import { WorkspaceScanDialog } from './workspace-scan-dialog'
+import { WorkspaceSetup } from './workspace-setup'
+import type { SetupSelection } from './workspace-setup'
 import type { WorkspaceScan } from './workspace-scan-dialog'
 import { WorkspaceSettings } from './workspace-settings'
 import { WorkspaceOverview } from './workspace-overview'
@@ -121,6 +123,7 @@ export function WorkspaceScreen({
   const [status, setStatus] = useState<Record<string, ProcessStatus>>({})
   const [discoveries, setDiscoveries] = useState<Record<number, Discovery['applications']>>({})
   const [scan, setScan] = useState<WorkspaceScan>()
+  const [setup, setSetup] = useState<SetupSelection>()
   const scanLauncher = useRef<HTMLElement | null>(null)
   const [updates, setUpdates] = useState<Record<number, GitStatus>>({})
   const [applicationUpdates, setApplicationUpdates] = useState<Record<number, GitStatus>>({})
@@ -211,6 +214,7 @@ export function WorkspaceScreen({
   }
 
   function selectWorkspace(id?: number) {
+    setSetup(undefined)
     setTables([])
     setDbLaunch(undefined)
     setPalette(undefined)
@@ -360,7 +364,8 @@ export function WorkspaceScreen({
         if (active) setStatus((current) => {
           const entries = Object.entries(result)
           return entries.length === Object.keys(current).length && entries.every(([id, next]) =>
-            current[id]?.status === next.status && current[id].message === next.message &&
+            current[id]?.status === next.status && current[id].message === next.message && current[id].live === next.live &&
+            current[id].waitingForPage === next.waitingForPage &&
             current[id].reason === next.reason && current[id].ownerId === next.ownerId && current[id].port === next.port) ? current : result
         })
       } catch {
@@ -396,16 +401,37 @@ export function WorkspaceScreen({
   }
 
   async function saveWorkspace(result: Discovery, applications: ApplicationFields[]) {
-    const { workspace: saved } = await desktop.request<{ workspace: Workspace }>('/api/workspaces', {
-      method: 'POST',
-      body: { name: result.name, path: result.path, applications },
-    })
+    let saved: Workspace
+    try {
+      const response = await desktop.request<{ workspace: Workspace }>('/api/workspaces', {
+        method: 'POST',
+        body: { name: result.name, path: result.path, applications },
+      })
+      saved = response.workspace
+    } catch (failure) {
+      if (!/did not respond|did not return JSON/.test(errorText(failure))) throw failure
+      const catalog = await desktop.request<{ workspaces: Workspace[] }>('/api/workspaces')
+      const existing = catalog.workspaces.find(item => item.path === result.path)
+      if (!existing || !applications.every(fields => existing.applications.some(app =>
+        app.path === fields.path && app.command === fields.command && app.port === fields.port))) {
+        setWorkspaces(catalog.workspaces)
+        throw new Error('Could not confirm all saved services. Review the refreshed list before retrying.', { cause: failure })
+      }
+      saved = existing
+    }
     setWorkspaces((current) => current.some((item) => item.id === saved.id)
       ? current.map((item) => item.id === saved.id ? saved : item)
       : [...current, saved])
     selectWorkspace(saved.id)
     setDiscoveries((current) => ({ ...current, [saved.id]: result.applications }))
     setScan(undefined)
+    const confirmed = saved.applications.filter(app => applications.some(fields =>
+      app.path === fields.path && app.port === fields.port && app.command === fields.command))
+    setSetup({
+      applications: applications.length ? confirmed : saved.applications,
+      warning: confirmed.length < applications.length
+        ? 'Some choices already exist with different settings. Review them separately in Services.' : undefined,
+    })
     setNotice({ text: applications.length ? 'Workspace and selected services saved.' : 'Workspace opened.' })
   }
 
@@ -670,6 +696,7 @@ export function WorkspaceScreen({
                   <Button variant="outline" size="sm" onClick={() => { void scanFolder(workspace.path) }} disabled={setupBusy || pending.folder}>
                     <FolderOpen /> Scan folder
                   </Button>
+                  <Button variant="outline" size="sm" disabled={setupBusy} onClick={() => setSetup({ applications: apps })}>Resume setup</Button>
                   <Button variant="outline" size="sm" onClick={() => startEdit()} disabled={setupBusy}><Plus /> Add service</Button>
                 </div>
               )}
@@ -716,6 +743,8 @@ export function WorkspaceScreen({
                 })}
                 onRun={processAction}
                 onOpen={(port) => void runAction('open-' + port, () => desktop.open(port))}
+                onLive={app => setSetup({ applications: apps, liveOnly: app.id })}
+                onRetryLive={id => void runAction('live-' + id, () => desktop.retryLive(workspace.path, id))}
                 onTerminal={app => { setSelection(app.id); launchShell({ serviceId: app.id }) }}
                 onExternal={(app) => void runAction('terminal-' + app.id, () => desktop.openTerminal(workspace.path, app.id))}
                 onDatabase={app => browse(app.id)}
@@ -742,9 +771,28 @@ export function WorkspaceScreen({
         {page === 'overview' && overviewSection === 'folder-preview' && <WorkspaceCatalog key={'catalog-' + workspace?.id} desktop={desktop} workspace={workspace} compact onExplore={() => openPage('architecture')} />}
         {page === 'architecture' && <WorkspaceArchitecture desktop={desktop} workspace={workspace} />}
         {page === 'documents' && <Suspense fallback={<p role="status">Opening Documents…</p>}><Documents key={workspace?.id} desktop={desktop} workspace={workspace} onDirtyChange={setUnsavedDocument} /></Suspense>}
-        {page === 'git' && <div id="git-module-content"><Suspense fallback={<p role="status">Opening Git Workflow…</p>}><GitWorkflow key={JSON.stringify([workspace?.id, gitProjectPath])} desktop={desktop} workspace={workspace} initialProject={gitProjectPath} /></Suspense></div>}
+        {page === 'git' && <div id="git-module-content"><Suspense fallback={<p role="status">Opening Git Workflow…</p>}><GitWorkflow key={JSON.stringify([workspace?.id, gitProjectPath])} desktop={desktop} workspace={workspace} initialProject={gitProjectPath}
+          status={status} onLogs={viewServiceLogs} onRetry={id => {
+            const target = workspaces.find(w => w.applications.some(app => app.id === id))
+            const app = target?.applications.find(app => app.id === id)
+            if (!target || !app) return
+            void runAction('retry-' + id, async () => {
+              if (status[id]?.status === 'running') await desktop.retryLive(target.path, id)
+              else await desktop.start(app, target.path)
+              setStatus(await desktop.getStatus())
+            })
+          }}
+          onCheckout={() => {
+            setUpdates({})
+            setApplicationUpdates({})
+            setDiscoveries({})
+            setScan(undefined)
+            setSetup(undefined)
+          }} /></Suspense></div>}
       </main>
-      {scan && <WorkspaceScanDialog scan={scan} existing={workspaces.find((item) => item.path === scan.path)}
+      {setup && workspace && <WorkspaceSetup selection={setup} desktop={desktop} workspace={workspace} status={status}
+        onClose={() => setSetup(undefined)} onLogs={viewServiceLogs} />}
+      {scan && <WorkspaceScanDialog scan={scan} reviewPorts={desktop.reviewPorts} existing={workspaces.find((item) => item.path === scan.path)}
         onReview={(app) => {
           const target = workspaces.find(w => w.applications.some(a => a.id === app.id))
           if (!target) return
@@ -754,6 +802,7 @@ export function WorkspaceScreen({
         }} status={status}
         onRetry={() => { void scanFolder(scan.path) }} onSave={saveWorkspace} onClose={() => setScan(undefined)} />}
       {editor && workspace && <ApplicationEditor editing={Boolean(editor.application)} workspace={workspace} initial={editor.fields}
+        reviewPorts={desktop.reviewPorts} excludeId={editor.application?.id}
         candidates={candidates} reviewNextDev={desktop.reviewNextDev} reviewFrom={editor.reviewFrom}
         onSave={saveApplication} onClose={() => setEditor(undefined)} />}
       {environment && <EnvironmentEditor desktop={desktop} {...environment} onClose={() => setEnvironment(undefined)} />}

@@ -6,9 +6,11 @@ const { randomBytes } = require('node:crypto')
 const { pathToFileURL } = require('node:url')
 const { discover, inside, nextDevelopment, prepareApplications } = require('./workspaces.cjs')
 const processes = require('./processes.cjs')
-const { readEnv, saveEnv, listEnvVariants, readEnvVariant, detectProjectFramework } = require('./env-files.cjs')
+const { readEnv, saveEnv, listEnvVariants, readEnvVariant, detectProjectFramework, setupEnvSafety, saveSetupEnv } = require('./env-files.cjs')
+const { createLiveManager } = require('./live-manager.cjs')
+const { reviewPorts, assertImportPorts, checkPort } = require('./port-checks.cjs')
 const { createBackendService, findBackendFolder, inspectFolder } = require('./backend-service.cjs')
-const { getGitSnapshot, getGitTrackingStatus, runGitAction } = require('./git-workflow.cjs')
+const { getGitSnapshot, getGitTrackingStatus, runGitAction, repositoryMatcher } = require('./git-workflow.cjs')
 const { walk, readDocument, saveDocument } = require('./workspace-files.cjs')
 const { createTerminalSettings } = require('./terminal.cjs')
 const { createPtySessions } = require('./pty-sessions.cjs')
@@ -38,6 +40,11 @@ const dataOverride = app.commandLine.getSwitchValue('user-data-dir')
 app.setPath('userData', path.isAbsolute(dataOverride) ? dataOverride :
   path.join(app.getPath('appData'), app.isPackaged ? 'Boetho' : 'boetho'))
 const backendService = createBackendService({ localDatabase: path.join(app.getPath('userData'), 'workspaces.sqlite') })
+const live = createLiveManager({
+  getRun: processes.getRun,
+  open: url => shell.openExternal(url),
+  reserved: port => projectPorts.has(port) || reservedPort(port),
+})
 const terminalSettings = createTerminalSettings(path.join(app.getPath('userData'), 'terminal-profile'))
 const endpoints = [
   [/^\/api\/workspaces$/, ['GET', 'POST']],
@@ -118,7 +125,10 @@ async function request(route, { method = 'GET', body } = {}, { cacheWorkspaces =
       if (pickedRoot === root) pickedRoot = undefined
     }
     for (const [applicationId, entry] of registeredApplications) {
-      if (entry.workspaceId === id) registeredApplications.delete(applicationId)
+      if (entry.workspaceId === id) {
+        live.remove([applicationId])
+        registeredApplications.delete(applicationId)
+      }
     }
   }
   const deletedApplication = method === 'DELETE' && route.match(/^\/api\/applications\/(\d+)$/)
@@ -130,6 +140,7 @@ async function request(route, { method = 'GET', body } = {}, { cacheWorkspaces =
       void sessions.closeAll(root, id)
       void databases.disconnect(root, undefined, id)
     }
+    live.remove([id])
     registeredApplications.delete(id)
   }
   if (response.status === 204) return null
@@ -220,7 +231,7 @@ handle('request', (route, options) => {
       if (Array.isArray(body.applications)) {
         if (body.applications.length > 2000) throw new Error('Import at most 2,000 services at a time.')
         body.applications = await prepareApplications(workspaces, body.path, body.applications, { importing: true })
-        for (const application of body.applications) assertDesktopPort(application.port)
+        await assertImportPorts({ workspaces, reserved: reservedPort, applications: body.applications, root: body.path })
       }
     } else {
       const id = Number(route.split('/')[3])
@@ -230,6 +241,10 @@ handle('request', (route, options) => {
       const [prepared] = await prepareApplications(workspaces, workspace.path, [body], { editingId: update ? id : undefined })
       body = prepared
       assertDesktopPort(body.port)
+      if (body.port != null && (create || registeredApplications.get(id)?.application.port !== body.port) &&
+          (reservedPort(body.port) || await checkPort(body.port) !== 'free')) {
+        throw new Error(`Port ${body.port} is no longer available. Check another port.`)
+      }
       if (update && 'path' in body && registeredApplications.get(id)?.application.path !== body.path) {
         if (sessions.has(workspace.path, id)) throw new Error('Close service terminals before changing its folder.')
         void databases.disconnect(workspace.path, undefined, id)
@@ -238,6 +253,7 @@ handle('request', (route, options) => {
     const result = await request(route, { ...options, body })
     if (result.application) {
       workspaceEpoch++
+      if (update) live.remove([result.application.id])
       processes.clearIssue(result.application.id)
       registerApplications(workspaceId, [result.application])
     }
@@ -248,8 +264,10 @@ handle('request', (route, options) => {
 })
 
 function isDesktopPort(port) {
-  return port === backendService.port() || (devURL && port === 5173)
+  return port === backendService.port() || Boolean(devURL && port === 5173) || live.reserved(port)
 }
+
+const reservedPort = port => isDesktopPort(port) || processes.isPortReserved(port)
 
 function assertDesktopPort(port) {
   if (port == null) return
@@ -271,37 +289,59 @@ handle('select-workspace', async () => {
   pickedRoot = root
   return pickedRoot
 })
-handle('scan-workspace', async (workspacePath) => {
+async function scanCatalog(workspacePath) {
   const { workspaces } = await request('/api/workspaces')
   if (workspacePath !== pickedRoot && !workspaces.some((workspace) => workspace.path === workspacePath)) {
     throw new Error('Select the workspace folder before scanning it.')
   }
   if (await inside(workspacePath, workspacePath) !== workspacePath) throw new Error('Select this folder again to update its location.')
+  return workspaces
+}
+handle('review-ports', async (root, ports, selected, excludeId) => {
+  const workspaces = await scanCatalog(root)
+  if (excludeId != null && !workspaces.some(w => w.path === root && w.applications.some(a => a.id === excludeId))) {
+    throw new Error('Review the saved service in its workspace.')
+  }
+  return reviewPorts({ workspaces, reserved: reservedPort, ports, selected, excludeId })
+})
+handle('scan-workspace', async (workspacePath) => {
+  const workspaces = await scanCatalog(workspacePath)
   const reservedPorts = new Set(workspaces.flatMap((workspace) => workspace.applications.map((service) => service.port)))
   reservedPorts.add(backendService.port())
   if (devURL) reservedPorts.add(5173)
   return discover(workspacePath, {
     reservedPorts, workspaces,
-    portIsBusy: (port) => processes.isPortReserved(port) || processes.portOpen(port),
+    portIsBusy: async port => reservedPort(port) || await checkPort(port) !== 'free',
   })
 })
 handle('review-next-dev', async (workspacePath, projectPath, command, port) => {
   const folder = await inside(ownedWorkspace(workspacePath), projectPath)
   const next = await nextDevelopment(folder, command, port)
   if (!next) return null
-  const busy = processes.isPortReserved(next.port) || await processes.portOpen(next.port)
+  const busy = reservedPort(next.port) || await checkPort(next.port) !== 'free'
   return { ...next, busy }
 })
 for (const [channel, action] of [
   ['read-env', readEnv],
-  ['save-env', saveEnv],
+  ['setup-env-safety', setupEnvSafety],
   ['list-env-variants', listEnvVariants],
   ['read-env-variant', readEnvVariant],
   ['detect-project-framework', detectProjectFramework],
 ]) {
   handle(channel, (workspacePath, ...args) => {
-    if (workspacePath !== backendFolder) ownedWorkspace(workspacePath)
+    if (workspacePath !== backendFolder || action === setupEnvSafety) ownedWorkspace(workspacePath)
     return action(workspacePath, ...args)
+  })
+}
+for (const [channel, save] of [['save-env', saveEnv], ['save-setup-env', saveSetupEnv]]) {
+  handle(channel, (root, ...args) => {
+    const saving = applicationWrites.catch(() => {}).then(() => {
+      if (root !== backendFolder || save === saveSetupEnv) ownedWorkspace(root)
+      if (shuttingDown || changingBackend) throw new Error('Reopen the workspace before saving.')
+      return save(root, ...args)
+    })
+    applicationWrites = saving
+    return saving
   })
 }
 const backendSettings = () => path.join(app.getPath('userData'), 'backend.json')
@@ -392,17 +432,45 @@ handle('read-document', (workspacePath, relative) => readDocument(ownedWorkspace
 handle('save-document', (workspacePath, relative, content, revision) =>
   saveDocument(ownedWorkspace(workspacePath), relative, content, revision))
 handle('git-snapshot', (workspacePath, projectPath) => getGitSnapshot(ownedWorkspace(workspacePath), projectPath))
+function pageNames(ids) {
+  return live.pageIds(ids).map(id => {
+    const service = registeredApplications.get(id)?.application
+    return `${service?.name ?? 'Live page'} · :${processes.getRun(id)?.port}`
+  })
+}
+handle('preview-switch', async (root, project) => {
+  const belongs = await repositoryMatcher(ownedWorkspace(root), project)
+  const services = await workspaceLifecycle.previewSwitch(belongs)
+  const ids = services.map(service => service.id)
+  const linked = live.pageIds(ids).filter(id => !ids.includes(id)).map(id => ({
+    id, name: registeredApplications.get(id)?.application.name ?? 'Linked live page',
+  }))
+  return { services, linked, pages: pageNames(ids) }
+})
 handle('git-action', (workspacePath, projectPath, action) => {
   if (['switch', 'create-branch'].includes(action?.action)) confirmSessions(ownedWorkspace(workspacePath), undefined, true)
   if (action?.action !== 'switch') return runGitAction(ownedWorkspace(workspacePath), projectPath, action)
+  if (!Array.isArray(action.expectedIds) || !action.expectedIds.every(Number.isSafeInteger)) throw new Error('Review the affected services.')
+  let affected = []
   const switching = applicationWrites.catch(() => {}).then(() => runGitAction(
     ownedWorkspace(workspacePath), projectPath, action, (belongs, apply) => {
       if (shuttingDown) throw new Error('Boetheos is closing.')
-      return workspaceLifecycle.switchRepository(belongs, apply)
+      return workspaceLifecycle.switchRepository(belongs, apply, {
+        expectedIds: action.expectedIds,
+        beforeStop(ids) {
+          if (JSON.stringify(action.pages) !== JSON.stringify(pageNames(ids))) {
+            throw new Error('The live pages changed. Review the switch again.')
+          }
+          affected = ids
+          live.switching(ids)
+        },
+      })
     },
   ))
   applicationWrites = switching
-  return switching
+  return switching.finally(() => {
+    if (affected.length && !shuttingDown) live.refresh(affected)
+  })
 })
 
 async function bundledBackend(previousFolder) {
@@ -480,6 +548,7 @@ handle('select-backend-folder', async () => {
   }
   changingBackend = true
   const update = applicationWrites.catch(() => {}).then(async () => {
+    live.close()
     await clearWorkbench()
     workspaceEpoch++
     workspaceRoots.clear()
@@ -524,6 +593,11 @@ handle('start', (applicationId, workspacePath) => {
   const { application, workspaceId } = registered
   return workspaceLifecycle.start({ id: workspaceId, path: root }, application, async (previousDirectory) => {
     await backendStartup
+    const current = registeredApplications.get(applicationId)
+    if (shuttingDown || changingBackend || current?.workspaceId !== workspaceId || workspacePaths.get(workspaceId) !== root ||
+        ['path', 'command', 'port'].some(field => current.application[field] !== application[field])) {
+      throw new Error('The saved service changed. Review its current settings before starting.')
+    }
     if (await inside(root, root) !== root) throw new Error('Select this folder again to update its location.')
     if (previousDirectory && await inside(root, application.path) !== previousDirectory) {
       throw new Error('The service folder moved. Review its path before restarting it.')
@@ -537,14 +611,28 @@ handle('start', (applicationId, workspacePath) => {
       await backendStartup
     }
     return processes.start(application, root)
-  })
+  }).then(() => live.refresh([applicationId]))
 })
 handle('validate-project', (workspacePath, projectPath) => inside(ownedWorkspace(workspacePath), projectPath))
 handle('stop', (applicationId) => {
   if (!registeredApplications.has(applicationId)) throw new Error('This service is unavailable.')
-  return workspaceLifecycle.stop(applicationId)
+  return workspaceLifecycle.stop(applicationId).then(() => live.refresh([applicationId]))
 })
-handle('status', () => processes.getStatus(isDesktopPort))
+handle('status', () => {
+  const status = processes.getStatus(isDesktopPort)
+  for (const [id, row] of Object.entries(status)) {
+    row.live = live.issue(Number(id))
+    row.waitingForPage = live.waiting(Number(id))
+  }
+  return status
+})
+handle('retry-live', (root, id) => {
+  const registered = registeredApplications.get(id)
+  if (!registered || workspacePaths.get(registered.workspaceId) !== ownedWorkspace(root) || !live.issue(id)) {
+    throw new Error('Review the live page in its workspace.')
+  }
+  live.refresh([id], true)
+})
 handle('free-port', async (id, port) => {
   const freed = await processes.freePort(port, {
     eligible: () => {
@@ -562,6 +650,18 @@ handle('free-port', async (id, port) => {
   return freed
 })
 handle('logs', processes.getLogs)
+handle('open-live', (root, target) => {
+  ownedWorkspace(root)
+  if (shuttingDown || changingBackend || !Array.isArray(target?.dependencies) || target.dependencies.length > 8) {
+    throw new Error('Select a local site and up to eight HTTP dependencies.')
+  }
+  const ids = [target.id, ...target.dependencies]
+  if (new Set(ids).size !== ids.length || !ids.every(id => {
+    const registered = registeredApplications.get(id)
+    return registered && workspacePaths.get(registered.workspaceId) === root && processes.isActive(id)
+  })) throw new Error('Start the selected site and its dependencies in this workspace.')
+  return live.open(target)
+})
 handle('check-updates', (projectPath, workspacePath) => getGitTrackingStatus(ownedWorkspace(workspacePath), projectPath))
 handle('open', async (port) => {
   processes.validatePort(port)
@@ -634,6 +734,7 @@ else {
     event.preventDefault()
     if (shuttingDown || !confirmQuit()) return
     shuttingDown = true
+    live.close()
     void Promise.allSettled([clearWorkbench(), workspaceLifecycle.waitForSwitch()]).then(() =>
       Promise.allSettled([processes.stopAll(), backendStartup.finally(() => backendService.stop())])).finally(() => {
       allowQuit = true

@@ -1,3 +1,5 @@
+import type { Application, Desktop } from './model'
+
 export type EnvironmentVariable = { key: string; value: string }
 
 type Entry = EnvironmentVariable & {
@@ -178,4 +180,51 @@ export function textareaSource(source: string, input: string) {
       : index < oldLines.length - suffix ? index : -1
     return text + (oldLines[originalIndex]?.ending || fallback)
   }).join('')
+}
+
+type SetupTargets = {
+  laravel: boolean
+  app?: number
+  site?: number
+  frontend?: number
+  api?: number
+  reverb?: number
+}
+
+export async function setupProjects(
+  root: string, applications: Application[], siteId: number | undefined,
+  desktop: Pick<Desktop, 'validateProject' | 'detectProjectFramework' | 'reviewNextDev'>,
+) {
+  // Several catalog rows (including aliases) can represent one physical file.
+  const paths = new Map<string, string>()
+  for (const path of new Set([root, ...applications.map(app => app.path)])) {
+    paths.set(path, await desktop.validateProject(root, path).catch(() => path))
+  }
+  const services = applications.map(app => ({ ...app, path: paths.get(app.path)! }))
+  const site = services.find(app => app.id === siteId)
+  const backends = services.filter(app => app.port && app.command === `php artisan serve --host=127.0.0.1 --port=${app.port}`)
+  let frontend: number | undefined
+  if (site?.port && !site.command.includes('--experimental-https')) {
+    const vite = /^(?:npm run (?:dev|start) --|(?:pnpm|yarn|bun) run (?:dev|start)) --port (\d+) --strictPort$/.exec(site.command)
+    const next = vite ? null : await desktop.reviewNextDev(root, site.path, site.command, site.port).catch(() => null)
+    if (Number(vite?.[1]) === site.port || next?.port === site.port) frontend = site.port
+  }
+  const projects = []
+  for (const folder of new Set(paths.values())) {
+    const laravel = await desktop.detectProjectFramework(root, folder).catch(() => null) === 'laravel'
+    const local = backends.filter(app => app.path === folder)
+    const reverb = services.filter(app => app.path === folder && app.port &&
+      app.command === `php artisan reverb:start --host=127.0.0.1 --port=${app.port}`)
+    const targets: SetupTargets = {
+      laravel,
+      app: laravel && local.length === 1 ? local[0].port! : undefined,
+      reverb: laravel && reverb.length === 1 ? reverb[0].port! : undefined,
+      site: folder === site?.path ? frontend : undefined,
+      frontend: laravel && backends.length === 1 && local.length ? frontend : undefined,
+    }
+    projects.push({ folder, targets })
+  }
+  const web = projects.find(project => project.targets.site)
+  if (web && backends.length === 1) web.targets.api = projects.find(project => project.targets.app)?.targets.app
+  return projects
 }

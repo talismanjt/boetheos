@@ -36,6 +36,12 @@ The local PHP service and workspace database retain independent upgrade and reco
 
 ## Workspace and process boundaries
 
+`electron/port-checks.cjs` combines saved assignments, managed reservations, transient selections and both loopback families. A refused connection also needs a successful bind. Candidate checks are bounded to 12 per request. The desktop write queue checks new rows again and serializes environment saves with Git checkout. Setup inspects registered folders only. `env-files.cjs` validates ignored, untracked destinations and derives local edits from selected key names and fresh file revisions. Templates contribute keys only.
+
+`git-workflow.cjs` checks the reviewed ref, commit and worktree before and after shutdown. The lifecycle snapshots active services by Git root and compares launch fingerprints before restarting them. It pauses recovery when the original checkout cannot be verified. Terminals remain separate.
+
+`live-manager.cjs` tracks site and dependency run generations outside the write queue. It checks process ownership, bounded unauthenticated HTTP requests and local redirects, then monitors listener ownership. `live-page.cjs` serves a session-specific loopback URL with a same-origin, read-only event stream. The browser recreates its frame at the original service origin once per ready generation. No credentials, project responses or control commands travel over the stream. Closing the app or removing the registration revokes the page.
+
 `electron/workspaces.cjs` recognizes literal `next dev` commands and simple npm, pnpm, Yarn and Bun script invocations. It reads up to 1 MiB from a regular `package.json` and skips symlinks. Discovery, editor review, saves and starts use the same parser. Wrappers, shell expressions and ambiguous project targets keep their custom behavior.
 
 In the serialized Electron write queue, imports reuse the existing server by canonical project directory. Create and edit validate the resulting fields against a fresh catalog, excluding the edited ID. When other copies have no port, the user can configure one existing server in place. A rescan prefers that entry. In a batch, services with saved ports get the first launch attempt in their directory. Laravel retains its locked import and port checks. There is no migration or automatic rewrite of saved services.

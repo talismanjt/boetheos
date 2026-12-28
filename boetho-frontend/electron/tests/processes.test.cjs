@@ -9,6 +9,44 @@ const { test } = require('node:test')
 const { promisify } = require('node:util')
 const { freePort, getLogs, getStatus, makeRunner, start, stopAll } = require('../processes.cjs')
 
+test('generated launch flags must still match the saved port and current Vite script', async t => {
+  const root = await mkdtemp(path.join(tmpdir(), 'boetho-launch-review-'))
+  const runner = makeRunner()
+  t.after(async () => {
+    await runner.stopAll()
+    await rm(root, { recursive: true, force: true })
+  })
+  await writeFile(path.join(root, 'package.json'), JSON.stringify({ scripts: { dev: 'vite --port 4100' } }))
+  for (const command of ['npm run dev -- --strictPort', 'npm run dev -- --port 4101 --strictPort',
+    'php artisan serve --host=127.0.0.1 --port=4100']) {
+    await runner.start({ id: 1, path: root, command, port: 4101 }, root)
+    assert.equal(runner.getStatus()[1].reason, 'port-mismatch')
+    assert.equal(runner.getRun(1).pid, null)
+  }
+})
+
+test('unknown port availability fails closed without offering listener termination or launching a process', async t => {
+  const root = await mkdtemp(path.join(tmpdir(), 'boetho-unknown-port-'))
+  const checks = []
+  const runner = makeRunner({ portCheck: async port => {
+    checks.push(port)
+    return 'unknown'
+  } })
+  t.after(async () => {
+    await runner.stopAll()
+    await rm(root, { recursive: true, force: true })
+  })
+  assert.equal(runner.getRun(1), null)
+  await runner.start({ id: 1, path: root, command: 'node secret-marker', port: 4212 }, root)
+  assert.deepEqual(checks, [4212])
+  assert.equal(runner.getRun(1).pid, null)
+  assert.equal(runner.getStatus()[1].status, 'failed')
+  assert.notEqual(runner.getStatus()[1].reason, 'port-in-use')
+  assert.match(runner.getStatus()[1].message, /Could not verify.*4212/)
+  assert.doesNotMatch(JSON.stringify(runner.getLogs(1)), /secret-marker/)
+  assert.equal(runner.isPortReserved(4212), false)
+})
+
 test('port recovery cannot stop a replacement listener, a new managed reservation or a cancelled target', async (t) => {
   const listener = createServer()
   await new Promise(resolve => listener.listen(0, '127.0.0.1', resolve))
@@ -125,10 +163,18 @@ test('a slow listener can recover, a clean early exit fails, and only a busy lis
   assert.equal(listener.listening, true)
   await new Promise((resolve) => listener.close(resolve))
   await runner.start({ ...app, id: 2 }, root)
+  const run = runner.getRun(2)
+  assert.ok(Number.isSafeInteger(run.pid) && run.pid > 1)
+  assert.ok(Number.isSafeInteger(run.generation))
+  assert.deepEqual(Object.keys(run).sort(), ['generation', 'pid', 'port', 'status'])
+  assert.equal(run.port, port)
   assert.equal(runner.getStatus()[1].reason, 'reserved')
   assert.equal(runner.getStatus()[1].ownerId, 2)
   await runner.stop(2)
+  assert.equal(runner.getRun(2).status, 'stopped')
+  assert.equal(run.status, 'starting')
   await runner.start(app, root)
+  assert.notEqual(runner.getRun(1).generation, run.generation)
   const until = async (predicate) => {
     const end = Date.now() + 5000
     while (!predicate(runner.getStatus()[1]) && Date.now() < end) await delay(20)
@@ -136,8 +182,10 @@ test('a slow listener can recover, a clean early exit fails, and only a busy lis
   }
   await until(state => state.reason === 'slow' && state.status === 'starting')
   await until(state => state.status === 'running' && !state.reason && !state.message)
+  const generation = runner.getRun(1).generation
   await runner.stop(1)
   await runner.start({ ...app, command: `"${process.execPath}" -e "process.exit(0)"` }, root)
+  assert.notEqual(runner.getRun(1).generation, generation)
   await until(state => state.status === 'failed' && state.reason === 'early-exit')
   assert.match(runner.getStatus()[1].message, new RegExp(String(port)))
 })

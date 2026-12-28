@@ -22,8 +22,8 @@ export const playbookChapters: PlaybookChapter[] = [
         title: 'Open your project',
         steps: [
           'Open the Boetheos desktop app and choose Add workspace. Select the folder that contains your project. For a repository with separate frontend and backend folders, select their common root.',
-          'In Scan workspace folder, check the name, folder, startup command, and port for each suggestion. Select the services you want, then use the Add button showing your selection count. Install each project’s dependencies before starting its services.',
-          'Choose Start Setup on Overview. In Services, check which rows reach Running. Use Open in browser on a running web service, or select its name to see its logs.',
+          'Choose services and review available ports. Add workspace & continue saves your selection. Check each project’s local environment, save approved edits, then review setup. Install the project’s dependencies before starting.',
+          'Choose Start & open live page, or finish without starting. Services → Resume setup reopens the environment review. Open in browser still opens the site directly.',
           'Choose Stop Setup when you finish.',
         ],
         tip: 'Imported services wait for you to start them. Use the workspace picker above the modules to switch between saved project folders.',
@@ -61,7 +61,7 @@ export const playbookChapters: PlaybookChapter[] = [
         ],
         steps: [
           'Choose Add workspace for a new folder, or choose Scan folder in Services to look for new services in the active workspace.',
-          'Check the suggested commands before importing. Deselect any services you want to leave out. Already added services and suggestions with port conflicts stay unavailable for selection.',
+          'Check commands before importing. Choose a free port for a generated command or skip the service. For a fixed port, update the project script and scan again. Saved rows keep their settings.',
           'Confirm the selection. If you leave every service unchecked, you can still save or open the workspace.',
         ],
       },
@@ -197,7 +197,8 @@ export const playbookChapters: PlaybookChapter[] = [
         title: 'Find your place in the repository',
         steps: [
           'Open Git Workflow. If Repository folder is visible, select the folder that contains the Git repository you want.',
-          'Check Branch workflow for your local branch, upstream, working tree, and ahead or behind counts. The Feature and Branch slug come from your current branch. Use the commit history for commit dates, authors, and refs.',
+          'To follow branch switches, open Services → More actions → Open live page on a running web service. Select required HTTP dependencies and their health paths.',
+          'Preview a local branch, then choose Switch branch. Confirm the checkout, services and live pages. The managed tab reloads the entry path after the replacement services respond. If embedding is blocked, open the site directly and refresh it manually.',
           'Use Fetch in Repository actions to refresh remote refs. Compare upstream in Overview and Services uses the last fetched information.',
         ],
       },

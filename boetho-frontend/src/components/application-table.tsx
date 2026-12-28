@@ -22,6 +22,8 @@ export function ApplicationTable({
   onFreePort,
   onRun,
   onOpen,
+  onLive,
+  onRetryLive,
   onTerminal,
   onExternal,
   onDatabase,
@@ -45,6 +47,8 @@ export function ApplicationTable({
   onFreePort: (id: number, port: number) => void
   onRun: (application: Application) => void
   onOpen: (port: number) => void
+  onLive: (app: Application) => void
+  onRetryLive: (id: number) => void
   onTerminal: (application: Application) => void
   onExternal: (application: Application) => void
   onDatabase: (application: Application) => void
@@ -119,7 +123,7 @@ export function ApplicationTable({
               const isWorking = working(state)
               const isPending = pending.setup || pending.batch || pending['process-' + app.id]
               const stateName = state?.status ?? 'stopped'
-              const detail = serviceDetail(state, app.port)
+              const detail = serviceDetail(state, app.port) || state?.live
               const effectivePort = servicePort(app.port, state)
               const occupiedPort = state?.reason === 'port-in-use' ? state.port : null
               const actionsId = `service-actions-${app.id}`
@@ -166,7 +170,10 @@ export function ApplicationTable({
                 {detail && <tr className="service-detail"><td colSpan={5}>
                   <div>
                     <span id={`service-detail-${app.id}`}>{detail}</span>
-                    {state?.message && <Button variant="outline" size="sm"
+                    {state?.live && state.status === 'running' && <Button variant="outline" size="sm"
+                      aria-label={`Retry live page for ${app.name}`} disabled={pending['live-' + app.id]}
+                      onClick={() => onRetryLive(app.id)}>Retry live page</Button>}
+                    {(state?.message || state?.live) && <Button variant="outline" size="sm"
                       aria-label={`View logs for ${state.ownerId ? 'the active service blocking ' : ''}${app.name}`}
                       onClick={() => onViewLogs(state.ownerId ?? app.id)}>View logs</Button>}
                     {occupiedPort && (
@@ -178,6 +185,8 @@ export function ApplicationTable({
                 <tr className="application-action-row" hidden={!actionsOpen}>
                   <td colSpan={5}>
                     <div id={actionsId} role="group" aria-label={'More actions for ' + app.name}>
+                      {effectivePort && !app.command.includes('artisan reverb:start') &&
+                        <Button variant="ghost" size="sm" disabled={state?.status !== 'running'} onClick={() => onLive(app)}><ArrowUpRight /> Open live page</Button>}
                       <Button variant="ghost" size="sm" onClick={() => onEnvironment(app)}><FileCog /> Environment</Button>
                       <Button variant="ghost" size="sm" onClick={() => onDatabase(app)}><Database /> Databases</Button>
                       <Button variant="ghost" size="sm" onClick={() => onExternal(app)}><ExternalLink /> External terminal</Button>
