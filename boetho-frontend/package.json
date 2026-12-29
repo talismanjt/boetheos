@@ -67,6 +67,7 @@
       "electron/main.cjs",
       "electron/preload.cjs",
       "electron/processes.cjs",
+      "electron/migration-*.cjs",
       "electron/port-checks.cjs",
       "electron/live-manager.cjs",
       "electron/live-page.cjs",

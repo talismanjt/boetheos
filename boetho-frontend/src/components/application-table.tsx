@@ -3,6 +3,7 @@ import { Database, ExternalLink } from 'lucide-react'
 import { ArrowUpRight, ChevronLeft, ChevronRight, FileCog, GitBranch, GitPullRequestArrow, MoreHorizontal, Pencil, Play, Search, Server, Square, SquareTerminal, Trash2, X } from 'lucide-react'
 import type { Application, ProcessStatus } from '../model'
 import { serviceDetail, serviceLabel, servicePort, working } from '../workspace-view'
+import { ServiceRecoveryButton } from './service-recovery-button'
 import { Button } from './ui/button'
 
 const pageSize = 25
@@ -121,7 +122,10 @@ export function ApplicationTable({
             {visible.map((app) => {
               const state = status[app.id]
               const isWorking = working(state)
-              const isPending = pending.setup || pending.batch || pending['process-' + app.id]
+              const isPending = pending.setup || pending.batch || pending['process-' + app.id] || pending['stop-' + app.id]
+              const migrating = state?.reason === 'migrating'
+              const runLabel = isWorking ? 'Stop' : 'Start'
+              const logsId = `service-logs-${app.id}`
               const stateName = state?.status ?? 'stopped'
               const detail = serviceDetail(state, app.port) || state?.live
               const effectivePort = servicePort(app.port, state)
@@ -136,7 +140,7 @@ export function ApplicationTable({
                     <div className="application-identity">
                       <span className="application-icon" aria-hidden="true"><Server size={16} /></span>
                       <div className="application-label">
-                        <button type="button" className="application-name" onClick={() => onViewLogs(app.id)} aria-label={'Show logs for ' + app.name}>
+                        <button type="button" id={logsId} className="application-name" onClick={() => onViewLogs(app.id)} aria-label={'Show logs for ' + app.name}>
                           <strong>{app.name}</strong>
                         </button>
                         <small className="mono" title={app.command}>{app.command}</small>
@@ -152,9 +156,15 @@ export function ApplicationTable({
                   </td>
                   <td>
                     <div className="application-actions">
-                      <Button variant="outline" size="icon" id={`service-run-${app.id}`} className="application-run" aria-label={(isWorking ? 'Stop ' : 'Start ') + app.name} title={isWorking ? 'Stop' : 'Start'} disabled={isPending} onClick={() => onRun(app)}>
+                      {migrating ? <ServiceRecoveryButton name={app.name} state={state} focusId={logsId} iconId={`service-run-${app.id}`}
+                        disabled={pending['stop-' + app.id]} onClick={() => onRun(app)} /> :
+                      <Button variant="outline" size="icon" id={`service-run-${app.id}`} className="application-run"
+                        aria-label={`${runLabel} ${app.name}`} title={runLabel} disabled={isPending} onClick={event => {
+                          if (document.activeElement === event.currentTarget) document.getElementById(logsId)?.focus()
+                          onRun(app)
+                        }}>
                         {isWorking ? <Square /> : <Play />}
-                      </Button>
+                      </Button>}
                       <Button variant="ghost" size="icon" aria-label={'Open terminal for ' + app.name} title="Open terminal" disabled={pending['terminal-' + app.id]} onClick={() => onTerminal(app)}>
                         <SquareTerminal />
                       </Button>
@@ -170,9 +180,14 @@ export function ApplicationTable({
                 {detail && <tr className="service-detail"><td colSpan={5}>
                   <div>
                     <span id={`service-detail-${app.id}`}>{detail}</span>
+                    {state?.reason === 'migration' && <ServiceRecoveryButton name={app.name} state={state}
+                      disabled={isPending} focusId={logsId} onClick={() => onRun(app)} />}
                     {state?.live && state.status === 'running' && <Button variant="outline" size="sm"
                       aria-label={`Retry live page for ${app.name}`} disabled={pending['live-' + app.id]}
-                      onClick={() => onRetryLive(app.id)}>Retry live page</Button>}
+                      onClick={event => {
+                        if (document.activeElement === event.currentTarget) document.getElementById(logsId)?.focus()
+                        onRetryLive(app.id)
+                      }}>Retry live page</Button>}
                     {(state?.message || state?.live) && <Button variant="outline" size="sm"
                       aria-label={`View logs for ${state.ownerId ? 'the active service blocking ' : ''}${app.name}`}
                       onClick={() => onViewLogs(state.ownerId ?? app.id)}>View logs</Button>}

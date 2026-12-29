@@ -151,6 +151,7 @@
 .workbench .service-detail > td > div > span { flex: 1 1 220px; overflow-wrap: anywhere; }
 .workbench .service-detail button { scroll-margin-block: 10px; }
 .workbench .application-table .status { font-size: 12px; font-weight: 500; }
+.workbench .application-table .status.failed { white-space: normal; }
 .workbench .application-table .status.stopped { color: var(--muted-foreground); }
 .workbench .application-table .application-actions { gap: 4px; }
 .workbench .application-table .application-actions [data-slot='button'] { width: 32px; height: 32px; }

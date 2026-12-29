@@ -27,6 +27,10 @@ async function settings(root, folder, filename) {
     if (vars.has(key) || value.includes('$') || badText.test(value)) throw new Error(manual)
     vars.set(key, value)
   }
+  return connectionSettings(vars, filename, revision)
+}
+
+function connectionSettings(vars, filename, revision) {
   if (vars.get('DB_URL') || vars.get('DATABASE_URL') || vars.get('DB_SOCKET')) throw new Error(manual)
   const engine = vars.get('DB_CONNECTION')
   const database = vars.get('DB_DATABASE')
@@ -84,4 +88,4 @@ async function resolveConnection(root, folder, input, excluded) {
   return target
 }
 
-module.exports = { preview, resolveConnection, sqliteFile }
+module.exports = { preview, resolveConnection, sqliteFile, connectionSettings }

@@ -16,5 +16,5 @@
   color: var(--muted-foreground); font-size: 13px; line-height: 1.5;
 }
 .workspace-setup .modal-actions { flex-wrap: wrap; }
-.git-restart-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; }
-.git-restart-row span { flex: 1 1 240px; overflow-wrap: anywhere; }
+.git-restart-row, .setup-migration { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; }
+.git-restart-row span, .setup-migration > span { flex: 1 1 240px; overflow-wrap: anywhere; }

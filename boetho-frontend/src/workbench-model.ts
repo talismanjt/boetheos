@@ -3,7 +3,7 @@ import type { DatabaseEngine } from './database-presets'
 export type ProcessStatus = {
   status: 'starting' | 'running' | 'stopped' | 'failed' | 'conflict'
   message?: string
-  reason?: 'duplicate' | 'missing-tool' | 'port-in-use' | 'reserved' | 'port-mismatch' | 'slow' | 'early-exit'
+  reason?: 'duplicate' | 'missing-tool' | 'port-in-use' | 'reserved' | 'port-mismatch' | 'slow' | 'early-exit' | 'migrating' | 'migration'
   ownerId?: number
   port?: number | null
   live?: string
@@ -32,13 +32,19 @@ export type SetupFile = {
   templateRevision?: string
   review?: { keys: string[]; warnings: string[]; changes: { key: string; value: string }[]; blocked: boolean }
 }
+export type MigrationSetting = { id: number; start: boolean; git: boolean; review?: boolean }
 export type SwitchPreview = {
   services: Array<{ id: number; name: string }>
   linked: Array<{ id: number; name: string }>
+  migrations?: Array<{ id: number; name: string }>
+  migrationRevision?: string
   pages: string[]
 }
 
 export type ServiceBridge = {
+  getMigrations: (workspaceId: number) => Promise<MigrationSetting[]>
+  setMigration: (workspaceId: number, id: number, start: boolean, git: boolean) => Promise<MigrationSetting>
+  startBatch: (ids: number[], root: string) => Promise<Array<string | null>>
   reviewPorts: (root: string, ports: number[], selected: number[], excludeId?: number) => Promise<PortChoice[]>
   setupEnvSafety: (root: string, folder: string, filename: string, targets: SetupTargets) => Promise<SetupFile>
   saveSetupEnv: (root: string, folder: string, selected: string[], revision: string | null, filename: string, targets: SetupTargets, templateRevision?: string) => Promise<{ revision: string }>

@@ -158,27 +158,14 @@ test('status labels separate duplicate, reserved, occupied and process-only serv
   assert.equal(servicePort(3098, { status: 'stopped', port: 3000 }), 3098)
 })
 
-test('setup launches the configured sibling before an alias and keeps unrelated workers independent on failure', async () => {
-  const web = { id: 1, path: '/alias', port: null }
-  const worker = { id: 2, path: '/api', port: null }
-  const reviewed = { id: 3, path: '/web', port: 3200 }
-  const pending = Promise.withResolvers()
-  const checked = []
-  const attempts = []
-  const results = startServices([web, worker, reviewed, { ...worker, id: 4 }], '/', {
-    async validateProject(root, path) {
-      checked.push(path)
-      return path === '/alias' ? '/web' : path
-    },
-    async start(app) {
-      attempts.push(app.id)
-      if (app.id === reviewed.id) await pending.promise
+test('setup sends one batch of registered IDs and preserves individual failures in selection order', async () => {
+  const results = await startServices([{ id: 2, command: 'ignored' }, { id: 1 }], '/workspace', {
+    async startBatch(ids, root) {
+      assert.deepEqual(ids, [2, 1])
+      assert.equal(root, '/workspace')
+      return [null, 'Launch failed']
     },
   })
-  await new Promise(resolve => setImmediate(resolve))
-  assert.deepEqual(checked, ['/alias', '/api', '/web'])
-  assert.deepEqual(attempts, [3, 2, 4])
-  pending.reject(new Error('Launch failed'))
-  assert.deepEqual((await results).map(item => item.status), ['fulfilled', 'fulfilled', 'rejected', 'fulfilled'])
-  assert.deepEqual(attempts, [3, 2, 4, 1])
+  assert.deepEqual(results.map(item => item.status), ['fulfilled', 'rejected'])
+  assert.equal(results[1].reason.message, 'Launch failed')
 })

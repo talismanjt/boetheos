@@ -32,3 +32,5 @@ Use `nextDevelopment` for scan, edit, catalog writes and startup. Inspect bounde
 Keep live pages local and read-only. Verify the managed listener and current run before announcing HTTP readiness. Preserve embedding restrictions and direct open. For setup, send approved key names through IPC and derive edits in Electron after checking revisions and Git ignore rules. Never include environment contents or live page URLs in diagnostics.
 
 Run desktop checks with Chrome automation disabled by default. Only opt into the disposable browser tests with explicit approval. Never create or change a macOS Keychain for verification.
+
+Keep project migrations opt-in per saved Laravel HTTP service. Validate the reviewed local target and launch in Electron, with separate start and verified-switch policies. Preserve the original requirement on retry. Coordinate generated queue and Reverb starts with the backend. Never forward Artisan output, pass `--force` to a project migration, migrate during checkout recovery or treat the migration PID as a server. Exercise writes only on disposable fixtures.

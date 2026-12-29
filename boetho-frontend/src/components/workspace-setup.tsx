@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react'
 import type { Application, Desktop, ProcessStatus, Workspace } from '../model'
 import { errorText } from '../model'
-import { servicePort, startServices, working } from '../workspace-view'
+import { serviceDetail, servicePort, startServices, working } from '../workspace-view'
 import { Modal } from './dialog'
+import { ServiceRecoveryButton } from './service-recovery-button'
 import { SetupEnvironment } from './setup-environment'
 import { Button } from './ui/button'
 import './workspace-setup.css'
@@ -27,6 +28,8 @@ function validPath(value: string) {
     new URL(value, 'http://127.0.0.1').pathname === value
 }
 
+type StopResult = { text: string; error?: boolean }
+
 export function WorkspaceSetup({ desktop, workspace, selection, status, onClose, onLogs }: SetupProps) {
   const { applications, liveOnly, warning } = selection
   const sites = workspace.applications.filter(app => servicePort(app.port, status[app.id]) && !app.command.includes('artisan reverb:start'))
@@ -40,7 +43,9 @@ export function WorkspaceSetup({ desktop, workspace, selection, status, onClose,
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [failedId, setFailedId] = useState<number>()
-  const [started, setStarted] = useState(false)
+  const [started, setStarted] = useState<Application[]>()
+  const [stops, setStops] = useState<Record<number, StopResult>>({})
+  const migrating = new Set(busy ? started?.filter(app => status[app.id]?.reason === 'migrating').map(app => app.id) : [])
   const review = useRef<HTMLHeadingElement>(null)
   const site = sites.find(app => app.id === siteId)
   const dependencies = Object.keys(health).map(Number)
@@ -52,8 +57,23 @@ export function WorkspaceSetup({ desktop, workspace, selection, status, onClose,
     if (!busy && (!dirty || window.confirm('Discard unsaved environment edits? The workspace and saved files will stay on disk.'))) onClose()
   }
 
+  async function stop(id: number) {
+    const request = { text: 'Stopping startup…' }
+    setStops(current => ({ ...current, [id]: request }))
+    let result: StopResult
+    try {
+      await desktop.stop(id)
+      result = { text: 'Startup stopped.' }
+    } catch (failure) {
+      result = { error: true, text: `Could not stop startup. ${errorText(failure)}` }
+    }
+    setStops(current => current[id] === request ? { ...current, [id]: result } : current)
+  }
+
   async function finish() {
     if (busy || !site || invalid) return
+    setStops({})
+    setStarted(undefined)
     setBusy(true)
     setError('')
     setFailedId(undefined)
@@ -62,7 +82,7 @@ export function WorkspaceSetup({ desktop, workspace, selection, status, onClose,
       if (!liveOnly) {
         const before = await desktop.getStatus()
         const targets = launch.filter(app => !working(before[app.id]))
-        setStarted(true)
+        setStarted(targets)
         const results = await startServices(targets, workspace.path, desktop)
         const latest = await desktop.getStatus()
         const failures = targets.flatMap((app, i) => {
@@ -112,9 +132,26 @@ export function WorkspaceSetup({ desktop, workspace, selection, status, onClose,
       </> : <>
         <h3 tabIndex={-1} ref={review}>{liveOnly ? site?.name : 'Services and files'}</h3>
         {!liveOnly && <ul>
-          {launch.map(app => <li key={app.id}>{app.name} · {app.port ? `:${app.port}` : 'No saved port'}
-            {working(status[app.id]) && ' · Already active'}
-            <code>{app.command}</code></li>)}
+          {launch.map(app => {
+            const state = status[app.id]
+            const progress = migrating.has(app.id)
+            const result = stops[app.id]
+            const message = result?.text ?? (progress ? serviceDetail(state) : undefined)
+            return <li key={app.id}>
+              <h4 id={`setup-service-${app.id}`} tabIndex={-1}>
+                {app.name} · {app.port ? `:${app.port}` : 'No saved port'}
+                {working(state) && state.reason !== 'migrating' && ' · Already active'}
+              </h4>
+              <code>{app.command}</code>
+              <div className="setup-migration">
+                <span role="status" aria-atomic="true" className={result?.error ? 'form-error' : undefined}>
+                  {message && <><span className="sr-only">{app.name}: </span>{message}</>}
+                </span>
+                {progress && <ServiceRecoveryButton name={app.name} state={state} focusId={`setup-service-${app.id}`}
+                  disabled={!!result && !result.error} onClick={() => void stop(app.id)} />}
+              </div>
+            </li>
+          })}
           {changes.map((text, i) => <li key={i}>{text}</li>)}
         </ul>}
         {site ? <>
@@ -149,11 +186,16 @@ export function WorkspaceSetup({ desktop, workspace, selection, status, onClose,
           <p>The live tab returns to the entry path after a switch. Sites that block embedding can open directly.</p>
         </> : <p>Configure a web service with a port in Services to open a live page.</p>}
         {error && <p className="form-error" role="alert">{error}</p>}
-        {busy && <p role="status">Waiting for the managed site…</p>}
+        <p role="status" className={!busy ? 'sr-only' : undefined}>
+          {busy && (migrating.size ? 'Stopping a migration may leave partial database changes.' : 'Waiting for the managed site…')}
+        </p>
         <div className="modal-actions">
           {failedId && <Button variant="outline" onClick={() => { onClose(); onLogs(failedId) }}>View logs</Button>}
           <Button variant="outline" disabled={busy} onClick={dismiss}>{liveOnly ? 'Cancel' : started ? 'Close' : 'Finish without starting'}</Button>
-          {site && !error.startsWith('Live page opened.') && <Button disabled={busy || invalid} onClick={() => void finish()}>
+          {site && !error.startsWith('Live page opened.') && <Button disabled={busy || invalid} onClick={event => {
+            if (document.activeElement === event.currentTarget) review.current?.focus()
+            void finish()
+          }}>
             {error ? 'Retry' : liveOnly || !starting.length ? 'Open live page' : 'Start & open live page'}
           </Button>}
         </div>

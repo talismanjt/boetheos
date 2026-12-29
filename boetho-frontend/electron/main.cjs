@@ -6,6 +6,8 @@ const { randomBytes } = require('node:crypto')
 const { pathToFileURL } = require('node:url')
 const { discover, inside, nextDevelopment, prepareApplications } = require('./workspaces.cjs')
 const processes = require('./processes.cjs')
+const { createMigrationSettings } = require('./migration-settings.cjs')
+const { createMigrationStarts } = require('./migration-starts.cjs')
 const { readEnv, saveEnv, listEnvVariants, readEnvVariant, detectProjectFramework, setupEnvSafety, saveSetupEnv } = require('./env-files.cjs')
 const { createLiveManager } = require('./live-manager.cjs')
 const { reviewPorts, assertImportPorts, checkPort } = require('./port-checks.cjs')
@@ -32,6 +34,8 @@ let backendFolder = null
 let preparationError
 let backendStartup = Promise.resolve()
 let applicationWrites = Promise.resolve()
+let switchPending = false
+const starting = new Set()
 let workspaceEpoch = 0
 let changingBackend = false
 
@@ -57,6 +61,20 @@ let allowQuit = false
 let shuttingDown = false
 let activeRoot
 const catalog = path.join(app.getPath('userData'), 'workspaces.sqlite')
+const migrationSettings = createMigrationSettings(path.join(app.getPath('userData'), 'laravel-migrations.json'),
+  catalog, (service, target, options) => {
+    const when = [options.start && 'before service starts', options.git && 'after verified branch switches'].filter(Boolean)
+    const detail = [
+      service.path, target.label, `Run php artisan migrate ${when.join(' and ')}.`,
+      'Only approve trusted projects and branches. PHP code can change or delete data, including on other connections. Switching back does not undo migrations.',
+      target.network && 'Confirm this server is a disposable local database. A local address can forward to a remote server.',
+    ].filter(Boolean).join('\n\n')
+    return dialog.showMessageBoxSync(window, {
+      type: 'warning', message: `Allow migrations for ${service.name}?`, detail,
+      buttons: ['Cancel', target.network ? 'Confirm disposable server' : 'Allow migrations'], defaultId: 0, cancelId: 0,
+    }) === 1
+  })
+const migrationStarts = createMigrationStarts({ settings: migrationSettings, processes, current: currentService })
 const databases = createDatabaseManager(async (root, id) => {
   await applicationWrites.catch(() => {})
   return workbenchFolder(root, id)
@@ -195,6 +213,53 @@ function ownedWorkspace(workspacePath) {
   return workspacePath
 }
 
+function serviceEntry(id) {
+  const saved = registeredApplications.get(id)
+  if (!Number.isSafeInteger(id) || !saved) throw new Error('Choose a saved service.')
+  return { app: saved.application, workspaceId: saved.workspaceId, root: workspacePaths.get(saved.workspaceId) }
+}
+
+function currentService({ app, workspaceId, root }) {
+  const current = registeredApplications.get(app.id)
+  return !shuttingDown && !changingBackend && current?.workspaceId === workspaceId &&
+    workspacePaths.get(workspaceId) === root &&
+    ['path', 'command', 'port'].every(field => current.application[field] === app[field])
+}
+
+function cancelPending(id) {
+  for (const request of starting) if (request.id === id) request.cancelled = true
+}
+
+function requireIdleLaunches() {
+  if (starting.size || switchPending || migrationStarts.busy()) throw new Error('Wait for service startup and migrations to finish.')
+}
+
+async function forgetMigrations(ids) {
+  await migrationSettings.forget(ids)
+  for (const id of ids) migrationStarts.forget(id)
+}
+
+handle('get-migrations', async workspaceId => {
+  await applicationWrites.catch(() => {})
+  if (!Number.isSafeInteger(workspaceId)) throw new Error('Choose a saved workspace.')
+  ownedWorkspace(workspacePaths.get(workspaceId))
+  return migrationSettings.list([...registeredApplications.keys()].map(serviceEntry).filter(entry => entry.workspaceId === workspaceId))
+})
+handle('set-migration', (workspaceId, id, start, git) => {
+  requireIdleLaunches()
+  const saving = applicationWrites.catch(() => {}).then(async () => {
+    const entry = serviceEntry(id)
+    if (entry.workspaceId !== workspaceId || !currentService(entry) || processes.getRun(id)?.status === 'starting') {
+      throw new Error('Wait for startup to finish and review this workspace.')
+    }
+    const result = await migrationSettings.set(entry, start, git)
+    if (!git) migrationStarts.forget(id)
+    return result
+  })
+  applicationWrites = saving
+  return saving
+})
+
 handle('request', (route, options) => {
   const savingWorkspace = route === '/api/workspaces' && options?.method === 'POST'
   const changingWorkspace = typeof route === 'string' && /^\/api\/workspaces\/\d+$/.test(route)
@@ -209,16 +274,24 @@ handle('request', (route, options) => {
     if (removingWorkspace) {
       const workspaceId = Number(route.split('/')[3])
       confirmSessions(workspacePaths.get(workspaceId))
+      for (const [id, service] of registeredApplications) if (service.workspaceId === workspaceId) cancelPending(id)
       return workspaceLifecycle.remove(async () => {
         const { workspaces } = await request('/api/workspaces', undefined, { cacheWorkspaces: false })
         return workspaces.find((workspace) => workspace.id === workspaceId)
-      }, () => request(route, options))
+      }, async () => {
+        await forgetMigrations([...registeredApplications.keys()].filter(id => registeredApplications.get(id).workspaceId === workspaceId))
+        return request(route, options)
+      })
     }
     if (renamingWorkspace) return request(route, options)
     if (removeApplication) {
       const id = Number(route.split('/')[3])
       confirmSessions(workspacePaths.get(registeredApplications.get(id)?.workspaceId), id)
-      return workspaceLifecycle.removeService(id, () => request(route, options))
+      cancelPending(id)
+      return workspaceLifecycle.removeService(id, async () => {
+        await forgetMigrations([id])
+        return request(route, options)
+      })
     }
     const { workspaces } = await request('/api/workspaces')
     let body = { ...options.body }
@@ -248,6 +321,10 @@ handle('request', (route, options) => {
       if (update && 'path' in body && registeredApplications.get(id)?.application.path !== body.path) {
         if (sessions.has(workspace.path, id)) throw new Error('Close service terminals before changing its folder.')
         void databases.disconnect(workspace.path, undefined, id)
+      }
+      if (update && ['command', 'path', 'port'].some(field => field in body && registeredApplications.get(id)?.application[field] !== body[field])) {
+        if (processes.getRun(id)?.status === 'starting') throw new Error('Stop the service before changing its startup settings.')
+        await forgetMigrations([id])
       }
     }
     const result = await request(route, { ...options, body })
@@ -335,6 +412,7 @@ for (const [channel, action] of [
 }
 for (const [channel, save] of [['save-env', saveEnv], ['save-setup-env', saveSetupEnv]]) {
   handle(channel, (root, ...args) => {
+    requireIdleLaunches()
     const saving = applicationWrites.catch(() => {}).then(() => {
       if (root !== backendFolder || save === saveSetupEnv) ownedWorkspace(root)
       if (shuttingDown || changingBackend) throw new Error('Reopen the workspace before saving.')
@@ -445,30 +523,47 @@ handle('preview-switch', async (root, project) => {
   const linked = live.pageIds(ids).filter(id => !ids.includes(id)).map(id => ({
     id, name: registeredApplications.get(id)?.application.name ?? 'Linked live page',
   }))
-  return { services, linked, pages: pageNames(ids) }
+  return { services, linked, pages: pageNames(ids), ...await migrationSettings.preview(ids.map(serviceEntry)) }
 })
 handle('git-action', (workspacePath, projectPath, action) => {
+  requireIdleLaunches()
   if (['switch', 'create-branch'].includes(action?.action)) confirmSessions(ownedWorkspace(workspacePath), undefined, true)
-  if (action?.action !== 'switch') return runGitAction(ownedWorkspace(workspacePath), projectPath, action)
+  if (action?.action !== 'switch') {
+    const operation = applicationWrites.catch(() => {}).then(() => runGitAction(ownedWorkspace(workspacePath), projectPath, action))
+    applicationWrites = operation
+    return operation
+  }
   if (!Array.isArray(action.expectedIds) || !action.expectedIds.every(Number.isSafeInteger)) throw new Error('Review the affected services.')
   let affected = []
+  switchPending = true
   const switching = applicationWrites.catch(() => {}).then(() => runGitAction(
     ownedWorkspace(workspacePath), projectPath, action, (belongs, apply) => {
       if (shuttingDown) throw new Error('Boetheos is closing.')
       return workspaceLifecycle.switchRepository(belongs, apply, {
         expectedIds: action.expectedIds,
-        beforeStop(ids) {
+        async beforeStop(ids) {
+          const preview = await migrationSettings.preview(ids.map(serviceEntry))
+          if (preview.migrationRevision !== action.migrationRevision) {
+            throw new Error('Migration settings changed. Review the branch switch again.')
+          }
           if (JSON.stringify(action.pages) !== JSON.stringify(pageNames(ids))) {
             throw new Error('The live pages changed. Review the switch again.')
           }
           affected = ids
           live.switching(ids)
         },
+        restartGroup(ready, stopped, cause, verify) {
+          const entries = ready.map(({ id, restart }) => ({ ...serviceEntry(id), launch: restart }))
+          const skipped = stopped.filter(item => !ready.some(({ id }) => id === item.id))
+            .map(({ id, directory }) => ({ ...serviceEntry(id), cwd: directory }))
+          return migrationStarts.startGroup(entries, cause, verify, skipped)
+        },
       })
     },
   ))
   applicationWrites = switching
   return switching.finally(() => {
+    switchPending = false
     if (affected.length && !shuttingDown) live.refresh(affected)
   })
 })
@@ -548,6 +643,7 @@ handle('select-backend-folder', async () => {
   }
   changingBackend = true
   const update = applicationWrites.catch(() => {}).then(async () => {
+    await forgetMigrations([...registeredApplications.keys()])
     live.close()
     await clearWorkbench()
     workspaceEpoch++
@@ -584,18 +680,15 @@ handle('backend-restart', async () => {
   await backendStartup
 })
 handle('backend-logs', backendService.logs)
-handle('start', (applicationId, workspacePath) => {
+function startService(entry, beforeSpawn) {
+  const { app: application, workspaceId, root } = entry
+  const applicationId = application.id
   if (shuttingDown) throw new Error('Boetheos is closing.')
   if (changingBackend) throw new Error('Wait for the Laravel backend to restart before starting services.')
-  const root = ownedWorkspace(workspacePath)
-  const registered = registeredApplications.get(applicationId)
-  if (!registered || workspacePaths.get(registered.workspaceId) !== root) throw new Error('Save this service before starting it.')
-  const { application, workspaceId } = registered
-  return workspaceLifecycle.start({ id: workspaceId, path: root }, application, async (previousDirectory) => {
+  return workspaceLifecycle.start({ id: workspaceId, path: root }, application, async (previousDirectory, guard, signal) => {
     await backendStartup
-    const current = registeredApplications.get(applicationId)
-    if (shuttingDown || changingBackend || current?.workspaceId !== workspaceId || workspacePaths.get(workspaceId) !== root ||
-        ['path', 'command', 'port'].some(field => current.application[field] !== application[field])) {
+    signal?.throwIfAborted()
+    if (!currentService(entry)) {
       throw new Error('The saved service changed. Review its current settings before starting.')
     }
     if (await inside(root, root) !== root) throw new Error('Select this folder again to update its location.')
@@ -610,12 +703,42 @@ handle('start', (applicationId, workspacePath) => {
       })().catch((error) => { preparationError = error.message })
       await backendStartup
     }
-    return processes.start(application, root)
-  }).then(() => live.refresh([applicationId]))
+    if (!currentService(entry)) throw new Error('The service changed. Review the workspace.')
+    signal?.throwIfAborted()
+    return processes.start(application, root, guard)
+  }, beforeSpawn).then(() => live.refresh([applicationId]))
+}
+
+async function startBatch(ids, workspacePath) {
+  if (!Array.isArray(ids) || ids.length > 2000 || new Set(ids).size !== ids.length) throw new Error('Review the selected services.')
+  if (switchPending) throw new Error('Wait for the Git branch switch to finish before starting services.')
+  const root = ownedWorkspace(workspacePath)
+  const pending = ids.map(id => ({ id, entry: serviceEntry(id) }))
+  if (pending.some(({ entry }) => entry.root !== root)) throw new Error('Save this service before starting it.')
+  for (const request of pending) starting.add(request)
+  try {
+    await applicationWrites.catch(() => {})
+    const results = await migrationStarts.startGroup(pending.map(request => ({
+      ...request.entry,
+      launch(guard) {
+        if (request.cancelled) throw new Error('Startup cancelled.')
+        return startService(request.entry, guard)
+      },
+    })))
+    return results.map(result => result.status === 'rejected' ? result.reason.message || 'Could not start the service.' : null)
+  } finally {
+    for (const request of pending) starting.delete(request)
+  }
+}
+handle('start-batch', startBatch)
+handle('start', async (id, root) => {
+  const [error] = await startBatch([id], root)
+  if (error) throw new Error(error)
 })
 handle('validate-project', (workspacePath, projectPath) => inside(ownedWorkspace(workspacePath), projectPath))
 handle('stop', (applicationId) => {
   if (!registeredApplications.has(applicationId)) throw new Error('This service is unavailable.')
+  cancelPending(applicationId)
   return workspaceLifecycle.stop(applicationId).then(() => live.refresh([applicationId]))
 })
 handle('status', () => {
@@ -735,7 +858,7 @@ else {
     if (shuttingDown || !confirmQuit()) return
     shuttingDown = true
     live.close()
-    void Promise.allSettled([clearWorkbench(), workspaceLifecycle.waitForSwitch()]).then(() =>
+    void Promise.allSettled([clearWorkbench(), workspaceLifecycle.cancelStarts()]).then(() =>
       Promise.allSettled([processes.stopAll(), backendStartup.finally(() => backendService.stop())])).finally(() => {
       allowQuit = true
       app.quit()

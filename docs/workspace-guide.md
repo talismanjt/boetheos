@@ -40,6 +40,19 @@ For a simple Next.js development script, the scan keeps a declared port or sugge
 
 If several older entries for one project have no port, use **More actions → Edit service** on the one you want to configure. The other entries stay saved. A rescan shows the configured service and its port. **Start Setup** tries that service first when the entries share a folder.
 
+## Run Laravel migrations
+
+Open **Workspace settings → Laravel migrations**. Find the saved Laravel HTTP server by name and folder. Choose either or both switches, then confirm the database. Both switches default to off. Saving a choice leaves the database alone.
+
+- **Before service starts** runs `php artisan migrate --no-interaction` when you start the server individually, in a selection or through setup.
+- **After a Git branch switch** runs it before Boetheos restarts a previously active server on a verified checkout. Check the backend names in the switch dialog. Pull, a failed switch and a switch with the server stopped leave migrations alone.
+
+Use only trusted projects and branches with disposable data. The project must have the generated `php artisan serve` command, an untracked Git-ignored `.env`, an explicit `APP_ENV=local` or `development`, and uncached, literal database settings. Specify an existing SQLite file inside the project or confirm a MySQL or PostgreSQL development database at `127.0.0.1` or `::1`. Check for tunnels first. A local address can forward to a remote database, and project PHP can use other connections.
+
+Start the server, queue and Reverb together to share a single migration. Stop independently running workers and Reverb first. Starting a worker alone never triggers a migration. If the database or configuration changes, review the target again in Workspace settings.
+
+**If a migration fails or you stop it**, inspect the database for partial changes before retrying the backend, then start any paused workers. Boetheos waits up to two minutes and hides raw Artisan output. It keeps the checked-out branch. Switching back does not reverse database changes.
+
 ## Recover a service
 
 Start with the affected row on **Home** or **Services**. You can start that service again from its row while its siblings keep running.

@@ -156,6 +156,27 @@
 .workspace-name-actions span { margin-right: auto; color: var(--muted-foreground); }
 .workspace-settings-actions { justify-content: space-between; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
 .workspace-delete-trigger { color: var(--error); }
+.migration-settings {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.migration-settings h3 { font-size: 15px; font-weight: 700; }
+.migration-settings p:not(.form-error, .migration-paused), .migration-settings code { color: var(--muted-foreground); }
+.migration-settings fieldset { min-width: 0; margin-top: 4px; }
+.migration-settings legend { max-width: 100%; font-weight: 600; font-size: 14px; }
+.migration-settings code { display: block; margin-bottom: 4px; font: 400 12px/1.5 var(--font-code); }
+.migration-settings label { display: flex; gap: 8px; align-items: center; min-height: 34px; cursor: pointer; }
+.migration-settings input { width: 16px; height: 16px; flex: none; accent-color: var(--primary); }
+.migration-settings button { justify-self: start; }
+.migration-actions:not(:empty) { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 4px; }
+.migration-settings [aria-disabled="true"] { opacity: .65; cursor: wait; }
+.migration-settings .migration-paused { color: var(--warning); }
 
 @media (max-width: 1060px) {
   .workbench-shortcut kbd { display: none; }
