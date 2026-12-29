@@ -30,36 +30,13 @@ export function working(status?: ProcessStatus) {
   return status?.status === 'running' || status?.status === 'starting'
 }
 
-// Give a reviewed service the first chance to claim its folder ahead of any
-// older portless copy. Start resolves at spawn; never wait for TCP readiness.
-export async function startServices(targets: Application[], root: string, desktop: Pick<Desktop, 'start' | 'validateProject'>) {
-  const start = (app: Application) => desktop.start(app, root)
-  const configuredCount = targets.filter(app => app.port !== null).length
-  if (!configuredCount || configuredCount === targets.length) return Promise.allSettled(targets.map(start))
-
-  // Old catalog entries may use aliases. Ask Electron once per distinct path.
-  // Launch still validates the registered folder and reports any access error.
-  const paths = new Set(targets.map(app => app.path))
-  const folders = new Map<string, string>()
-  await Promise.all([...paths].map(async path => {
-    folders.set(path, await desktop.validateProject(root, path).catch(() => path))
-  }))
-  const byFolder = new Map<string, Promise<void>[]>()
-  const configured = targets.map(app => {
-    if (app.port === null) return
-    const request = start(app)
-    const folder = folders.get(app.path)!
-    const group = byFolder.get(folder) ?? []
-    group.push(request)
-    byFolder.set(folder, group)
-    return request
-  })
-  return Promise.allSettled(targets.map(async (app, index) => {
-    if (configured[index]) return configured[index]
-    const group = byFolder.get(folders.get(app.path)!)
-    if (group) await Promise.allSettled(group)
-    return start(app)
-  }))
+// Electron resolves aliases and coordinates the entire selection, including
+// services without ports. Keep results aligned with the original rows.
+export async function startServices(targets: Application[], root: string, desktop: Pick<Desktop, 'startBatch'>) {
+  const errors = await desktop.startBatch(targets.map(app => app.id), root)
+  return errors.map((message): PromiseSettledResult<void> => message
+    ? { status: 'rejected', reason: new Error(message) }
+    : { status: 'fulfilled', value: undefined })
 }
 
 export const stateLabels = {
@@ -69,6 +46,7 @@ export const stateLabels = {
 const reasonLabels = {
   duplicate: 'Duplicate', 'missing-tool': 'Tool missing', 'port-in-use': 'Port in use', reserved: 'Reserved',
   'port-mismatch': 'Check port', slow: 'Still starting', 'early-exit': 'Exited early',
+  migrating: 'Migrating', migration: 'Migration failed',
 }
 
 export function serviceLabel(state?: ProcessStatus) {
@@ -82,6 +60,8 @@ export function servicePort(configured: number | null, state?: ProcessStatus) {
 
 export function serviceDetail(state?: ProcessStatus, configured?: number | null) {
   if (state?.message) return state.message
+  if (state?.reason === 'migrating') return 'Running migrations…'
+  if (state?.reason === 'migration') return 'Check the database for partial changes before retrying.'
   if (state?.status === 'running' && state.port === null) return 'Process running. No port configured.'
   if (configured === null && state?.port && working(state)) {
     return `Using port ${state.port} for this run. Stop the service to review and save its port.`

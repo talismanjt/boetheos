@@ -2,12 +2,14 @@ import { Fragment } from 'react'
 import { FolderOpen, FolderPlus, Play, Server, Square } from 'lucide-react'
 import type { Application, ProcessStatus, Workspace } from '../model'
 import { serviceDetail, serviceLabel, servicePort } from '../workspace-view'
+import { ServiceRecoveryButton } from './service-recovery-button'
 import { Button } from './ui/button'
 import './module-home.css'
 
-function ServiceHealth({ applications, status, onLogs, onRetry, busy }: {
+function ServiceHealth({ applications, status, onLogs, onRun, busy, pending }: {
   onLogs: (id: number) => void
-  onRetry: (app: Application) => void
+  onRun: (app: Application) => void
+  pending: Record<string, boolean>
   busy: boolean
   applications: Application[]
   status: Record<string, ProcessStatus>
@@ -51,10 +53,9 @@ function ServiceHealth({ applications, status, onLogs, onRetry, busy }: {
                     <div>
                       <span id={`home-detail-${app.id}`}>{detail}</span>
                       {ownerId && <Button variant="outline" size="sm" aria-label={`View logs for the active service blocking ${app.name}`} onClick={() => onLogs(ownerId)}>View logs</Button>}
-                      {reason === 'missing-tool' && <Button variant="outline" size="sm" disabled={busy} aria-label={`Retry ${app.name}`} onClick={() => {
-                        document.getElementById(`home-logs-${app.id}`)?.focus()
-                        onRetry(app)
-                      }}>Retry</Button>}
+                      {(reason === 'missing-tool' || reason === 'migration' || reason === 'migrating') &&
+                        <ServiceRecoveryButton name={app.name} state={status[app.id]} focusId={`home-logs-${app.id}`}
+                          disabled={reason === 'migrating' ? pending['stop-' + app.id] : busy} onClick={() => onRun(app)} />}
                     </div>
                   </td></tr>}
                 </Fragment>
@@ -75,8 +76,9 @@ export function ModuleHome({
   status,
   setupActive,
   setupBusy,
+  pending,
   onLogs,
-  onRetry,
+  onRun,
   onAddWorkspace,
   onToggleSetup,
   onManageServices,
@@ -87,8 +89,9 @@ export function ModuleHome({
   status: Record<string, ProcessStatus>
   setupActive: boolean
   setupBusy: boolean
+  pending: Record<string, boolean>
   onLogs: (id: number) => void
-  onRetry: (app: Application) => void
+  onRun: (app: Application) => void
   onAddWorkspace: () => void
   onToggleSetup: () => void
   onManageServices: () => void
@@ -115,7 +118,8 @@ export function ModuleHome({
                 <Button size="sm" variant="outline" onClick={onManageServices}><Server /> Manage services</Button>
                 <Button size="sm" variant={setupActive ? 'outline' : 'default'} disabled={!applications.length || setupBusy} onClick={onToggleSetup}>
                   {setupActive ? <Square /> : <Play />}
-                  {setupBusy ? (setupActive ? 'Stopping setup…' : 'Starting setup…') : setupActive ? 'Stop setup' : 'Start setup'}
+                  {setupBusy ? (applications.some(app => status[app.id]?.reason === 'migrating') ? 'Running migrations…'
+                    : setupActive ? 'Stopping setup…' : 'Starting setup…') : setupActive ? 'Stop setup' : 'Start setup'}
                 </Button>
               </>
             ) : (
@@ -125,7 +129,7 @@ export function ModuleHome({
         </div>
       </section>
       {workspace && <div className="home-dashboard">
-        <ServiceHealth applications={applications} status={status} onLogs={onLogs} onRetry={onRetry} busy={setupBusy} />
+        <ServiceHealth applications={applications} status={status} onLogs={onLogs} onRun={onRun} busy={setupBusy} pending={pending} />
         <section className="home-tools" aria-labelledby="home-tools-heading">
           <h2 id="home-tools-heading">Quick actions</h2>
           {shortcuts}

@@ -38,6 +38,8 @@ Install **PHP 8.5** with `pdo_sqlite` and your project’s own tools. Boetheos s
 
 Keep the [live page](docs/workspace-guide.md#follow-a-branch-switch) open to follow a confirmed local branch switch in the same tab. For sites that restrict embedding, use **Open in browser** and refresh manually.
 
+For trusted Laravel projects, open **Workspace settings → Laravel migrations** to [run pending migrations](docs/workspace-guide.md#run-laravel-migrations) before ordinary starts, branch-switch restarts, or both. Both options start off. Use a disposable development database: switching back leaves database changes in place.
+
 The source preview [checks for duplicate Next.js development servers](docs/workspace-guide.md#recover-a-service) across workspaces. If a tool is missing, fix its installation and retry that service while the rest of the stack keeps running.
 
 | [Home · Sidebar](docs/images/home.png) | [Home · Island](docs/images/island.png) |

@@ -156,7 +156,7 @@ export function WorkspaceScreen({
   )
   const checkedApps = apps.filter((app) => checkedIds.has(app.id))
   const setupActive = apps.some((app) => working(status[app.id]))
-  const setupBusy = pending.setup || pending.batch || apps.some((app) => pending['process-' + app.id])
+  const setupBusy = pending.setup || pending.batch || apps.some((app) => pending['process-' + app.id] || pending['stop-' + app.id])
   const git = workspace && updates[workspace.id]
   const root = workspace?.path
   const shellCount = root ? counts[root] ?? 0 : 0
@@ -528,11 +528,24 @@ export function WorkspaceScreen({
     setNotice({ text: `${application.name}: ${gitLabel(result)}${result.message ? '. ' + result.message : ''}` })
   }
 
+  // A start can still be awaiting migrations. Keep cancellation independent
+  // so it neither waits for that request nor clears its pending flag.
+  function stopMigration(id: number) {
+    if (pending['stop-' + id]) return
+    void runAction('stop-' + id, async () => {
+      try {
+        await desktop.stop(id)
+      } finally {
+        setStatus(await desktop.getStatus())
+      }
+    })
+  }
+
   function processAction(app: Application) {
     if (!workspace) return
-    const key = 'process-' + app.id
+    if (status[app.id]?.reason === 'migrating') return stopMigration(app.id)
     const start = !working(status[app.id])
-    void runAction(key, async () => {
+    void runAction('process-' + app.id, async () => {
       try {
         if (start) await desktop.start(app, workspace.path)
         else await desktop.stop(app.id)
@@ -653,8 +666,9 @@ export function WorkspaceScreen({
           status={status}
           setupActive={setupActive}
           setupBusy={setupBusy}
+          pending={pending}
           onLogs={viewServiceLogs}
-          onRetry={processAction}
+          onRun={processAction}
           onAddWorkspace={pickWorkspace}
           onToggleSetup={toggleSetup}
           onManageServices={() => openPage('applications')}
@@ -772,14 +786,17 @@ export function WorkspaceScreen({
         {page === 'architecture' && <WorkspaceArchitecture desktop={desktop} workspace={workspace} />}
         {page === 'documents' && <Suspense fallback={<p role="status">Opening Documents…</p>}><Documents key={workspace?.id} desktop={desktop} workspace={workspace} onDirtyChange={setUnsavedDocument} /></Suspense>}
         {page === 'git' && <div id="git-module-content"><Suspense fallback={<p role="status">Opening Git Workflow…</p>}><GitWorkflow key={JSON.stringify([workspace?.id, gitProjectPath])} desktop={desktop} workspace={workspace} initialProject={gitProjectPath}
-          status={status} onLogs={viewServiceLogs} onRetry={id => {
+          status={status} pending={pending} onStopMigration={stopMigration} onLogs={viewServiceLogs} onRetry={id => {
             const target = workspaces.find(w => w.applications.some(app => app.id === id))
             const app = target?.applications.find(app => app.id === id)
             if (!target || !app) return
-            void runAction('retry-' + id, async () => {
-              if (status[id]?.status === 'running') await desktop.retryLive(target.path, id)
-              else await desktop.start(app, target.path)
-              setStatus(await desktop.getStatus())
+            void runAction('process-' + id, async () => {
+              try {
+                if (status[id]?.status === 'running') await desktop.retryLive(target.path, id)
+                else await desktop.start(app, target.path)
+              } finally {
+                setStatus(await desktop.getStatus())
+              }
             })
           }}
           onCheckout={() => {
@@ -806,7 +823,7 @@ export function WorkspaceScreen({
         candidates={candidates} reviewNextDev={desktop.reviewNextDev} reviewFrom={editor.reviewFrom}
         onSave={saveApplication} onClose={() => setEditor(undefined)} />}
       {environment && <EnvironmentEditor desktop={desktop} {...environment} onClose={() => setEnvironment(undefined)} />}
-      {settingsWorkspace && <WorkspaceSettings key={settingsWorkspace.id} workspace={settingsWorkspace} onClose={() => setSettingsWorkspaceId(undefined)}
+      {settingsWorkspace && <WorkspaceSettings key={settingsWorkspace.id} desktop={desktop} workspace={settingsWorkspace} onClose={() => setSettingsWorkspaceId(undefined)}
         onRename={renameWorkspace} onDelete={deleteWorkspace} onEnvironment={() => {
           setSettingsWorkspaceId(undefined)
           setEnvironment({ workspacePath: settingsWorkspace.path, projectPath: settingsWorkspace.path })

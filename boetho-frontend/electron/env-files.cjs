@@ -401,4 +401,46 @@ async function detectProjectFramework(workspacePath, projectPath) {
   }
 }
 
-module.exports = { readEnv, saveEnv, setupEnvSafety, saveSetupEnv, listEnvVariants, readEnvVariant, detectProjectFramework }
+// Read the actual ignored file once, not the editor's example or a setup
+// proposal. An alternate bootstrap/config directory could bypass cache checks.
+async function readMigrationInputs(root, folder) {
+  if (await projectDirectory(root, folder) !== folder) throw new Error(unsafeFile)
+  await setupDestination(root, folder, '.env')
+  const optional = name => fs.lstat(path.join(folder, name)).catch(error => {
+    if (error.code !== 'ENOENT') throw error
+    return null
+  })
+  // Laravel can select .laravel instead of bootstrap. Even a dangling link
+  // could redirect the cache lookup between approval and launch.
+  if (await optional('.laravel')) throw new Error(unsafeFile)
+  for (const name of ['bootstrap', 'bootstrap/cache', 'config']) {
+    const directory = await optional(name)
+    if (directory && !directory.isDirectory()) throw new Error(unsafeFile)
+  }
+  if (await optional('bootstrap/cache/config.php')) throw new Error('Clear cached Laravel configuration first.')
+
+  // Hash configuration by content, not Git checkout timestamps. Unlike these
+  // files, even an identical replacement of .env requires a fresh review.
+  const configuration = createHash('sha256')
+  for (const name of ['artisan', 'composer.json', 'bootstrap/app.php', 'config/app.php', 'config/database.php']) {
+    const { content } = await readFile(folder, name)
+    if (content === null && (name === 'artisan' || name === 'composer.json')) throw new Error(unsafeFile)
+    configuration.update(JSON.stringify([name, content]))
+  }
+  const { content, revision } = await readFile(folder, '.env')
+  if (!content || /\r(?!\n)/.test(content) || !developmentOnly(content)) throw new Error(unsafeStage)
+  const vars = new Map()
+  for (const line of content.replace(/^\uFEFF/, '').split(/\r?\n/)) {
+    if (/^[ \t]*(?:#|$)/.test(line)) continue
+    if (/[^\S \t]/.test(line)) throw new Error(unsafeFile)
+    const entry = setupEntry(line)
+    if (!entry || !/^\w+$/.test(entry.key) || vars.has(entry.key) || (!entry.quote && /\s/.test(entry.value))) {
+      throw new Error(unsafeFile)
+    }
+    vars.set(entry.key, entry.value)
+  }
+  return { vars, revision, configuration: configuration.digest('hex') }
+}
+
+module.exports = { readEnv, saveEnv, setupEnvSafety, saveSetupEnv, listEnvVariants, readEnvVariant, detectProjectFramework,
+  readMigrationInputs }

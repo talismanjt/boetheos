@@ -7,7 +7,9 @@ import { useEffect, useRef, useState } from 'react'
 import { errorText } from '../model'
 import type { Desktop, ProcessStatus, Workspace } from '../model'
 import type { SwitchPreview } from '../workbench-model'
+import { serviceDetail } from '../workspace-view'
 import { Modal } from './dialog'
+import { ServiceRecoveryButton } from './service-recovery-button'
 import { GithubChecks } from './tools/tool-result'
 import { layoutHistory } from './git-workflow-model'
 import type { GitAction, GitBranch, GitOrientation, GitSnapshot } from './git-workflow-model'
@@ -177,7 +179,8 @@ function GitActionModal({ action, snapshot, switchTarget, desktop, workspacePath
         break
       case 'switch':
         if (switchTarget && impact) onRun({ action, ref: switchTarget.ref, target: switchTarget.hash,
-          expectedIds: impact.services.map(service => service.id), pages: impact.pages }, impact)
+          expectedIds: impact.services.map(service => service.id), pages: impact.pages,
+          migrationRevision: impact.migrationRevision }, impact)
         break
       case 'push':
       case 'pull':
@@ -216,6 +219,15 @@ function GitActionModal({ action, snapshot, switchTarget, desktop, workspacePath
             <div><dt>Switch to</dt><dd><code>{switchTarget.name} · {switchTarget.hash.slice(0, 7)}</code></dd></div>
             <div><dt>Checkout</dt><dd><code>{snapshot.root}</code></dd></div>
             <div><dt>Restart</dt><dd role="status">{impact ? impact.services.map(service => service.name).join(', ') || 'No active services' : issue || 'Checking active services…'}</dd></div>
+            <div>
+              <dt id="git-migration-label">Laravel migrations before restart</dt>
+              <dd><div id="git-migration-impact" role="status" aria-atomic="true">
+                {impact?.migrations?.length ? <>
+                  <strong>{impact.migrations.map(service => service.name).join(', ')}</strong>
+                  <p className="git-migration-warning">Switch only if you trust the new branch. Its PHP can permanently change or delete data, including through forwarded ports. Stopping may leave partial changes. Switching back won’t undo them.</p>
+                </> : impact ? 'None scheduled' : issue ? 'Unavailable' : 'Checking…'}
+              </div></dd>
+            </div>
             {impact && <div><dt>Live pages</dt><dd>{impact.pages.join(', ') || 'None linked. Choose Open live page in Services to follow switches.'}</dd></div>}
           </dl>
         )}
@@ -250,7 +262,8 @@ function GitActionModal({ action, snapshot, switchTarget, desktop, workspacePath
         </>}
         <div className="git-modal-actions">
           <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-          <Button type="submit" disabled={(action === 'stash' && !includeUntracked && snapshot.changes.every(({ code }) => code === '??')) ||
+          <Button type="submit" aria-describedby={impact?.migrations?.length ? 'git-migration-label git-migration-impact' : undefined}
+            disabled={(action === 'stash' && !includeUntracked && snapshot.changes.every(({ code }) => code === '??')) ||
             (action === 'switch' && (!switchTarget || !impact)) || (restoringStash && !chosenStash)}>{copy.label}</Button>
         </div>
       </form>
@@ -310,12 +323,14 @@ function ChangeList({ snapshot, blocked, onAction, onDialog }: {
 
 type SwitchFeedback = {
   status: Record<string, ProcessStatus>
+  pending: Record<string, boolean>
   onLogs: (id: number) => void
   onRetry: (id: number) => void
+  onStopMigration: (id: number) => void
   onCheckout: () => void
 }
 
-function RepositoryWorkflow({ desktop, workspacePath, projectPath, onCheckout, status, onLogs, onRetry }:
+function RepositoryWorkflow({ desktop, workspacePath, projectPath, onCheckout, status, pending, onLogs, onRetry, onStopMigration }:
   SwitchFeedback & { desktop: Desktop; workspacePath: string; projectPath: string }) {
   const [affected, setAffected] = useState<SwitchPreview['services']>([])
   const [snapshot, setSnapshot] = useState<GitSnapshot>()
@@ -437,16 +452,20 @@ function RepositoryWorkflow({ desktop, workspacePath, projectPath, onCheckout, s
           <pre>{message.text}</pre>
         </div>
       )}
-      {!busy && affected.length > 0 && <section aria-label="Service restart results" className="git-card" aria-live="polite">
+      {affected.length > 0 && <section aria-label="Service restart results" className="git-card" aria-live="polite">
         {affected.map(({ id, name }) => {
           const run = status[id]
+          const migrating = run?.reason === 'migrating'
           const retry = run?.status === 'failed' || run?.status === 'conflict' || (run?.status === 'running' && run.live)
-          const text = run?.message || run?.live || (run?.waitingForPage ? 'Waiting for the local page…'
+          const text = migrating || run?.reason === 'migration' ? serviceDetail(run) : busy ? 'Switch in progress…'
+            : run?.message || run?.live || (run?.waitingForPage ? 'Waiting for the local page…'
             : run?.status === 'starting' ? 'Starting…' : run?.status === 'running' ? 'Running' : 'Stopped · Review before starting')
           return <div key={id} className="git-restart-row">
             <span><strong>{name}</strong> · {text}</span>
-            {retry && <Button size="sm" variant="outline" aria-label={`Retry ${name}`} onClick={() => onRetry(id)}>Retry</Button>}
-            <Button size="sm" variant="ghost" aria-label={`View logs for ${name}`} onClick={() => onLogs(id)}>View logs</Button>
+            {(migrating || (!busy && retry)) && <ServiceRecoveryButton name={name} state={run} focusId={`git-logs-${id}`}
+              disabled={pending['stop-' + id] || (!migrating && pending['process-' + id])}
+              onClick={() => migrating ? onStopMigration(id) : onRetry(id)} />}
+            <Button size="sm" variant="ghost" id={`git-logs-${id}`} aria-label={`View logs for ${name}`} onClick={() => onLogs(id)}>View logs</Button>
           </div>
         })}
       </section>}

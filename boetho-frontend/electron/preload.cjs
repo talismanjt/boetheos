@@ -24,6 +24,8 @@ contextBridge.exposeInMainWorld('boetho', {
   request: (route, options) => invoke('request', route, options),
   selectWorkspace: () => invoke('select-workspace'),
   scanWorkspace: (path) => invoke('scan-workspace', path),
+  getMigrations: (workspaceId) => invoke('get-migrations', workspaceId),
+  setMigration: (workspaceId, id, start, git) => invoke('set-migration', workspaceId, id, start, git),
   reviewPorts: (root, ports, selected, excludeId) => invoke('review-ports', root, ports, selected, excludeId),
   setupEnvSafety: (root, folder, filename, targets) => invoke('setup-env-safety', root, folder, filename, targets),
   saveSetupEnv: (root, folder, selected, revision, filename, targets, templateRevision) =>
@@ -56,6 +58,7 @@ contextBridge.exposeInMainWorld('boetho', {
   getGitSnapshot: (workspacePath, projectPath) => invoke('git-snapshot', workspacePath, projectPath),
   runGitAction: (workspacePath, projectPath, request) => invoke('git-action', workspacePath, projectPath, request),
   start: (application, workspacePath) => invoke('start', application?.id, workspacePath),
+  startBatch: (ids, root) => invoke('start-batch', ids, root),
   stop: (id) => invoke('stop', id),
   getStatus: () => invoke('status'),
   getLogs: (id) => invoke('logs', id),

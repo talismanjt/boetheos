@@ -373,6 +373,13 @@ async function runGitAction(workspacePath, projectPath, request, switchServices)
         if (lockKey(await repository(workspacePath, folder)) !== key) throw new Error('The working tree moved.')
         return gitState(root)
       }
+      async function verifyTarget() {
+        const after = await checkout()
+        if (!after.branch || `refs/heads/${after.branch}` !== request.ref || after.head !== request.target ||
+            after.operation || after.changes.length) {
+          throw new Error('Could not verify the selected branch, commit and clean working tree. Review the checkout.')
+        }
+      }
       async function apply() {
         // Service shutdown takes time. Check again for changes made outside Boetheos.
         const current = await checkout(projectPath)
@@ -381,16 +388,13 @@ async function runGitAction(workspacePath, projectPath, request, switchServices)
         const result = await gitActionOutput(root, await actionArgs(root, current, request)).catch(error => {
           throw actionError(error)
         })
-        const after = await checkout()
-        if (!after.branch || `refs/heads/${after.branch}` !== request.ref || after.head !== request.target ||
-            after.operation || after.changes.length) {
-          throw new Error('Could not verify the selected branch, commit and clean working tree. Review the checkout.')
-        }
+        await verifyTarget()
         return result
       }
       // A failed shutdown never calls apply. Give the lifecycle the same
       // original-checkout proof for that case and for a rejected Git command.
       apply.verifyOriginal = async () => (await checkout(projectPath)).revision === state.revision
+      apply.verifyTarget = verifyTarget
       return await (switchServices ? switchServices(belongs, apply) : apply())
     } catch (error) {
       const branch = await git(root, ['symbolic-ref', '-q', 'HEAD'])

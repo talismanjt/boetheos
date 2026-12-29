@@ -295,7 +295,7 @@ function makeRunner({ slowAfterMs = 30_000, portCheck = checkPort } = {}) {
   const records = new Map()
   let generation = 0
 
-  async function startProcess(app, workspacePath, executable) {
+  async function startProcess(app, workspacePath, executable, beforeSpawn) {
     const { id, command, port } = app
     if (!Number.isSafeInteger(id) || id < 1) throw new Error('Save the application before starting it.')
     if (typeof command !== 'string' || !command.trim() || command.length > 4096) {
@@ -310,6 +310,7 @@ function makeRunner({ slowAfterMs = 30_000, portCheck = checkPort } = {}) {
     }
     const claimedPort = port != null && !portOwner(port) ? port : null
     const record = { id, name: app.name, status: 'starting', port: claimedPort, logs: [], child: null, closed: null, generation: ++generation }
+    if (beforeSpawn) record.controller = new AbortController()
     records.set(id, record)
     try {
       const cwd = await inside(workspacePath, app.path)
@@ -358,6 +359,34 @@ function makeRunner({ slowAfterMs = 30_000, portCheck = checkPort } = {}) {
       if (previous?.restarting && (!record.fingerprint || record.fingerprint !== previous.fingerprint ||
           record.port !== previous.port || record.nextFolder !== previous.nextFolder)) {
         return fail(record, 'Launch settings changed during restart. Review the service before starting it.')
+      }
+
+      if (beforeSpawn) {
+        const { signal } = record.controller
+        const recheck = async () => {
+          if (!record.fingerprint || await inside(workspacePath, app.path) !== cwd ||
+              await launchFingerprint(cwd, app) !== record.fingerprint ||
+              (record.port != null && await portCheck(record.port) !== 'free')) {
+            throw new Error('The project or port changed. Review the service before starting it.')
+          }
+          signal.throwIfAborted()
+        }
+        try {
+          signal.throwIfAborted()
+          await beforeSpawn({ cwd, env, signal, recheck, progress(message) {
+            record.message = message
+            record.reason = 'migrating'
+            writeLog(record, 'system', message)
+          } })
+          signal.throwIfAborted()
+          record.message = record.reason = undefined
+        } catch (error) {
+          const message = signal.aborted && error.code !== 'MIGRATION_CLEANUP'
+            ? 'Startup cancelled. Check for partially applied migrations before retrying.' : error.message
+          return fail(record, message, 'migration')
+        } finally {
+          record.controller = undefined
+        }
       }
 
       const shellArgs = windows ? ['/d', '/s', '/c', `"${command}"`] : ['-c', command]
@@ -412,8 +441,8 @@ function makeRunner({ slowAfterMs = 30_000, portCheck = checkPort } = {}) {
     }
   }
 
-  function start(app, workspacePath) {
-    return startProcess(app, workspacePath)
+  function start(app, workspacePath, beforeSpawn) {
+    return startProcess(app, workspacePath, undefined, beforeSpawn)
   }
 
   function startExecutable(app, workspacePath, executable) {
@@ -447,11 +476,19 @@ function makeRunner({ slowAfterMs = 30_000, portCheck = checkPort } = {}) {
     await waitForProcessClose(record)
   }
 
+  function cancelStart(id) {
+    const record = records.get(id)
+    if (record?.status !== 'starting' || !record.controller) return false
+    record.controller.abort()
+    return true
+  }
+
   async function stop(id) {
     const record = records.get(id)
     if (!record || !activeStates.has(record.status)) return
     if (record.status === 'stopping') return record.stopping
     if (!record.child) {
+      cancelStart(id)
       record.status = 'stopped'
       return
     }
@@ -515,20 +552,20 @@ function makeRunner({ slowAfterMs = 30_000, portCheck = checkPort } = {}) {
     if (!record?.fingerprint || record.status !== 'stopped' || application.id !== id) return null
     const cwd = await inside(workspacePath, application.path)
     if (cwd !== record.cwd || await launchFingerprint(cwd, application) !== record.fingerprint) return null
-    return async () => {
+    return async (beforeSpawn) => {
       record.restarting = true
       try {
-        return await launch(cwd)
+        return await launch(cwd, beforeSpawn)
       } finally {
         record.restarting = false
       }
     }
   }
 
-  return { start, startExecutable, stop, stopAll, getStatus, getLogs, getRun, clearIssue, getWorkingDirectory, prepareRestart, isPortReserved, isActive }
+  return { start, startExecutable, cancelStart, stop, stopAll, getStatus, getLogs, getRun, clearIssue, getWorkingDirectory, prepareRestart, isPortReserved, isActive }
 }
 
-function makeWorkspaceLifecycle({ stop, isActive, getWorkingDirectory, getStatus, prepareRestart }) {
+function makeWorkspaceLifecycle({ stop, cancelStart, isActive, getWorkingDirectory, getStatus, prepareRestart }) {
   const removing = new Set()
   const removingServices = new Set()
   const runs = new Map()
@@ -536,7 +573,7 @@ function makeWorkspaceLifecycle({ stop, isActive, getWorkingDirectory, getStatus
   let switching
   const workspaceKey = (workspace) => JSON.stringify([workspace.id, workspace.path])
 
-  async function start(workspace, application, launch) {
+  async function start(workspace, application, launch, beforeSpawn) {
     if (switching) throw new Error('Wait for the Git branch switch to finish before starting services.')
     if (removingServices.has(application.id)) throw new Error('This service is being removed.')
     const key = workspaceKey(workspace)
@@ -550,16 +587,25 @@ function makeWorkspaceLifecycle({ stop, isActive, getWorkingDirectory, getStatus
     if (stops.has(application.id)) throw new Error('Wait for this service to stop before starting it.')
     if (current?.key === key && isActive(application.id)) return
 
-    const run = { key, name: application.name, workspacePath: workspace.path, application, launch, starting: Promise.resolve().then(launch) }
+    const controller = beforeSpawn && new AbortController()
+    const run = { key, name: application.name, workspacePath: workspace.path, application, launch, controller,
+      starting: Promise.resolve().then(() => launch(undefined, beforeSpawn, controller?.signal)) }
     runs.set(application.id, run)
     try {
       return await run.starting
     } finally {
       run.starting = undefined
+      run.controller = undefined
     }
   }
 
   async function stopService(id) {
+    runs.get(id)?.controller?.abort()
+    const cancelled = cancelStart?.(id)
+    if (switching && cancelled) {
+      await switching.catch(() => {})
+      return
+    }
     if (switching) throw new Error('Wait for the Git branch switch to finish before stopping services.')
     if (stops.has(id)) return stops.get(id)
     const pending = Promise.resolve(runs.get(id)?.starting).catch(() => {}).then(() => stop(id))
@@ -590,7 +636,7 @@ function makeWorkspaceLifecycle({ stop, isActive, getWorkingDirectory, getStatus
     return (await matchingServices(belongs)).map(({ id, run }) => ({ id, name: run.name }))
   }
 
-  async function switchRepository(belongs, apply, { expectedIds, beforeStop } = {}) {
+  async function switchRepository(belongs, apply, { expectedIds, beforeStop, restartGroup } = {}) {
     if (switching || removing.size || removingServices.size) throw new Error('Wait for the other workspace operation before switching branches.')
     switching = Promise.resolve().then(async () => {
       const services = await matchingServices(belongs)
@@ -599,7 +645,7 @@ function makeWorkspaceLifecycle({ stop, isActive, getWorkingDirectory, getStatus
           ids.some(id => !expectedIds.includes(id)))) {
         throw new Error('The affected services changed. Review and confirm the branch switch again.')
       }
-      beforeStop?.(ids)
+      await beforeStop?.(ids)
       const results = await Promise.allSettled(services.map(async ({ id }) => stop(id)))
       const stopped = []
       const stopFailures = []
@@ -640,14 +686,18 @@ function makeWorkspaceLifecycle({ stop, isActive, getWorkingDirectory, getStatus
         if (checks[index].status === 'fulfilled' && checks[index].value) restartable.push({ ...service, restart: checks[index].value })
         else paused.push(service.run.name)
       })
-      const restarts = await Promise.allSettled(restartable.map(async ({ restart }) => restart()))
+      const restarts = restartGroup
+        ? await restartGroup(restartable, stopped, failure ? 'recovery' : 'git', apply.verifyTarget)
+        : await Promise.allSettled(restartable.map(async ({ restart }) => restart()))
       const status = getStatus()
       const restartFailures = restartable.filter(({ id }, index) => restarts[index].status === 'rejected' ||
         !['starting', 'running'].includes(status[id]?.status)).map(({ run }) => run.name)
       const requested = restartable.length - restartFailures.length
+      const migrationFailures = restartable.filter(({ id }) => status[id]?.reason === 'migration')
       const serviceOutput = [
         requested ? `Startup requested for ${requested} previously active ${requested === 1 ? 'service' : 'services'}.` : '',
         paused.length ? `Paused for review: ${paused.join(', ')}. Check the checkout, service folders, manifests, commands and ports before starting.` : '',
+        ...migrationFailures.map(({ id, run }) => `${run.name}: ${status[id].message}`),
         restartFailures.length ? `Could not restart: ${restartFailures.join(', ')}. Check Services and Live logs.` : '',
       ].filter(Boolean).join('\n')
       if (failure) throw new Error([failure.message, serviceOutput].filter(Boolean).join('\n'), { cause: failure })
@@ -670,6 +720,10 @@ function makeWorkspaceLifecycle({ stop, isActive, getWorkingDirectory, getStatus
     removing.add(key)
     try {
       const services = Array.from(runs).filter(([, run]) => run.key === key)
+      for (const [id, run] of services) {
+        run.controller?.abort()
+        cancelStart?.(id)
+      }
       await Promise.allSettled(services.map(([, run]) => run.starting))
       const results = await Promise.allSettled(services.map(([id]) => stop(id)))
       const failures = services.filter((_, index) => results[index].status === 'rejected')
@@ -699,7 +753,15 @@ function makeWorkspaceLifecycle({ stop, isActive, getWorkingDirectory, getStatus
     }
   }
 
-  return { start, stop: stopService, remove, removeService, previewSwitch, switchRepository, waitForSwitch: () => switching }
+  async function cancelStarts() {
+    for (const [id, run] of runs) {
+      run.controller?.abort()
+      cancelStart?.(id)
+    }
+    await Promise.allSettled([switching, ...Array.from(runs.values(), run => run.starting)])
+  }
+
+  return { start, stop: stopService, remove, removeService, previewSwitch, switchRepository, cancelStarts, waitForSwitch: () => switching }
 }
 
 module.exports = { ...makeRunner(), makeRunner, makeWorkspaceLifecycle, validatePort, probe, portOpen, freePort, findProcessOnPort, terminateProcessByPid }
